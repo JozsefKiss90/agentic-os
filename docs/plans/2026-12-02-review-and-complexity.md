@@ -611,8 +611,11 @@ commit before this plan, through Phase 6's review fix `b1de1c9`).
        not met to the letter.** The finding first appeared in Phase 3's run
        (`.archify/code-analysis-20261202-203404`), and Phase 3's results did
        not record it. It is info-level and is the expected effect of putting
-       the shared kernel in one folder. Accepting it is the owner's decision,
-       and this plan does not take it.
+       the shared kernel in one folder. The owner accepted it on 2026-12-02 as
+       intended design, together with the `internal-leak` above. Removing it
+       would mean spreading the three shared files back out, which would bring
+       back the cycle. The condition is that `engine/core` stays small and
+       imports from no other folder.
    - **Reworded only:** the `concentration` findings on `engine/read`,
      `engine/schema` and `engine/commands`, and the `internal-leak` on
      `engine/schema`. Their counts moved because there is now one more module;
