@@ -2,7 +2,7 @@
 // frontmatter is, what each top-level key holds and where that key's text sits
 // in the source, and where the generated block is. The offsets are what lets a
 // command change one key or the block by splicing, leaving every other byte.
-import { isMap, isScalar, parseDocument } from 'yaml';
+import { isCollection, isMap, isPair, isScalar, parseDocument } from 'yaml';
 import { GENERATED_END, GENERATED_START } from '../schema/tool-note';
 
 /** A half-open range of the note's source. */
@@ -18,8 +18,18 @@ export type ParsedNote = {
   source: string;
   /** The YAML between the two `---` lines, without them. */
   frontmatter: Span;
-  /** The top-level keys in file order. An entry spans from its key to the end of its value. */
+  /**
+   * The top-level keys in file order. An entry spans from its key to the end of
+   * its value. A comment after the value is outside the span, also after the
+   * last item of a block list.
+   */
   entries: FrontmatterEntry[];
+  /**
+   * Whether the frontmatter is written one key to a line: a block map with every
+   * key at the start of its line. Only then can a key be replaced or put in by
+   * splicing. A flow map, indented keys and a key written with `?` are not.
+   */
+  keyPerLine: boolean;
   /** Where the body starts: after the closing `---` line. */
   bodyStart: number;
 };
@@ -42,6 +52,21 @@ function linesFrom(source: string, from: number): Line[] {
   return lines;
 }
 
+type YamlNode = { range?: [number, number, number] | null };
+
+/**
+ * Where a value's own text ends. The range of a block list or block map runs on
+ * over a comment after its last item, so the end is taken from that item.
+ */
+function valueEnd(node: unknown): number | undefined {
+  if (isCollection(node) && node.flow !== true) {
+    const last: unknown = node.items[node.items.length - 1];
+    const inner = isPair(last) ? valueEnd(last.value) ?? valueEnd(last.key) : valueEnd(last);
+    if (inner !== undefined) return inner;
+  }
+  return (node as YamlNode | null)?.range?.[1];
+}
+
 /** Reads the frontmatter of a note. The frontmatter must be one YAML map. */
 export function parseNote(source: string): Read<{ note: ParsedNote }> {
   const lines = linesFrom(source, 0);
@@ -59,26 +84,36 @@ export function parseNote(source: string): Read<{ note: ParsedNote }> {
   if (error !== undefined) return { ok: false, problem: `its frontmatter is not valid YAML: ${error.message}` };
 
   const entries: FrontmatterEntry[] = [];
+  let keyPerLine = true;
   if (document.contents !== null) {
     if (!isMap(document.contents)) return { ok: false, problem: 'its frontmatter is not a list of keys' };
+    if (document.contents.flow === true) keyPerLine = false;
     for (const pair of document.contents.items) {
       const key = pair.key;
       if (!isScalar(key) || typeof key.value !== 'string' || key.range == null) {
         return { ok: false, problem: 'its frontmatter has a key that is not plain text' };
       }
-      const value = pair.value as { range?: [number, number, number] | null; toJS(doc: unknown): unknown } | null;
-      const valueEnd = value?.range?.[1] ?? key.range[1];
-      // A block list's range runs to the end of its last line; the entry stops at its last character.
-      const length = yaml.slice(key.range[0], valueEnd).trimEnd().length;
+      const keyStart = key.range[0];
+      if (keyStart > 0 && yaml[keyStart - 1] !== '\n') keyPerLine = false;
+      const value = pair.value as { toJS(doc: unknown): unknown } | null;
+      // The entry stops at the last character of its value, not at the line break after it.
+      const length = yaml.slice(keyStart, valueEnd(value) ?? key.range[1]).trimEnd().length;
+      let data: unknown = null;
+      try {
+        if (value !== null) data = value.toJS(document);
+      } catch (cause) {
+        // An alias to an anchor that is not there parses, and fails only when its value is asked for.
+        return { ok: false, problem: `its frontmatter is not valid YAML: ${(cause as Error).message}` };
+      }
       entries.push({
         key: key.value,
         start: frontmatter.start + key.range[0],
         end: frontmatter.start + key.range[0] + length,
-        value: value === null ? null : value.toJS(document),
+        value: data,
       });
     }
   }
-  return { ok: true, note: { source, frontmatter, entries, bodyStart: Math.min(closing.end + 1, source.length) } };
+  return { ok: true, note: { source, frontmatter, entries, keyPerLine, bodyStart: Math.min(closing.end + 1, source.length) } };
 }
 
 /**

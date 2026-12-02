@@ -391,6 +391,114 @@ Does more things
     expect(fs.existsSync(path.join(vaultDir, 'tools/beta.md'))).toBe(true);
   });
 
+  test.each([
+    ['written as a flow map', '{type: tool, id: alpha, name: Old, status: implemented}\n'],
+    ['with every key indented', '  type: tool\n  id: alpha\n  name: Old\n  status: implemented\n'],
+    ['with a key written the long way', '? name\n: Old\nstatus: implemented\n'],
+  ])('skips a note whose frontmatter is %s, since a splice would break it', (_name, frontmatter) => {
+    const { vaultDir, env } = makeRepo({ rows: [ALPHA, BETA] });
+    const byHand = `---\n${frontmatter}---\n<!-- generated:start -->\n<!-- generated:end -->\nMine.\n`;
+    writeNote(vaultDir, 'tools/alpha.md', byHand);
+
+    const result = generate(env);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('tools/alpha.md: its frontmatter is not written one key to a line');
+    expect(readNote(vaultDir, 'tools/alpha.md')).toBe(byHand);
+    expect(fs.existsSync(path.join(vaultDir, 'tools/beta.md'))).toBe(true);
+    const settled = readTree(vaultDir);
+    const again = generate(env);
+    expect(again.exitCode).toBe(1);
+    expect(again.stderr).toBe(result.stderr);
+    expect(readTree(vaultDir)).toEqual(settled);
+  });
+
+  test('skips a flow map also when it already holds what the matrix says', () => {
+    const { vaultDir, env } = makeRepo({ rows: [BETA] });
+    const byHand =
+      '---\n{type: tool, id: beta, name: Beta, aliases: [Beta], kind: Library, tier: T0, cluster: 0B, needs: [], ' +
+      'used_by: [A], decision_class: Core v1}\n---\n<!-- generated:start -->\n\n# Beta\n\nHosts things\n\n<!-- generated:end -->\n';
+    writeNote(vaultDir, 'tools/beta.md', byHand);
+
+    const result = generate(env);
+
+    expect(result.exitCode).toBe(1);
+    expect(readNote(vaultDir, 'tools/beta.md')).toBe(byHand);
+  });
+
+  test('replaces a value written on the line after its key, or under a quoted key', () => {
+    const { vaultDir, env } = makeRepo({ rows: [ALPHA] });
+    writeNote(
+      vaultDir,
+      'tools/alpha.md',
+      ALPHA_NOTE.replace('name: Alpha\n', 'name:\n  Old\n').replace('kind: Library\n', '"kind": Toy\n'),
+    );
+
+    generate(env);
+
+    expect(readNote(vaultDir, 'tools/alpha.md')).toBe(ALPHA_NOTE);
+  });
+
+  test('skips a note when the change would break a key the generator does not own', () => {
+    const { vaultDir, env } = makeRepo({ rows: [ALPHA] });
+    const anchored = ALPHA_NOTE.replace('name: Alpha\n', 'name: &was Old\n').replace(
+      'status: catalogued\n',
+      'status: catalogued\nevidence: *was\n',
+    );
+    writeNote(vaultDir, 'tools/alpha.md', anchored);
+
+    const result = generate(env);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('tools/alpha.md: its frontmatter would not read as the same keys after the change');
+    expect(readNote(vaultDir, 'tools/alpha.md')).toBe(anchored);
+  });
+
+  test('keeps a comment written after a list it rewrites, and settles in one run', () => {
+    const { vaultDir, env } = makeRepo({ rows: [ALPHA] });
+    writeNote(
+      vaultDir,
+      'tools/alpha.md',
+      ALPHA_NOTE.replace('aliases:\n  - Alpha\n', 'aliases: [Old] # was Old\n')
+        .replace('needs:\n  - N01\n', 'needs:\n  - N09 # to check\n')
+        .replace('  - D\n', '  - D # both\n'),
+    );
+
+    const result = generate(env);
+
+    const settled = ALPHA_NOTE.replace('  - Alpha\n', '  - Alpha # was Old\n')
+      .replace('  - N01\n', '  - N01 # to check\n')
+      .replace('  - D\n', '  - D # both\n');
+    expect(readNote(vaultDir, 'tools/alpha.md')).toBe(settled);
+    expect(result.stdout).toContain('tools/alpha.md: aliases, needs\n');
+    const again = generate(env);
+    expect(again.stdout).toContain('Nothing changed.');
+    expect(readNote(vaultDir, 'tools/alpha.md')).toBe(settled);
+  });
+
+  test('drops a comment inside a list it owns, since the list is its text, and settles in one run', () => {
+    const { vaultDir, env } = makeRepo({ rows: [ALPHA] });
+    writeNote(vaultDir, 'tools/alpha.md', ALPHA_NOTE.replace('  - A\n', '  - A # architect\n'));
+
+    const result = generate(env);
+
+    expect(readNote(vaultDir, 'tools/alpha.md')).toBe(ALPHA_NOTE);
+    expect(result.stdout).toContain('tools/alpha.md: used_by\n');
+    expect(generate(env).stdout).toContain('Nothing changed.');
+  });
+
+  test('skips a note whose frontmatter refers to an anchor that is not there', () => {
+    const { vaultDir, env } = makeRepo({ rows: [ALPHA] });
+    const dangling = ALPHA_NOTE.replace('status: catalogued\n', 'status: catalogued\nevidence: *gone\n');
+    writeNote(vaultDir, 'tools/alpha.md', dangling);
+
+    const result = generate(env);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('tools/alpha.md: its frontmatter is not valid YAML');
+    expect(readNote(vaultDir, 'tools/alpha.md')).toBe(dangling);
+  });
+
   test('writes text from the matrix so that it reads as text, not as YAML or markdown syntax', () => {
     const { vaultDir, env } = makeRepo({
       rows: [

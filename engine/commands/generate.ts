@@ -11,11 +11,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { CommandResult, Env } from '../command-result';
-import { generatorEntries, newToolNote, toolNoteBlock } from '../note/tool-note';
+import { generatorEntries, generatorValues, newToolNote, toolNoteBlock } from '../note/tool-note';
 import {
   type MatrixRead,
   type MatrixTool,
   type NoteFile,
+  type ParsedNote,
   findGeneratedBlock,
   matrixSnapshotDir,
   parseNote,
@@ -45,6 +46,30 @@ function splice(source: string, edits: Edit[]): string {
   return out + source.slice(cursor);
 }
 
+/** The value of each frontmatter key as text that can be compared. */
+function valuesByKey(note: ParsedNote): Map<string, string> {
+  return new Map(note.entries.map((entry) => [entry.key, JSON.stringify(entry.value)]));
+}
+
+/**
+ * Whether the planned text of a note reads back as intended: the generator's
+ * keys hold what the matrix says and every other key holds what it held. It
+ * guards the splice against YAML it does not foresee, such as an anchor on a
+ * replaced value that another key refers to.
+ */
+function readsBackAsPlanned(next: string, before: ParsedNote, tool: MatrixTool): boolean {
+  const parsed = parseNote(next);
+  if (!parsed.ok || !parsed.note.keyPerLine || !findGeneratedBlock(parsed.note).ok) return false;
+  const wanted = new Map(valuesByKey(before));
+  for (const [key, value] of Object.entries(generatorValues(tool))) wanted.set(key, JSON.stringify(value));
+  const got = valuesByKey(parsed.note);
+  return (
+    parsed.note.entries.length === got.size &&
+    got.size === wanted.size &&
+    [...wanted].every(([key, value]) => got.get(key) === value)
+  );
+}
+
 type NotePlan = { ok: true; next: string; changed: string[] } | { ok: false; problem: string };
 
 /** What a run would make of a tool note that exists: its new text and the parts that differ. */
@@ -52,6 +77,7 @@ function planExistingNote(source: string, tool: MatrixTool): NotePlan {
   const parsed = parseNote(source);
   if (!parsed.ok) return parsed;
   const { note } = parsed;
+  if (!note.keyPerLine) return { ok: false, problem: 'its frontmatter is not written one key to a line' };
   const found = findGeneratedBlock(note);
   if (!found.ok) return found;
 
@@ -83,7 +109,11 @@ function planExistingNote(source: string, tool: MatrixTool): NotePlan {
     edits.push({ start: found.block.start, end: found.block.end, text: block });
     changed.push(BLOCK);
   }
-  return { ok: true, next: splice(source, edits), changed };
+  const next = splice(source, edits);
+  if (edits.length > 0 && !readsBackAsPlanned(next, note, tool)) {
+    return { ok: false, problem: 'its frontmatter would not read as the same keys after the change' };
+  }
+  return { ok: true, next, changed };
 }
 
 type Plan = {
