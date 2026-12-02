@@ -102,18 +102,23 @@ npm run lint
   - a free note named like an id, the index or the move log (`log`), and two free notes whose names differ only in case;
   - a markdown file the vault layout does not have: at the root, anything but `index.md` and `log.md`; anywhere else, anything but a file directly inside `tools/`, `clusters/`, `tiers/`, `needs/` or `notes/` (folders are flat by note type; folders whose name starts with a dot, such as `.obsidian`, are passed over);
   - a construct outside the closed feature list, with its line and column;
-  - a wikilink that resolves to nothing, with its line and column.
+  - a wikilink that resolves to nothing, with its line and column;
+  - a `replaced_by` that names a tool the vault does not have, or the note's own id;
+  - a line of the move log that was there at the merge base and has been changed or removed (see "The move log" below);
+  - a note whose last-move keys (`moved_by`, `moved_on`, `moved_from`, and `status` as the move's target) disagree with its last line in the move log, a note with last-move keys and no line there, and a list item in the log that does not read as a move.
 - **Findings** are advice (exit 0):
   - everything `generate --check` reports: an edit to a generated key or inside the generated block, and a note whose id is not in the snapshot, awaiting prune;
   - a tool that is implemented while its decision class says out of scope, unverified, reference or guarded (matched as whole words in the class, so "Reference / concept" and "Delay / guarded" count and "Unguarded" does not);
-  - an alias that equals another note's id, apart from case.
+  - an alias that equals another note's id, apart from case;
+  - a committed move whose commit author does not map to the handle on its line by the partner list (a move not committed yet is not checked);
+  - a `probe` or `active_declared` on a triggered tool, by its `presence` override or else its kind family.
 - **To do**: the number of "Core v1" tools still catalogued.
 
 A wikilink resolves on its note part only, as Obsidian resolves it: by file name or by path inside the vault (`[[tools/agent-reach]]`), with or without `.md`, and without regard to case, to any note, free note, the index or the move log. A link to a heading is not checked past the note, and the alias is not checked, so a hand-written link that shows an old name is not reported. A link to a note the vault lacks is not reported on its own, since the missing note is.
 
 A free note is any `.md` file directly in `vault/notes/` with `type: note` and a `title`. It is linted and its links resolved like any other note, and other notes may link to it.
 
-Exit code 0 means no error, 1 means at least one error or a snapshot that fails matrix validation, 2 means the command was called wrongly.
+Exit code 0 means no error, 1 means at least one error or a snapshot that fails matrix validation, 2 means the command was called wrongly (including a `--base` that names no commit).
 
 **Pre-commit.** `npm install` points git at `.githooks/` (`git config core.hooksPath .githooks`, in the `prepare` script, which does nothing outside a git checkout). Its `pre-commit` runs `npm run lint`: an error stops the commit, a finding does not. Continuous integration runs the same command after the tests.
 
@@ -121,7 +126,7 @@ The hook lints the working tree, not what is staged. A broken edit that is stage
 
 ## Promoting a tool
 
-A partner moves a tool from catalogued to implemented with one command, and never types frontmatter:
+A partner moves a tool from catalogued or retired to implemented with one command, and never types frontmatter:
 
 ```
 npm run promote -- <id> --evidence path:/usr/local/bin/tool --attest -- tool --version
@@ -132,19 +137,50 @@ npm run promote -- <id> --evidence config:~/.mcp.json#tool --attest --probe port
 - Everything after `--` is the side-effect-free call, one argument per word. It is written as the `invoke` list and is never run.
 - `--attest` says you have used the tool for real. It writes `usable_by` (your handle) and `usable_on` (today).
 - A standing tool needs exactly one of `--probe` (`process:…`, `port:…`, `http:…` or `file:…`) and `--active-declared yes|no`; both or neither is refused. A triggered tool takes neither.
-- The command writes `status`, `evidence`, `invoke`, `usable_by`, `usable_on`, the probe or declared activity and `moved_by`, `moved_on` and `moved_from` to the tool note, each in its normal-form position, by splicing into the frontmatter: every other byte stays. A probe or declared activity already on a standing tool's note and not given is removed, and the command says so. It appends one line to `vault/log.md` (`- <date> · [[<id>|<name>]] · catalogued → implemented · <handle> · <evidence>`), creating the log if there is none.
+- The command writes `status`, `evidence`, `invoke`, `usable_by`, `usable_on`, the probe or declared activity and `moved_by`, `moved_on` and `moved_from` to the tool note, each in its normal-form position, by splicing into the frontmatter: every other byte stays. A probe or declared activity already on a standing tool's note and not given is removed, and the command says so. It appends one line to `vault/log.md` (``- <date> · [[<id>|<name>]] · catalogued → implemented · <handle> · `<evidence>` ``, the evidence in a code span), creating the log if there is none.
 - It checks the shape of what it is given against the tool note schema. It does not check that the evidence resolves or that the call runs: that is the health check's, and until then the tool reads as "not checked".
-- It refuses, names each missing or malformed key and writes nothing when a value is missing or malformed, when the tool is not catalogued (promoting a retired tool again is not supported yet), or when your git author email is not on the partner list. Exit code 0 means the move was written, 1 that it was refused, 2 that the command was called wrongly.
+- It refuses, names each missing or malformed key and writes nothing when a value is missing or malformed, when the tool is implemented already, or when your git author email is not on the partner list. Exit code 0 means the move was written, 1 that it was refused, 2 that the command was called wrongly.
 - Nothing is committed for you: review the change and commit it.
 - The note and the log are written all or none: if the second file cannot be put in place, the first is put back.
 
-**Presence.** Whether a tool is standing or triggered is derived from its kind's family in the snapshot's `vocabulary.json`, by the table in `engine/schema/presence.ts`: Platform or infrastructure, Model and MCP server are standing, every other family triggered, and the kinds App (self-hosted), Agent runtime and Messaging gateway are standing whatever their family. A `presence` key on the note overrides it. A kind with no family is refused until the note says.
+**Promoting a retired tool again** works the same way. The move is `retired → implemented`, and `retired_reason` and `replaced_by` leave the note; the move log keeps them.
+
+**Presence.** Whether a tool is standing or triggered is derived from its kind's family in the snapshot's `vocabulary.json`, by the table in `engine/schema/presence.ts`: Platform or infrastructure, Model and MCP server are standing, every other family triggered, and the kinds App (self-hosted), Agent runtime and Messaging gateway are standing whatever their family. A `presence` key on the note overrides it; set it with the `presence` command below. A kind with no family is refused until the note says.
 
 **The partner list.** `engine/schema/partners.json` maps each partner's short handle to the git author emails that count as that partner, compared without regard to case. The command reads the email with `git var GIT_AUTHOR_IDENT` in the repo that holds the vault and records the handle, never the email. The list ships empty: add yourself before the first promotion.
 
 ```json
 { "version": 1, "partners": { "jo": ["jo@example.org"] } }
 ```
+
+## Retiring a tool
+
+```
+npm run retire -- <id> --reason "Superseded by the hosted service"
+npm run retire -- <id> --reason "Replaced" --replaced-by <id of the replacing tool>
+```
+
+- It moves an implemented tool to retired. It writes `status`, `moved_by`, `moved_on`, `moved_from`, `retired_reason` and `replaced_by` by splice, and appends one line to the move log: ``- <date> · [[<id>|<name>]] · implemented → retired · <handle> · `<reason>` ``, the reason in a code span, ending with ` · replaced by [[<id>|<name>]]` when a replacing tool is given.
+- `--reason` is required and on one line. `--replaced-by` must be the id of a tool the vault has, other than the tool itself, matched without regard to case.
+- It refuses and writes nothing when a value is missing or malformed, when the tool is not implemented, or when your git author email is not on the partner list. Exit codes as for `promote`. Nothing is committed for you.
+- No command returns a tool to catalogued: `promote` moves catalogued or retired to implemented, `retire` implemented to retired.
+
+## Overriding a tool's presence
+
+```
+npm run presence -- <id> standing|triggered [--probe <probe> | --active-declared yes|no]
+npm run presence -- <id> --clear [--probe <probe> | --active-declared yes|no]
+```
+
+Sets or clears the `presence` key on the tool note by splice, for a tool its kind family misjudges. It is not a move, so the move log gains no line. An implemented tool that becomes standing needs exactly one of a probe and a declared activity: give one, unless the note has one already. A tool that becomes triggered loses its probe and declared activity, and the command says so. If the snapshot's kind map cannot be read, `lint` judges only notes with a `presence` override and reports a finding that the rest went unjudged. Run with the value the note already holds, it changes no byte. It refuses as the moves do, also when your git author email is not on the partner list.
+
+## The move log
+
+`vault/log.md` holds one line per move, newest last, and is append-only.
+
+- `.gitattributes` gives it a union merge, so two branches that each add a move merge without a conflict, both lines kept, in merge order.
+- `lint` compares it with the log at a base commit: HEAD by default, so pre-commit catches a committed line edited in the working tree, or the merge base of HEAD and `--base <ref>`. Continuous integration runs `lint --base origin/<target branch>` on a pull request, and on a push `lint --base <the branch's head before the push>`, so every pushed commit is checked; when there is no such head (a new branch), it lints against HEAD.
+- `lint` reads the commit author of each line with `git blame` and reports a move whose author is not the partner the line names.
 
 ## Layout
 
