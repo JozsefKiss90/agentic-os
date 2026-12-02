@@ -62,7 +62,10 @@ describe('presence sets the override', () => {
 
     expect(result.exitCode).toBe(0);
     expect(readNote(vaultDir, 'tools/alpha.md')).toContain('usable_on: 2026-12-02\npresence: standing\nprobe: "port:9000"\nmoved_by: ada\n');
-    expect(run(env, 'lint').exitCode).toBe(0);
+    const lint = run(env, 'lint');
+    expect(lint.exitCode).toBe(0);
+    // 0 findings too: the note presence writes is in normal form (ticket 20).
+    expect(lint.stdout).toContain('0 errors, 0 findings');
   });
 
   test('making an implemented standing tool triggered removes its probe, and says so', () => {

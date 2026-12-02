@@ -91,7 +91,8 @@ describe('retire', () => {
 
     const result = run(env, 'lint');
 
-    expect(result.stdout).toContain('0 errors');
+    // 0 findings too: the note retire writes is in normal form (ticket 20).
+    expect(result.stdout).toContain('0 errors, 0 findings');
     expect(result.exitCode).toBe(0);
   });
 });
