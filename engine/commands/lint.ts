@@ -405,6 +405,7 @@ export function lint(args: string[], env: Env = process.env): CommandResult {
 
   const vault = vaultDir(env);
   const base = moveLogBase(vault, flags.values.get('--base'));
+  if ('failed' in base) return { exitCode: 1, stdout: '', stderr: `lint failed: ${base.failed}.\n` };
   if ('problem' in base) return wrongCall(`${base.problem}.`);
   const roadmapGiven = flags.values.get('--roadmap');
   const roadmap = roadmapGiven === undefined ? null : readRoadmapCheckout(roadmapGiven);

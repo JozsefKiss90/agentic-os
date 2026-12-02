@@ -4,7 +4,7 @@
 // reads to keep the log append-only and its moves made by partners.
 import fs from 'node:fs';
 import path from 'node:path';
-import { git } from '../core/git';
+import { git, gitToplevel } from '../core/git';
 import { MOVE_LOG_FILE } from './vault';
 
 /** The move log as text, or null when no move has been made yet. */
@@ -60,9 +60,13 @@ export function parseMoveLog(text: string): MoveLogRead {
  * The commit the vault's move log is compared with: the merge base of HEAD and
  * `ref` when one is given, else HEAD. Null when no ref is given and the vault
  * is not in a git checkout with a commit, so there is nothing to compare with.
+ * `problem` is a wrong `ref`; `failed` is a git that cannot read the vault's
+ * repo, which leaves nothing known about the move log's history.
  */
-export function moveLogBase(vault: string, ref?: string): { commit: string | null } | { problem: string } {
-  if (git(vault, ['rev-parse', '--show-toplevel']) === null) {
+export function moveLogBase(vault: string, ref?: string): { commit: string | null } | { problem: string } | { failed: string } {
+  const checkout = gitToplevel(vault);
+  if ('problem' in checkout) return { failed: `git cannot read the repo that holds the vault at ${vault}: ${checkout.problem}` };
+  if (checkout.toplevel === null) {
     return ref === undefined ? { commit: null } : { problem: `the vault at ${vault} is not in a git checkout, so --base cannot be used` };
   }
   const head = git(vault, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}']);

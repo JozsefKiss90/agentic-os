@@ -125,6 +125,19 @@ describe('the move log is append-only from its merge base', () => {
   });
 });
 
+describe('a git that fails on the vault\'s repo', () => {
+  test('fails lint instead of skipping the move log check', () => {
+    const { repo, env } = committedMove();
+    fs.appendFileSync(path.join(repo, '.git', 'config'), '[broken\n');
+
+    const result = run(env, 'lint');
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toMatch(/^lint failed: git cannot read the repo that holds the vault at .*: bad config line \d+ in file .*config\.\n$/);
+  });
+});
+
 describe('the last-move keys agree with the last line in the move log', () => {
   test.each([
     ['moved_on', 'moved_on: 2026-12-02', 'moved_on: 2026-11-30', 'moved_on is 2026-11-30 and the log says 2026-12-02'],

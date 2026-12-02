@@ -42,6 +42,7 @@ export function exportState(args: string[], env: Env = process.env): CommandResu
 
   const vault = vaultDir(env);
   const changes = readVaultChanges(vault);
+  if (changes !== null && 'problem' in changes) return refuse(`git cannot read the repo that holds the vault at ${vault}: ${changes.problem}.`);
   if (changes === null) return refuse(`the vault at ${vault} is not in a git checkout, so no commit describes it.`);
   if (changes.length > 0) {
     return refuse(`the vault at ${vault} has uncommitted changes, so no commit describes its notes:\n${listedChanges(changes)}\nCommit them first.`);

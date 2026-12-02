@@ -317,6 +317,20 @@ describe('the partner', () => {
     expect(repoFiles(repo)).toEqual(before);
   });
 
+  test('a git that cannot read the vault\'s repo is refused with git\'s reason', () => {
+    const { repo, env } = makeGitVault();
+    fs.appendFileSync(path.join(repo, '.git', 'config'), '[broken\n');
+    const before = repoFiles(repo);
+
+    const result = promote(env, 'alpha', ...ARGS);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatch(
+      /^promote refused: git cannot read the repo that holds the vault at .*: bad config line \d+ in file .*config\.\nNothing was written\.\n$/,
+    );
+    expect(repoFiles(repo)).toEqual(before);
+  });
+
   test('a missing partner list is refused', () => {
     const { repo, env } = makeGitVault();
     fs.rmSync(env.AGENTIC_OS_PARTNERS_FILE as string);

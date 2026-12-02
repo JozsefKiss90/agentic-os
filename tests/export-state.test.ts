@@ -213,6 +213,19 @@ describe('export-state', () => {
     expect(fs.existsSync(out)).toBe(false);
   });
 
+  test('refuses with git\'s reason when git cannot read the vault\'s repo', () => {
+    const { env, out, repo } = vaultWithMoves();
+    fs.appendFileSync(path.join(repo, '.git', 'config'), '[broken\n');
+
+    const result = run(env, 'export-state', '--out', out);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatch(
+      /^export-state refused: git cannot read the repo that holds the vault at .*: bad config line \d+ in file .*config\.\nNothing was written\.\n$/,
+    );
+    expect(fs.existsSync(out)).toBe(false);
+  });
+
   test('is called wrongly without --out', () => {
     const { env } = makeGitVault();
     expect(run(env, 'export-state').exitCode).toBe(2);

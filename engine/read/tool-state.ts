@@ -2,7 +2,7 @@
 // notes that pass their schema, and the vault's commit. Also the tool state
 // file itself, as a roadmap checkout holds it.
 import fs from 'node:fs';
-import { git } from '../core/git';
+import { git, gitToplevel } from '../core/git';
 import { type ToolNote, toolNoteSchema } from '../schema/tool-note';
 import { type ToolState, toolStateSchema } from '../schema/tool-state';
 import { parseNote } from './note';
@@ -34,10 +34,13 @@ export function readVaultCommit(vault: string): string | null {
 
 /**
  * The paths of the vault's uncommitted changes, untracked files among them, as
- * `git status --porcelain` lists them; null when the vault is not in a git checkout.
+ * `git status --porcelain` lists them; null when the vault is not in a git
+ * checkout, and git's reason when it cannot read the checkout.
  */
-export function readVaultChanges(vault: string): string[] | null {
-  if (git(vault, ['rev-parse', '--show-toplevel']) === null) return null;
+export function readVaultChanges(vault: string): string[] | null | { problem: string } {
+  const checkout = gitToplevel(vault);
+  if ('problem' in checkout) return checkout;
+  if (checkout.toplevel === null) return null;
   const status = git(vault, ['status', '--porcelain', '--untracked-files=all', '--', '.']);
   if (status === null) return null;
   return status

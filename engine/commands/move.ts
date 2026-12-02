@@ -4,7 +4,7 @@
 // author email, changes the note's keys by splice, and leaves the commit to
 // the partner.
 import { type Env, problemList, type Refusable } from '../core/command-result';
-import { git } from '../core/git';
+import { git, gitToplevel } from '../core/git';
 import { appendMoveLine } from '../note/move-log';
 import { frontmatterEntry } from '../note/text';
 import {
@@ -82,9 +82,10 @@ export function schemaProblem(key: ToolNotePartnerKey, value: unknown): string |
 
 /** The handle of the git author of the repo that holds the vault, or why there is none. */
 export function partnerOf(vault: string, env: Env): Refusable<{ handle: string }> {
-  const toplevel = git(vault, ['rev-parse', '--show-toplevel']);
-  if (toplevel === null) return { problem: `the vault at ${vault} is not in a git checkout.` };
-  const ident = git(toplevel.toString('utf8').trim(), ['var', 'GIT_AUTHOR_IDENT']);
+  const checkout = gitToplevel(vault);
+  if ('problem' in checkout) return { problem: `git cannot read the repo that holds the vault at ${vault}: ${checkout.problem}.` };
+  if (checkout.toplevel === null) return { problem: `the vault at ${vault} is not in a git checkout.` };
+  const ident = git(checkout.toplevel, ['var', 'GIT_AUTHOR_IDENT']);
   const email = ident === null ? null : /<([^>]*)>/.exec(ident.toString('utf8'))?.[1] ?? null;
   if (email === null || email === '') return { problem: 'git has no author email for the vault\'s repo. Set user.email.' };
   let handle: string | null;
