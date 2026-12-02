@@ -220,8 +220,21 @@ function pruneNamed(matrix: Matrix, vault: string, ids: readonly string[]): Comm
     }
   } catch (error) {
     // All or none: the notes already deleted are written back as they were.
-    for (const note of deleted) fs.writeFileSync(path.join(vault, note.path), note.source);
-    return refuse(`the notes could not be deleted: ${(error as Error).message}`);
+    const lost: string[] = [];
+    for (const note of deleted) {
+      try {
+        fs.writeFileSync(path.join(vault, note.path), note.source);
+      } catch {
+        lost.push(note.path);
+      }
+    }
+    const problem = `the notes could not be deleted: ${(error as Error).message}`;
+    if (lost.length === 0) return refuse(problem);
+    return refuseFor(
+      'prune',
+      `${problem}, and these notes were deleted and could not be written back: ${lost.join(', ')}`,
+      'Only the notes named were deleted; git can restore them.',
+    );
   }
   return {
     exitCode: 0,

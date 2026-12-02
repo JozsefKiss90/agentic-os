@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { runCli } from '@/engine/cli';
 import { readTree, removeTempDirs } from './fixture-roadmap';
 import { VOCABULARY, makeGitVault } from './fixture-git-vault';
@@ -176,6 +176,56 @@ describe('prune <id> on a cluster, tier or need note', () => {
     expect(exists(vaultDir, 'clusters/0B.md')).toBe(false);
     expect(exists(vaultDir, 'tools/beta.md')).toBe(false);
     expect(lintExit(env)).toBe(0);
+  });
+
+  test('a delete that fails partway writes back the notes already deleted', () => {
+    const { vaultDir, env } = clusterLeftTheMatrix();
+    const before = readTree(vaultDir);
+    const rm = fs.rmSync;
+    const spy = vi.spyOn(fs, 'rmSync').mockImplementation((file, options) => {
+      if (String(file).endsWith('0B.md')) throw new Error('EIO: the disk failed');
+      rm(file, options);
+    });
+
+    let result;
+    try {
+      result = prune(env, 'beta', '0B');
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toBe('prune refused: the notes could not be deleted: EIO: the disk failed\nNothing was deleted.\n');
+    expect(readTree(vaultDir)).toEqual(before);
+  });
+
+  test('a note that cannot be written back is named, and the first failure kept', () => {
+    const { vaultDir, env } = clusterLeftTheMatrix();
+    const rm = fs.rmSync;
+    const rmSpy = vi.spyOn(fs, 'rmSync').mockImplementation((file, options) => {
+      if (String(file).endsWith('0B.md')) throw new Error('EIO: the disk failed');
+      rm(file, options);
+    });
+    const writeSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation(() => {
+      throw new Error('EROFS: the disk is read-only');
+    });
+
+    let result;
+    try {
+      result = prune(env, 'beta', '0B');
+    } finally {
+      rmSpy.mockRestore();
+      writeSpy.mockRestore();
+    }
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toBe(
+      'prune refused: the notes could not be deleted: EIO: the disk failed, ' +
+        'and these notes were deleted and could not be written back: tools/beta.md\n' +
+        'Only the notes named were deleted; git can restore them.\n',
+    );
+    expect(exists(vaultDir, 'tools/beta.md')).toBe(false);
+    expect(exists(vaultDir, 'clusters/0B.md')).toBe(true);
   });
 
   test('deletes a need note the snapshot no longer has', () => {
