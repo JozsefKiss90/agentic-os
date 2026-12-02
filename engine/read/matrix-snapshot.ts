@@ -85,6 +85,12 @@ export function readSnapshotRecord(snapshotDir: string = matrixSnapshotDir()): S
   return result.data;
 }
 
+/** The bytes of one file of the snapshot as they are on disk, unchecked; null when it is not there. */
+export function readSnapshotFile(snapshotDir: string, name: string): Buffer | null {
+  const file = path.join(snapshotDir, name);
+  return fs.existsSync(file) ? fs.readFileSync(file) : null;
+}
+
 /**
  * The whole snapshot. Throws when there is none, when a file is missing, or when
  * a file is not the one the record describes (a snapshot is only ever changed by

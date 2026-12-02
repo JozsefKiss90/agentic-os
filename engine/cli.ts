@@ -1,11 +1,13 @@
 // The engine's command line. Every command is run by hand: nothing here is
 // called by a hook, a watcher or a schedule.
 import type { CommandResult, Env } from './command-result';
+import { generate } from './commands/generate';
 import { syncMatrix } from './commands/sync-matrix';
 
 type Command = (args: string[], env: Env) => CommandResult;
 
 const COMMANDS: Record<string, Command> = {
+  generate,
   'sync-matrix': syncMatrix,
 };
 

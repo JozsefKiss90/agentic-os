@@ -15,6 +15,7 @@ import {
   type MatrixInputKey,
   type SnapshotRecord,
   matrixSnapshotDir,
+  readSnapshotFile,
   readSnapshotRecord,
   serialiseSnapshotRecord,
   sha256,
@@ -221,8 +222,8 @@ export function syncMatrix(args: string[], env: Env = process.env): CommandResul
   // Only files whose bytes differ are written, so a second run from the same
   // commit touches nothing.
   const writes = wanted.filter((write) => {
-    const file = path.join(snapshotDir, write.name);
-    return !fs.existsSync(file) || !fs.readFileSync(file).equals(write.bytes);
+    const current = readSnapshotFile(snapshotDir, write.name);
+    return current === null || !current.equals(write.bytes);
   });
 
   const at = `roadmap commit ${incoming.roadmapCommit} (${incoming.roadmapCommitDate})`;
