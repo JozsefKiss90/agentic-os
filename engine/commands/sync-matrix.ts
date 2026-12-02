@@ -3,11 +3,14 @@
 // The five matrix inputs are read from the checkout's commit, not from its
 // working files, and the command refuses a checkout with uncommitted changes, so
 // the commit the snapshot records is always the commit its files came from.
+// It also refuses an incoming matrix that lacks the id of a tool whose note in
+// the vault holds state, so a partner's work is never orphaned.
 // Everything is read and checked before the first byte is written.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { CommandResult, Env } from '../command-result';
 import { git } from '../git';
+import { stateHeld } from '../note/holds-state';
 import {
   MATRIX_INPUTS,
   MATRIX_INPUT_KEYS,
@@ -20,6 +23,8 @@ import {
   serialiseSnapshotRecord,
   sha256,
 } from '../read/matrix-snapshot';
+import { parseCsv } from '../read/csv';
+import { readToolNoteFiles, vaultDir } from '../read/vault';
 
 export const SYNC_MATRIX_USAGE = 'Usage: sync-matrix --from <roadmap checkout>';
 
@@ -39,15 +44,37 @@ export type IncomingMatrix = {
 /**
  * A check on the incoming matrix that can refuse the run. It returns one line
  * per problem, or none.
- *
- * Seam for a later ticket: the spec's second refusal ("an incoming matrix that
- * lacks the id of any note that holds state") is one more entry in
- * INCOMING_CHECKS. It needs the vault, which does not exist yet, so nothing is
- * registered here.
  */
-export type IncomingCheck = (incoming: IncomingMatrix) => string[];
+export type IncomingCheck = (incoming: IncomingMatrix, env: Env) => string[];
 
-const INCOMING_CHECKS: IncomingCheck[] = [];
+/** The column of the tool matrix that holds a tool's id. */
+const ID_COLUMN = 'ID';
+
+/** The ids in the incoming tool matrix, without regard to case. None when it has no ID column. */
+function incomingToolIds(incoming: IncomingMatrix): Set<string> {
+  const [header, ...rows] = parseCsv(incoming.inputs.toolMatrix.toString('utf8'));
+  const column = header?.indexOf(ID_COLUMN) ?? -1;
+  if (column === -1) return new Set();
+  return new Set(rows.map((cells) => (cells[column] ?? '').trim().toLowerCase()).filter((id) => id !== ''));
+}
+
+/**
+ * The incoming matrix keeps the id of every tool whose note holds state, so
+ * operational state is never orphaned. Each tool note it would orphan is named
+ * with what it holds.
+ */
+const keepsToolsThatHoldState: IncomingCheck = (incoming, env) => {
+  const notes = readToolNoteFiles(vaultDir(env));
+  if (notes.length === 0) return [];
+  const ids = incomingToolIds(incoming);
+  return notes.flatMap((note) => {
+    if (ids.has(note.id.toLowerCase())) return [];
+    const held = stateHeld('tool', note.source);
+    return held.length === 0 ? [] : [`${note.path}: the matrix lacks the id ${note.id}, and the note holds state: ${held.join('; ')}`];
+  });
+};
+
+const INCOMING_CHECKS: IncomingCheck[] = [keepsToolsThatHoldState];
 
 function refuse(problem: string): CommandResult {
   return { exitCode: 1, stdout: '', stderr: `sync-matrix refused: ${problem}\nNothing was copied.\n` };
@@ -145,7 +172,7 @@ export function syncMatrix(args: string[], env: Env = process.env): CommandResul
     roadmapCommitDate: commitDate.toString('utf8').trim(),
     inputs,
   };
-  const problems = INCOMING_CHECKS.flatMap((check) => check(incoming));
+  const problems = INCOMING_CHECKS.flatMap((check) => check(incoming, env));
   if (problems.length > 0) {
     return refuse(`the matrix at roadmap commit ${roadmapCommit} cannot be taken:\n${problems.map((p) => `  ${p}`).join('\n')}`);
   }
