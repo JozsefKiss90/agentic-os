@@ -36,17 +36,18 @@ export function toolNotePath(id: string): string {
   return `${TOOLS_FOLDER}/${id}${NOTE_EXTENSION}`;
 }
 
-/** Every tool note in the vault, in the order of their file names. None when the vault is not there yet. */
+/** Every tool note in the vault, in the order of their ids. None when the vault is not there yet. */
 export function readToolNoteFiles(vault: string = vaultDir()): NoteFile[] {
   const folder = path.join(vault, TOOLS_FOLDER);
   if (!fs.existsSync(folder)) return [];
   return fs
     .readdirSync(folder, { withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name.endsWith(NOTE_EXTENSION))
-    .map((entry) => entry.name)
+    .map((entry) => entry.name.slice(0, -NOTE_EXTENSION.length))
     .sort()
-    .map((name) => {
-      const id = name.slice(0, -NOTE_EXTENSION.length);
-      return { id, path: toolNotePath(id), source: fs.readFileSync(path.join(folder, name), 'utf8') };
-    });
+    .map((id) => ({
+      id,
+      path: toolNotePath(id),
+      source: fs.readFileSync(path.join(folder, `${id}${NOTE_EXTENSION}`), 'utf8'),
+    }));
 }

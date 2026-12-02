@@ -31,9 +31,33 @@ Then review the change and commit it. The command commits nothing.
 
 Never edit the snapshot by hand. The engine reads it only through `engine/read/matrix-snapshot.ts`, which rejects a file that does not match its recorded checksum.
 
+## The vault's tool notes
+
+`vault/tools/` holds one tool note per tool in the snapshot, named by the tool's matrix id: `vault/tools/<id>.md`. Write them, or bring them up to date after a new snapshot:
+
+```
+npm run generate -- --check
+npm run generate
+```
+
+`--check` lists every note the run would create, and every note it would change with the keys that differ, and writes nothing. Then review the change and commit it. The command commits nothing.
+
+- **What the generator owns.** Ten frontmatter keys (`type`, `id`, `name`, `aliases`, `kind`, `tier`, `cluster`, `needs`, `used_by`, `decision_class`) and the text between `<!-- generated:start -->` and `<!-- generated:end -->`: a heading with the tool's name, its capability sentence and a link to its repository if it has one. A hand edit to any of these is put back by the next run.
+- **What it leaves alone.** Every other byte: the partner keys, comments and blank lines in the frontmatter, and the body outside the block. It writes `status: catalogued` when it creates a note and never touches `status` again, also when the key is gone.
+- **It validates first.** The snapshot is checked with the rules of the roadmap repo's graph generator (`tool-discovery/generate_graph.py`). If one fails, the run names each problem and writes nothing.
+- **It never deletes or moves a file.** A renamed tool changes `name`, `aliases` and the heading. A tool note whose id is not in the snapshot is listed and left as it is.
+- **A note it cannot read safely is skipped.** That is a note without frontmatter, with frontmatter that is not valid YAML, or without exactly one pair of fence comments in order. The run names it, writes the rest and exits with 1.
+- **A second run changes no byte.**
+- Exit code 0 means the vault's tool notes match the snapshot (or, with `--check`, that the listing was made), 1 means the run refused or skipped a note, 2 means the command was called wrongly.
+
+Lists are written in block style with two-space indentation, which is what Obsidian's Properties editor writes. An empty list is `[]`. A value is quoted only when a YAML reader could take it for something other than text.
+
+The tool note's frontmatter is declared once, in `engine/schema/tool-note.ts`. The engine reads the vault only through `engine/read/`.
+
 ## Layout
 
 - `app/`: the Next.js app.
-- `engine/`: the Markdown Engine. `engine/read/` is the read module, `engine/commands/` holds the commands, `engine/cli.ts` runs them.
+- `engine/`: the Markdown Engine. `engine/read/` is the read module: every read of the snapshot or the vault goes through it. `engine/schema/` holds the note schemas, `engine/note/` the text the generator writes, `engine/commands/` the commands, and `engine/cli.ts` runs them.
+- `vault/`: the vault. `vault/tools/` holds the tool notes.
 - `matrix-snapshot/`: the committed snapshot.
-- `tests/`: all tests. They build their own fixture roadmap checkout in a temp folder and never read another repo.
+- `tests/`: all tests. They build their own fixture roadmap checkout, snapshot and vault in a temp folder and never read another repo.
