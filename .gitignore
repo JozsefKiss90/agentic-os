@@ -6,3 +6,7 @@ node_modules/
 # schema depends on are committed.
 vault/.obsidian/*
 !vault/.obsidian/app.json
+
+# Local tool output: the code graph and the Serena index.
+graphify-out/
+.serena/
