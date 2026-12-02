@@ -163,4 +163,11 @@ describe('the meaning of a note', () => {
     expect(readMeaning('---\nid: a\n---\n\n- See [[7A]].\n')).not.toEqual(base);
   });
 
+  test('tells the start fence comment from the end one', () => {
+    const inOrder = readMeaning('<!-- generated:start -->\n\n<!-- generated:end -->\n');
+    const swapped = readMeaning('<!-- generated:end -->\n\n<!-- generated:start -->\n');
+
+    expect(inOrder.shape).toEqual(['root', ['html start'], ['html end']]);
+    expect(swapped).not.toEqual(inOrder);
+  });
 });

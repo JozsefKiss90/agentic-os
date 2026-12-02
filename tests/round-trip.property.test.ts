@@ -151,7 +151,7 @@ describe('the generated notes', () => {
   test('always hold the two fence comments and readable frontmatter', () => {
     for (const { markdown } of clean) {
       const meaning = readMeaning(markdown);
-      expect(JSON.stringify(meaning.shape).match(/\["html"\]/g)).toHaveLength(2);
+      expect(JSON.stringify(meaning.shape).match(/\["html [a-z]+"\]/g)).toEqual(['["html start"]', '["html end"]']);
       expect(meaning.frontmatter).toHaveProperty('type');
     }
   });

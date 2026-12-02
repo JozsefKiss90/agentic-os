@@ -2,7 +2,7 @@
 // that this is unchanged, so it is stated here once and compared in tests.
 import type { Nodes } from 'mdast';
 import { parseDocument } from 'yaml';
-import { parseMarkdown } from './pipeline';
+import { fenceCommentOf, parseMarkdown } from './pipeline';
 
 /** A node of the tree shape: its label, then its text or its children. */
 export interface ShapeNode extends Array<string | ShapeNode> {}
@@ -48,6 +48,11 @@ function label(node: Nodes): string {
       return ['table', ...(node.align ?? []).map((align) => align ?? 'none')].join(' ');
     case 'code':
       return ['code', ...(node.lang ? [node.lang] : []), ...(node.meta ? [node.meta] : [])].join(' ');
+    case 'html': {
+      // The two fence comments are told apart; any other raw HTML is outside the feature list.
+      const fence = fenceCommentOf(node.value);
+      return fence ? `html ${fence}` : 'html';
+    }
     case 'link':
       return node.title ? `link ${JSON.stringify(node.title)}` : 'link';
     default:
