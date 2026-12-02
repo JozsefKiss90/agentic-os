@@ -54,10 +54,31 @@ Lists are written in block style with two-space indentation, which is what Obsid
 
 The tool note's frontmatter is declared once, in `engine/schema/tool-note.ts`. The engine reads the vault only through `engine/read/`.
 
+## Translation
+
+`engine/translate/` turns a note into HTML and back. Wikilinks, frontmatter and the two fence comments cross HTML as data attributes (`data-wikilink-target`, `data-wikilink-alias`, `data-wikilink-heading`, `data-frontmatter`, `data-fence-comment`), so the reader of the HTML decides where a wikilink leads. A link is given an `href` only when its address is `http`, `https`, `mailto` or has no scheme; any other address, `javascript:` and `data:` among them, is carried in `data-link-address` and is not followed.
+
+- `checkFeatureList(markdown)` lists every construct outside the closed feature list, each with its line and column. An empty list means the note is one the round trip preserves.
+- For such a note, `htmlToMarkdown(markdownToHtml(note))` stops changing after one pass, and `readMeaning` gives the same answer before and after: frontmatter values, tree shape and link targets.
+
+One parse configuration serves the check, the rendering and the serialiser; see `docs/adr/0001-one-parse-configuration-serves-lint-rendering-and-serialising.md`. The proof is `tests/round-trip.property.test.ts`, which runs with a fixed seed. Run it deeper, or with another seed, before upgrading remark, rehype or the Obsidian plugin:
+
+```
+AGENTIC_OS_PROPERTY_RUNS=20000 AGENTIC_OS_PROPERTY_SEED=7 npx vitest run tests/round-trip.property.test.ts
+```
+
+The `obsidian-help` vault is a corpus the parse and the check must never crash on. It is not part of this repo, and its tests are skipped unless the folder is named:
+
+```
+git clone --depth 1 https://github.com/obsidianmd/obsidian-help /tmp/obsidian-help
+AGENTIC_OS_OBSIDIAN_HELP_DIR=/tmp/obsidian-help npx vitest run tests/obsidian-help-corpus.test.ts
+```
+
 ## Layout
 
 - `app/`: the Next.js app.
-- `engine/`: the Markdown Engine. `engine/read/` is the read module: every read of the snapshot or the vault goes through it. `engine/schema/` holds the note schemas, `engine/note/` the text the generator writes, `engine/commands/` the commands, and `engine/cli.ts` runs them.
+- `engine/`: the Markdown Engine. `engine/read/` is the read module: every read of the snapshot or the vault goes through it. `engine/schema/` holds the note schemas, `engine/note/` the text the generator writes, `engine/translate/` the translate functions, `engine/commands/` the commands, and `engine/cli.ts` runs them.
 - `vault/`: the vault, there once `generate` has run. `vault/tools/` holds the tool notes.
+- `docs/adr/`: decisions that are hard to reverse.
 - `matrix-snapshot/`: the committed snapshot.
 - `tests/`: all tests. They build their own fixture roadmap checkout, snapshot and vault in a temp folder and never read another repo.
