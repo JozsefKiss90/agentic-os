@@ -11,12 +11,14 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "sync-matrix": "tsx engine/bin.ts sync-matrix"
+    "sync-matrix": "tsx engine/bin.ts sync-matrix",
+    "generate": "tsx engine/bin.ts generate"
   },
   "dependencies": {
     "next": "14.2.35",
     "react": "18.3.1",
     "react-dom": "18.3.1",
+    "yaml": "2.9.1",
     "zod": "4.6.7"
   },
   "devDependencies": {

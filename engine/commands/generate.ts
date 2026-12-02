@@ -1,0 +1,226 @@
+// generate [--check]: write the tool notes of the vault from the matrix snapshot.
+//
+// The generator owns ten frontmatter keys and the text between the two fence
+// comments, and nothing else. In a note that exists it splices new text over
+// those ranges only, so every other byte of the file is the byte that was there.
+// It writes `status: catalogued` when it creates a note and never reads or
+// writes the key again. It never deletes a file, and it leaves alone a tool note
+// whose id the snapshot does not have.
+//
+// Everything is read, checked and planned before the first byte is written.
+import fs from 'node:fs';
+import path from 'node:path';
+import type { CommandResult, Env } from '../command-result';
+import { generatorEntries, newToolNote, toolNoteBlock } from '../note/tool-note';
+import {
+  type MatrixRead,
+  type MatrixTool,
+  type NoteFile,
+  findGeneratedBlock,
+  matrixSnapshotDir,
+  parseNote,
+  readMatrix,
+  readToolNoteFiles,
+  toolNotePath,
+  vaultDir,
+} from '../read';
+
+export const GENERATE_USAGE = 'Usage: generate [--check]';
+
+/** What the generator calls its block in a report, beside the names of its keys. */
+const BLOCK = 'generated block';
+
+type Edit = { start: number; end: number; text: string };
+
+/** The source with every edit applied. The edits do not overlap. */
+function splice(source: string, edits: Edit[]): string {
+  // At one offset an insertion goes before a replacement, and insertions keep their order.
+  const ordered = [...edits].sort((a, b) => a.start - b.start || a.end - a.start - (b.end - b.start));
+  let out = '';
+  let cursor = 0;
+  for (const edit of ordered) {
+    out += source.slice(cursor, edit.start) + edit.text;
+    cursor = edit.end;
+  }
+  return out + source.slice(cursor);
+}
+
+type NotePlan = { ok: true; next: string; changed: string[] } | { ok: false; problem: string };
+
+/** What a run would make of a tool note that exists: its new text and the parts that differ. */
+function planExistingNote(source: string, tool: MatrixTool): NotePlan {
+  const parsed = parseNote(source);
+  if (!parsed.ok) return parsed;
+  const { note } = parsed;
+  const found = findGeneratedBlock(note);
+  if (!found.ok) return found;
+
+  const wanted = generatorEntries(tool);
+  const repeatedKey = wanted.find(({ key }) => note.entries.filter((entry) => entry.key === key).length > 1);
+  if (repeatedKey !== undefined) return { ok: false, problem: `its frontmatter has ${repeatedKey.key} more than once` };
+
+  const edits: Edit[] = [];
+  const changed: string[] = [];
+  // Where a missing key goes: on the line after the generator key before it, or first.
+  let insertAt = note.frontmatter.start;
+  for (const { key, text } of wanted) {
+    const entry = note.entries.find((candidate) => candidate.key === key);
+    if (entry === undefined) {
+      edits.push({ start: insertAt, end: insertAt, text: `${text}\n` });
+      changed.push(key);
+      continue;
+    }
+    if (source.slice(entry.start, entry.end) !== text) {
+      edits.push({ start: entry.start, end: entry.end, text });
+      changed.push(key);
+    }
+    const lineEnd = source.indexOf('\n', entry.end);
+    insertAt = lineEnd === -1 || lineEnd >= note.frontmatter.end ? note.frontmatter.end : lineEnd + 1;
+  }
+
+  const block = toolNoteBlock(tool);
+  if (source.slice(found.block.start, found.block.end) !== block) {
+    edits.push({ start: found.block.start, end: found.block.end, text: block });
+    changed.push(BLOCK);
+  }
+  return { ok: true, next: splice(source, edits), changed };
+}
+
+type Plan = {
+  created: { path: string; content: string }[];
+  changed: { path: string; content: string; parts: string[] }[];
+  unchanged: number;
+  /** Notes that could not be read safely. They are left as they are. */
+  skipped: { path: string; problem: string }[];
+  /** Tool notes whose id the snapshot does not have. They are left as they are. */
+  notInSnapshot: string[];
+};
+
+function plan(tools: MatrixTool[], files: NoteFile[]): Plan {
+  // Ids are compared without regard to case.
+  const byId = new Map<string, NoteFile[]>();
+  for (const file of files) {
+    const key = file.id.toLowerCase();
+    byId.set(key, [...(byId.get(key) ?? []), file]);
+  }
+  const result: Plan = { created: [], changed: [], unchanged: 0, skipped: [], notInSnapshot: [] };
+  const inSnapshot = new Set<string>();
+
+  for (const tool of tools) {
+    const key = tool.id.toLowerCase();
+    inSnapshot.add(key);
+    const existing = byId.get(key) ?? [];
+    const [file] = existing;
+    if (file === undefined) {
+      result.created.push({ path: toolNotePath(tool.id), content: newToolNote(tool) });
+    } else if (existing.length > 1) {
+      for (const twin of existing) {
+        result.skipped.push({ path: twin.path, problem: `more than one note is named ${tool.id}, apart from case` });
+      }
+    } else {
+      const notePlan = planExistingNote(file.source, tool);
+      if (!notePlan.ok) result.skipped.push({ path: file.path, problem: notePlan.problem });
+      else if (notePlan.changed.length === 0) result.unchanged += 1;
+      else result.changed.push({ path: file.path, content: notePlan.next, parts: notePlan.changed });
+    }
+  }
+  for (const file of files) {
+    if (!inSnapshot.has(file.id.toLowerCase())) result.notInSnapshot.push(file.path);
+  }
+  return result;
+}
+
+/** Writes each file under a temporary name and renames it into place, so no note is ever half written. */
+function writeNotes(vault: string, writes: { path: string; content: string }[]): void {
+  for (const write of writes) {
+    const file = path.join(vault, write.path);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const temp = path.join(path.dirname(file), `.${path.basename(file)}.generate-${process.pid}.tmp`);
+    try {
+      fs.writeFileSync(temp, write.content);
+      fs.renameSync(temp, file);
+    } catch (error) {
+      fs.rmSync(temp, { force: true });
+      throw error;
+    }
+  }
+}
+
+function count(number: number, noun: string): string {
+  return `${number} ${noun}${number === 1 ? '' : 's'}`;
+}
+
+function refuse(problem: string): CommandResult {
+  return { exitCode: 1, stdout: '', stderr: `generate refused: ${problem}\nNothing was written.\n` };
+}
+
+export function generate(args: string[], env: Env = process.env): CommandResult {
+  const unknown = args.find((arg) => arg !== '--check');
+  if (unknown !== undefined || args.length > 1) {
+    const problem = unknown !== undefined ? `it does not know "${unknown}".` : '--check is given once.';
+    return { exitCode: 2, stdout: '', stderr: `generate: ${problem}\n${GENERATE_USAGE}\n` };
+  }
+  const check = args.length === 1;
+
+  let read: MatrixRead;
+  try {
+    read = readMatrix(matrixSnapshotDir(env));
+  } catch (error) {
+    return refuse((error as Error).message);
+  }
+  if (!read.ok) {
+    return refuse(
+      `the matrix snapshot of roadmap commit ${read.roadmapCommit} fails matrix validation, ` +
+        `with ${count(read.problems.length, 'problem')}:\n${read.problems.map((problem) => `  - ${problem}`).join('\n')}`,
+    );
+  }
+  const { matrix } = read;
+
+  const vault = vaultDir(env);
+  const planned = plan(matrix.tools, readToolNoteFiles(vault));
+  if (!check) {
+    try {
+      writeNotes(vault, [...planned.created, ...planned.changed]);
+    } catch (error) {
+      return {
+        exitCode: 1,
+        stdout: '',
+        stderr: `generate failed while writing to ${vault}: ${(error as Error).message}\nRun it again: a second run finishes the work.\n`,
+      };
+    }
+  }
+
+  const lines = [`Matrix snapshot of roadmap commit ${matrix.roadmapCommit}: ${count(matrix.tools.length, 'tool')}.`];
+  if (planned.created.length > 0) {
+    lines.push(`${check ? 'Would create' : 'Created'} ${count(planned.created.length, 'tool note')}:`);
+    lines.push(...planned.created.map((note) => `  ${note.path}`));
+  }
+  if (planned.changed.length > 0) {
+    lines.push(`${check ? 'Would change' : 'Changed'} ${count(planned.changed.length, 'tool note')}:`);
+    lines.push(...planned.changed.map((note) => `  ${note.path}: ${note.parts.join(', ')}`));
+  }
+  if (planned.notInSnapshot.length > 0) {
+    lines.push(
+      `${count(planned.notInSnapshot.length, 'tool note')} not in the snapshot, ` +
+        `${check ? 'which a run leaves' : 'left'} as ${planned.notInSnapshot.length === 1 ? 'it is' : 'they are'}:`,
+    );
+    lines.push(...planned.notInSnapshot.map((notePath) => `  ${notePath}`));
+  }
+  if (planned.created.length + planned.changed.length === 0) {
+    lines.push(check ? 'A run would change nothing.' : 'Nothing changed.');
+  } else {
+    lines.push(`${count(planned.unchanged, 'tool note')} already up to date.`);
+  }
+  if (check) lines.push('Check mode: nothing was written.');
+
+  const skipped = planned.skipped.map((note) => `  ${note.path}: ${note.problem}`);
+  return {
+    exitCode: skipped.length > 0 ? 1 : 0,
+    stdout: `${lines.join('\n')}\n`,
+    stderr:
+      skipped.length > 0
+        ? `generate ${check ? 'would skip' : 'skipped'} ${count(skipped.length, 'tool note')} it cannot read safely:\n` +
+          `${skipped.join('\n')}\n${check ? 'A run would write the rest.' : 'The rest was written.'}\n`
+        : '',
+  };
+}
