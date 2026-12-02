@@ -100,7 +100,8 @@ seams and don't preserve bugs.
    write → report) that can be a shared helper?
 3. Sort every finding into a `work_state_write` item:
    `defect` (behavior is wrong, so it goes to `/ecc:orch-fix-defect` and is
-   **out of this plan**), `structure` (goes to Phase 3–5), or `noise`.
+   **out of this plan**), `structure` (goes to Phase 3–6, or to "Not now"),
+   `policy` (a rule only the owner can set), or `noise`.
 
 ### Verification
 
@@ -121,7 +122,7 @@ decide; refactor phases must not fix them in passing.
 | Id | Severity | Where | What | Status |
 |---|---|---|---|---|
 | D1 | medium | `engine/git.ts:40-50` → `engine/read/move-log.ts:64-67` → `engine/commands/lint.ts:407-420` → `engine/commands/lint-moves.ts:46` | `git()` turns every non-zero exit into `null`, so a git that *fails* (for example a "dubious ownership" refusal, a permissions error or a buffer overflow) reads as "no commit". Lint then skips the check that the move log is only ever added to, adds no finding, and can grade the vault clean. The same collapse gives misleading "not in a git checkout" or "no author email" messages in `export-state` and `partnerOf`. | verified |
-| D2 | low–medium | `engine/commands/sync-matrix.ts:102-116` | `writeAll` renames with no rollback. If a rename fails partway, some snapshot files are replaced and the leftover `.tmp` files stay, while the refusal says "Nothing was copied". The header comment promises the opposite. Fix by using `writeFiles` (`engine/write-files.ts:18`). | verified |
+| D2 | low–medium | `engine/commands/sync-matrix.ts:102-116` | `writeAll` renames with no rollback. If a rename fails partway, some snapshot files are replaced and the leftover `.tmp` files stay, while the refusal says "Nothing was copied". The header comment promises the opposite. Fix by using `writeFiles` (`engine/write-files.ts:18`). Its `FileWrite.content` is a `string`, but sync-matrix writes `Buffer` bytes (`sync-matrix.ts:95`), so `FileWrite` must accept a `Buffer` first. | verified |
 | D3 | low | `engine/commands/prune.ts:214-224` | The restore loop after a failed delete is unguarded. If a restore throws, the original error is lost and the output doesn't name the notes that are gone. | verified |
 | D4 | low | `engine/write-files.ts` (final `removeAll(backups())`) | Cleanup after every file was placed can throw, and callers then report "could not be written" for content that *was* written. | reported, not verified |
 
@@ -134,13 +135,13 @@ that has both `probe` and `active_declared`, or neither. Only `presence` and
 
 | Id | Where | Finding | Phase |
 |---|---|---|---|
-| S1 | `presence.ts:41-139` | Seams confirmed by two reviewers: argument checks (:42-51), value checks (:53-67), a three-case activity decision (:79-111), and a nested ternary for the message (:123-130). Carry the given activity as one `{ key, value }` pair instead of two optionals; that removes `given`, the `(probe ?? activeDeclared) as string` cast and the key-swap tuple. | 4 |
-| S2 | `read/matrix.ts:181-297` | Seams: `checkRow(cells)`, then the overlap and tier checks, which are already separate blocks after the loop. The `roles` closure pushes into a shared `problems` array, and `roles('Operated by')` (:241) discards its result because it runs only to validate. Keep the behaviour, but make the intent explicit. | 5 |
-| S3 | `presence.ts:94-105` ≈ `promote.ts:126-144`; `presence.ts:57-64` ≈ `promote.ts:86-93` | The standing-activity rule (exactly one of `probe` and `active_declared`, remove the other) and the shape checks on probe and `active_declared` are duplicated. | 6 |
-| S4 | engine-wide | The result shapes `{problem} \| T`, `{ok}` and `{problems[]}` come in 8+ variants with no shared type. Each command repeats `if ('problem' in x) return refuse(x.problem)`, which is about 10 of presence's 45, 7 of promote's 22 and 8 of retire's 22. | 6 |
-| S5 | `export-state.ts:29-35`, `generate.ts:217,225`, `sync-matrix.ts:79-85`, `normalise.ts:32` | These copy the `refuse`/`usage` wrappers from `move.ts:37-43`. Also duplicated: `LISTED_CHANGES` and list truncation (`sync-matrix.ts:35,142-149`, `export-state.ts:27,49-52`), and the "  - " problem-list formatting (4 sites). | 6 |
-| S6 | `translate/frontmatter-splice.ts:64` | It throws on an unknown key, while the rest of the function returns `{ok:false}`. | not now |
-| S7 | `command-result.ts:2-8` | `CommandResult` allows any mix of exit code and output stream. Constructors would stop commands from building it by hand. | not now |
+| S1 | `engine/commands/presence.ts:41-139` | Seams confirmed by two reviewers: argument checks (:42-51), value checks (:53-67), a three-case activity decision (:86-114), and a nested ternary for the message (:127-133). Carry the given activity as one `{ key, value }` pair instead of two optionals; that removes `given`, the `(probe ?? activeDeclared) as string` cast and the key-swap tuple. | 4 |
+| S2 | `engine/read/matrix.ts:181-297` | Seams: `checkRow(cells)`, then the overlap and tier checks, which are already separate blocks after the loop. The `roles` closure pushes into a shared `problems` array, and `roles('Operated by')` (:241) discards its result because it runs only to validate. Keep the behaviour, but make the intent explicit. | 5 |
+| S3 | `engine/commands/presence.ts:94-105` ≈ `engine/commands/promote.ts:126-144`; `presence.ts:57-64` ≈ `promote.ts:86-93` | The standing-activity rule (exactly one of `probe` and `active_declared`, remove the other) and the shape checks on probe and `active_declared` are duplicated. | 6 |
+| S4 | The helpers in `engine/commands/move.ts` that return `{problem} \| T` (`parseFlags` :52, `today` :75, `partnerOf` :92, `readToolNoteAt` :122, `effectivePresence` :147, `spliceToolNote` :179); their callers in `presence.ts`, `promote.ts`, `retire.ts` | The result shapes `{problem} \| T`, `{ok}` and `{problems[]}` come in 8+ variants with no shared type. Each caller repeats `if ('problem' in x) return refuse(x.problem)`: 5 times in presence (CC 45), 6 in promote (CC 22) and 5 in retire (CC 22), and each one adds 1 to the function's CC. | 6 |
+| S5 | `engine/commands/export-state.ts:29-35`, `generate.ts:217,225`, `sync-matrix.ts:79-85`, `normalise.ts:32`, `prune.ts:156,160` | These copy the `refuse`/`usage` wrappers from `move.ts:37-43`. Also duplicated: `LISTED_CHANGES` and list truncation (`sync-matrix.ts:35,142-149`, `export-state.ts:27,49-52`), and the "  - " problem-list formatting (`presence.ts:66`, `promote.ts:105`, `retire.ts:65`, `prune.ts:211,246`, `generate.ts:238`, `lint.ts:402`, `normalise.ts:91`, `move.ts:186`). | 6 |
+| S6 | `engine/translate/frontmatter-splice.ts:64` | It throws on an unknown key, while the rest of the function returns `{ok:false}`. `runCli` catches the throw (`engine/cli.ts:39`), so behaviour is correct and this is not a defect. | not now |
+| S7 | `engine/command-result.ts:2-8` | `CommandResult` allows any mix of exit code and output stream. Constructors would stop commands from building it by hand. | not now |
 
 **Noise, left as it is:** `rejectedConstruct` (CC 22) is a flat switch over
 node types, so its complexity is inherent. `(error as Error).message` appears
@@ -148,8 +149,11 @@ at 27 sites. Symlinked notes are ignored. `normalise` list mode exits 0.
 
 **Phase 6 verdict (pathfinder):** the full pipeline (parse, validate, read the
 note, splice, write, report) runs only in `presence`, `promote` and `retire`.
-Every step there already calls a shared helper in `move.ts`. A generic runner
-would remove little, because most of their complexity is domain branching.
+That meets the three-command bar, but every step there already calls a shared
+helper in `engine/commands/move.ts`: `parseFlags` :52, `readToolNoteAt` :122,
+`partnerOf` :92, `spliceToolNote` :179 and `writeToolNote` :196. A generic
+runner would therefore remove only the `'problem' in` glue (S4), not the domain
+branching that makes up most of their complexity.
 `generate`, `syncMatrix` and `exportState` follow a different pipeline, so
 keep them out. Phase 6 is therefore narrowed to S3 plus S4/S5 (see below).
 
@@ -224,12 +228,12 @@ along the seams already visible in the code (`engine/commands/presence.ts:41-140
 1. `presenceArgs(flags)`: positional and flag checks (lines 42-51), returning
    the parsed arguments or a usage problem.
 2. `valueProblems(value, probe, activeDeclared)`: the schema checks (lines
-   53-66), returning `string[]`.
+   53-67), returning `string[]`.
 3. `activityChanges(at, after, probe, activeDeclared)`: the
-   triggered / standing-given / implemented-standing branch (lines 82-111),
+   triggered / standing-given / implemented-standing branch (lines 86-114),
    returning `{ changes, removed } | { problem }`.
 4. `describeChange(...)`: the nested ternary for the success message (lines
-   123-130).
+   127-133).
 
 `presence()` keeps the read → splice → write order and calls these.
 
@@ -262,10 +266,11 @@ small-function style of `engine/read/csv.ts`.
 
 ---
 
-## Phase 6: Shared command pipeline (only if Phase 1 confirms it)
+## Phase 6: Shared rules and plumbing for presence, promote and retire
 
-**How this serves the primary goal:** brings the five CC 17–22 commands down
-together through one shared helper, instead of five one-off splits.
+**How this serves the primary goal:** removes the branches that these three
+tool-note commands each repeat, so their remaining CC (cyclomatic complexity)
+is their own domain logic.
 
 ### What to implement
 
@@ -275,10 +280,18 @@ runner. Instead, each in its own `/ecc:orch-refine-code` run:
 1. **S3:** extract the standing-activity rule and the probe/`active_declared`
    shape checks into one helper in `engine/commands/move.ts`, beside
    `effectivePresence`, and call it from `presence` and `promote`.
-2. **S4:** inside `presence`, `promote` and `retire` only, have the steps
-   that can refuse throw a `Refusal` that the command catches once, which
-   removes the repeated `'problem' in` branches. Do not change the result
-   types of shared readers in `engine/read/` or `engine/note/`.
+2. **S4:** remove the repeated `'problem' in` branches in `presence`,
+   `promote` and `retire` only. Choose the mechanism at orch-refine-code's
+   Gate 1, between two options the reviewers proposed (type-design finding 1,
+   pathfinder verdict):
+   - (a) a shared `Result<T>` type in `engine/command-result.ts`; or
+   - (b) the `move.ts` helpers throw a `Refusal` that each command catches
+     once.
+
+   Option (b) removes more branches, but it brings exception control flow into
+   code that otherwise returns result values (compare S6), so prefer (a)
+   unless (b) is clearly simpler. Either way, do not change the result types
+   of shared readers in `engine/read/` or `engine/note/`.
 3. **S5:** point the copied `refuse`/`usage` wrappers at `move.ts`, keeping
    `sync-matrix`'s "Nothing was copied" wording, and share `LISTED_CHANGES` and
    the problem-list formatting.
@@ -289,7 +302,9 @@ change), not this phase.
 ### Verification
 
 - Each command's own test file passes unchanged after its run.
-- No command function is above CC 20.
+- `presence`, `promote` and `retire` are each at CC 20 or below.
+  `generate` and `syncMatrix` (CC 22) and `exportState` (CC 17) are out of
+  scope here; see "Not now".
 
 ---
 
@@ -311,7 +326,10 @@ cycle, no behavior change.
 
 ## Not now
 
-Fixing defects found in Phase 1 (they go to `/ecc:orch-fix-defect`) · entry
-files for `engine/schema`, `engine/note` and the other folders that are
-imported directly · a CI complexity gate · the `translate/` functions at CC
-16–22 · Plankton and CodeScene setup.
+Fixing defects D1–D4 found in Phase 1 (they go to `/ecc:orch-fix-defect`) ·
+the lint policy question from Phase 1 · entry files for `engine/schema`,
+`engine/note` and the other folders that are imported directly · a CI
+complexity gate · the `translate/` functions at CC 16–22 · `generate` and
+`syncMatrix` (CC 22) and `exportState` (CC 17), which follow a different
+pipeline · S6 (throw vs result in `spliceFrontmatter`) and S7 (a stricter
+`CommandResult` type) · Plankton and CodeScene setup.
