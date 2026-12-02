@@ -32,8 +32,9 @@ import { checkFeatureList, normaliseNote, readWikilinks } from '../translate';
 import { planGenerate } from './generate';
 import { parseFlags } from './move';
 import { checkMoves, checkReplacedBy, checkTriggeredActivity } from './lint-moves';
+import { type RoadmapCheckout, checkRoadmap, readRoadmapCheckout } from './lint-roadmap';
 
-export const LINT_USAGE = 'Usage: lint [--base <ref>]';
+export const LINT_USAGE = 'Usage: lint [--base <ref>] [--roadmap <roadmap checkout>]';
 
 /** What lint reads beside the snapshot and the vault. Each check is skipped when its input is left out. */
 export type LintOptions = {
@@ -43,6 +44,8 @@ export type LintOptions = {
   partnersFile?: string | null;
   /** Each kind's family, for the presence of a tool, or why the kind map cannot be read. */
   kindFamilies?: ReadonlyMap<string, string> | { problem: string } | null;
+  /** A roadmap checkout to say how far the snapshot (in `snapshotDir`) and the tool state file are behind. */
+  roadmap?: { at: RoadmapCheckout; snapshotDir: string } | null;
 };
 
 /** One thing lint reports, with the vault path of the note it is about. */
@@ -409,6 +412,7 @@ export function lintVault(matrix: Matrix, vault: string, options: LintOptions = 
   if (options.kindFamilies) checkTriggeredActivity(toolNotes, options.kindFamilies, report);
   checkNormalForm(files, plan.skipped, report);
   report.coreV1Catalogued = coreV1Catalogued(files);
+  if (options.roadmap) checkRoadmap(options.roadmap.at, options.roadmap.snapshotDir, vault, options.kindFamilies ?? null, report);
   const byPath = (a: LintProblem, b: LintProblem) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
   report.errors.sort(byPath);
   report.findings.sort(byPath);
@@ -422,7 +426,7 @@ function section(title: string, problems: LintProblem[]): string[] {
 
 export function lint(args: string[], env: Env = process.env): CommandResult {
   const wrongCall = (problem: string): CommandResult => ({ exitCode: 2, stdout: '', stderr: `lint: ${problem}\n${LINT_USAGE}\n` });
-  const flags = parseFlags(args, ['--base'], []);
+  const flags = parseFlags(args, ['--base', '--roadmap'], []);
   if ('problem' in flags) return wrongCall(flags.problem);
   const [unknown] = flags.positionals;
   if (unknown !== undefined) return wrongCall(`it does not know "${unknown}".`);
@@ -445,6 +449,9 @@ export function lint(args: string[], env: Env = process.env): CommandResult {
   const vault = vaultDir(env);
   const base = moveLogBase(vault, flags.values.get('--base'));
   if ('problem' in base) return wrongCall(`${base.problem}.`);
+  const roadmapGiven = flags.values.get('--roadmap');
+  const roadmap = roadmapGiven === undefined ? null : readRoadmapCheckout(roadmapGiven);
+  if (roadmap !== null && 'problem' in roadmap) return wrongCall(`${roadmap.problem}.`);
   let kindFamilies: Map<string, string> | { problem: string };
   try {
     kindFamilies = readKindFamilies(matrixSnapshotDir(env));
@@ -452,10 +459,16 @@ export function lint(args: string[], env: Env = process.env): CommandResult {
     // The kind map cannot be read: only an override decides presence, and lint says so.
     kindFamilies = { problem: (error as Error).message };
   }
-  const report = lintVault(read.matrix, vault, { moveLogBase: base.commit, partnersFile: partnersFile(env), kindFamilies });
+  const report = lintVault(read.matrix, vault, {
+    moveLogBase: base.commit,
+    partnersFile: partnersFile(env),
+    kindFamilies,
+    roadmap: roadmap === null ? null : { at: roadmap, snapshotDir: matrixSnapshotDir(env) },
+  });
   const { errors, findings, coreV1Catalogued } = report;
   const lines = [
     `Matrix snapshot of roadmap commit ${report.matrixCommit}.`,
+    ...(roadmap === null ? [] : [`Roadmap checkout at commit ${roadmap.head}.`]),
     ...section('Errors', errors),
     ...section('Findings', findings),
     `To do: ${count(coreV1Catalogued.length, '"Core v1" tool')} still catalogued.`,

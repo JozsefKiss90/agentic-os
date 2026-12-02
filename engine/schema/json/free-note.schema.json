@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Free note frontmatter",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "note"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "type",
+    "title"
+  ],
+  "additionalProperties": false
+}

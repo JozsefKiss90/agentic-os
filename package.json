@@ -19,7 +19,9 @@
     "normalise": "tsx engine/bin.ts normalise",
     "prune": "tsx engine/bin.ts prune",
     "sync-matrix": "tsx engine/bin.ts sync-matrix",
-    "generate": "tsx engine/bin.ts generate"
+    "generate": "tsx engine/bin.ts generate",
+    "export-state": "tsx engine/bin.ts export-state",
+    "export-schemas": "tsx engine/bin.ts export-schemas"
   },
   "dependencies": {
     "@quartz-community/remark-obsidian": "2.2.6",

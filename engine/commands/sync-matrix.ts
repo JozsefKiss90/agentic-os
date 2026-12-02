@@ -29,7 +29,7 @@ import { readToolNoteFiles, vaultDir } from '../read/vault';
 export const SYNC_MATRIX_USAGE = 'Usage: sync-matrix --from <roadmap checkout>';
 
 /** The folder of a roadmap checkout that holds the matrix inputs. */
-const ROADMAP_INPUT_DIR = 'tool-discovery';
+export const ROADMAP_INPUT_DIR = 'tool-discovery';
 
 /** How many changed paths a refusal lists before it only counts the rest. */
 const LISTED_CHANGES = 10;

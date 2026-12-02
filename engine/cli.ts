@@ -9,6 +9,8 @@ import { retire } from './commands/retire';
 import { presence } from './commands/presence';
 import { normalise } from './commands/normalise';
 import { prune } from './commands/prune';
+import { exportState } from './commands/export-state';
+import { exportSchemas } from './commands/export-schemas';
 
 type Command = (args: string[], env: Env) => CommandResult;
 
@@ -21,6 +23,8 @@ const COMMANDS: Record<string, Command> = {
   presence,
   normalise,
   prune,
+  'export-state': exportState,
+  'export-schemas': exportSchemas,
 };
 
 export function runCli(argv: string[], env: Env = process.env): CommandResult {
