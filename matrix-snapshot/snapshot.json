@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "roadmapCommit": "ae8859cc103bf7a876969ce640af6fcddac11289",
+  "roadmapCommitDate": "2026-12-02T00:06:54+01:00",
+  "files": {
+    "toolMatrix": {
+      "name": "tool-matrix.csv",
+      "sha256": "7743429bf7634e749ff066531946735bf91b7853caaafdb31ac52fa4304e7e13"
+    },
+    "clusters": {
+      "name": "clusters.json",
+      "sha256": "120f7c2c3b7f6b59a5dbbfd17965cb17e3ac4dad7a2af87086c439f5032d86b4"
+    },
+    "needs": {
+      "name": "needs.json",
+      "sha256": "4c3aeed09ef3b1f37ffecff212504e9abbd8b4ec41fc6ba9d5ebc18894a43285"
+    },
+    "overlaps": {
+      "name": "overlaps.json",
+      "sha256": "83e3fd3969a0c702a06d598bb3a3e2ec60dd9b1e383e4205a4c8029e32b69a39"
+    },
+    "vocabulary": {
+      "name": "vocabulary.json",
+      "sha256": "471f622221948f89a77f72bff20e427fb410cf2f1cd38f7eea2b99dce3678ce9"
+    }
+  }
+}

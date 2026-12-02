@@ -1,0 +1,2 @@
+# The snapshot is a byte-for-byte copy: git must never convert its line endings.
+matrix-snapshot/** -text
