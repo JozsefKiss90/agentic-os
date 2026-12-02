@@ -31,9 +31,17 @@ Then review the change and commit it. The command commits nothing.
 
 Never edit the snapshot by hand. The engine reads it only through `engine/read/matrix-snapshot.ts`, which rejects a file that does not match its recorded checksum.
 
-## The vault's tool notes
+## The vault
 
-`vault/tools/` holds one tool note per tool in the snapshot, named by the tool's matrix id: `vault/tools/<id>.md`. Write them, or bring them up to date after a new snapshot:
+`vault/` is generated from the snapshot and committed. It opens in Obsidian with no community plugin.
+
+- `vault/index.md`: the tiers, and the roadmap commit of the snapshot. Nothing in it is time-based.
+- `vault/tools/<id>.md`: one note per tool, named by the tool's matrix id.
+- `vault/clusters/<id>.md`, `vault/tiers/<id>.md`, `vault/needs/<id>.md`: one note per cluster, tier and need. Their frontmatter is the generator's alone.
+- `vault/notes/`: free notes, which the generator never writes. A note made in Obsidian lands here.
+- `vault/.obsidian/app.json`: the only Obsidian settings committed, the ones the notes depend on: wikilinks on, new links by shortest path (the bare id), new notes in `notes/`. Everything else Obsidian writes there is ignored.
+
+Write the vault, or bring it up to date after a new snapshot:
 
 ```
 npm run generate -- --check
@@ -42,17 +50,19 @@ npm run generate
 
 `--check` lists every note the run would create, and every note it would change with the keys that differ, and writes nothing. Then review the change and commit it. The command commits nothing.
 
-- **What the generator owns.** Ten frontmatter keys (`type`, `id`, `name`, `aliases`, `kind`, `tier`, `cluster`, `needs`, `used_by`, `decision_class`) and the text between `<!-- generated:start -->` and `<!-- generated:end -->`: a heading with the tool's name, its capability sentence and a link to its repository if it has one. A hand edit to any of these is put back by the next run.
-- **What it leaves alone.** Every other byte: the partner keys, comments and blank lines in the frontmatter, and the body outside the block. A comment after one of its keys stays, also after the last item of a list. A comment between or after the earlier items of a list it owns is part of that list's text and goes when the run puts the list back in normal form. It writes `status: catalogued` when it creates a note and never touches `status` again, also when the key is gone.
+- **What the generator owns.** Its frontmatter keys and the text between `<!-- generated:start -->` and `<!-- generated:end -->`. In a tool note the keys are `type`, `id`, `name`, `aliases`, `kind`, `tier`, `cluster`, `needs`, `used_by` and `decision_class`; in a cluster note `type`, `id`, `name`, `aliases` and `tier`; in a tier note `type`, `id`, `name` and `aliases`; in a need note those four and `home_cluster` and `phase`. A hand edit to any of these is put back by the next run.
+- **What the blocks hold.** A tool note's block: a heading with the tool's name, its capability sentence, wikilinks to its tier, its cluster, its needs and the fellow members of each overlap group it is in, and a link to its repository if it has one. A cluster note lists its tools, a tier note its clusters, and a need note its tools in a table that marks the best fit. The index's block lists the tiers. No note holds a count of statuses.
+- **Wikilinks.** A link is the bare id with the name as its alias: `[[0A|Model providers and hosted models]]`. Inside a table the pipe is escaped: `[[pr-agent\|PR-Agent]]`. A bracket, pipe or backslash in a name is shown as `(`, `)` or `/` in the alias, since an alias cannot spell them.
+- **What it leaves alone.** Every other byte: the partner keys, comments and blank lines in the frontmatter, and the body outside the block, also in the index. A comment after one of its keys stays, also after the last item of a list. A comment between or after the earlier items of a list it owns is part of that list's text and goes when the run puts the list back in normal form. It writes `status: catalogued` when it creates a tool note and never touches `status` again, also when the key is gone.
 - **It validates first.** The snapshot is checked with the rules of the roadmap repo's graph generator (`tool-discovery/generate_graph.py`). If one fails, the run names each problem and writes nothing.
-- **It never deletes or moves a file.** A renamed tool changes `name`, `aliases` and the heading. A tool note whose id is not in the snapshot is listed and left as it is.
+- **It never deletes or moves a file.** A renamed tool changes `name`, `aliases`, the heading and the alias of every link to it. A tool moved between clusters changes its note and the two cluster notes, all in generated text. A note whose tool, cluster, tier or need is not in the snapshot is listed and left as it is.
 - **A note it cannot read safely is skipped.** That is a note without frontmatter, with frontmatter that is not valid YAML, with frontmatter that is not written one key to a line (a flow map in braces, indented keys, a key written with `?`), or without exactly one pair of fence comments in order. A note is also skipped if its frontmatter would not read as the same keys after the change. The run names it, writes the rest and exits with 1.
 - **A second run changes no byte.**
-- Exit code 0 means the vault's tool notes match the snapshot (or, with `--check`, that the listing was made), 1 means the run refused or skipped a note, 2 means the command was called wrongly.
+- Exit code 0 means the vault's generated notes match the snapshot (or, with `--check`, that the listing was made), 1 means the run refused or skipped a note, 2 means the command was called wrongly.
 
 Lists are written in block style with two-space indentation, which is what Obsidian's Properties editor writes. An empty list is `[]`. A value is quoted only when a YAML reader could take it for something other than text.
 
-The tool note's frontmatter is declared once, in `engine/schema/tool-note.ts`. The engine reads the vault only through `engine/read/`.
+Each note type's frontmatter is declared once: the tool note in `engine/schema/tool-note.ts`, the cluster, tier and need notes in `engine/schema/place-notes.ts`, and the free note in `engine/schema/free-note.ts`. The engine reads the vault only through `engine/read/`. A test checks that the committed vault is what `generate` makes of the committed snapshot, and that every note of it passes the round trip below.
 
 ## Translation
 
@@ -78,7 +88,7 @@ AGENTIC_OS_OBSIDIAN_HELP_DIR=/tmp/obsidian-help npx vitest run tests/obsidian-he
 
 - `app/`: the Next.js app.
 - `engine/`: the Markdown Engine. `engine/read/` is the read module: every read of the snapshot or the vault goes through it. `engine/schema/` holds the note schemas, `engine/note/` the text the generator writes, `engine/translate/` the translate functions, `engine/commands/` the commands, and `engine/cli.ts` runs them.
-- `vault/`: the vault, there once `generate` has run. `vault/tools/` holds the tool notes.
+- `vault/`: the generated vault, committed.
 - `docs/adr/`: decisions that are hard to reverse.
 - `matrix-snapshot/`: the committed snapshot.
 - `tests/`: all tests. They build their own fixture roadmap checkout, snapshot and vault in a temp folder and never read another repo.

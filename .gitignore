@@ -2,3 +2,7 @@ node_modules/
 .next/
 *.tsbuildinfo
 .env*.local
+# Obsidian writes its own state into the vault. Only the settings the note
+# schema depends on are committed.
+vault/.obsidian/*
+!vault/.obsidian/app.json

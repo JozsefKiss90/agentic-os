@@ -7,8 +7,24 @@ import path from 'node:path';
 const VAULT_DIR_ENV = 'AGENTIC_OS_VAULT_DIR';
 const DEFAULT_VAULT_DIR = 'vault';
 
-/** The folder of the vault that holds the tool notes, one `<id>.md` per tool. */
-export const TOOLS_FOLDER = 'tools';
+/** The folder of each kind of generated note. Folders are flat by note type. */
+export const NOTE_FOLDERS = {
+  tool: 'tools',
+  cluster: 'clusters',
+  tier: 'tiers',
+  need: 'needs',
+} as const;
+
+export type GeneratedNoteKind = keyof typeof NOTE_FOLDERS;
+
+/** The folder of the tool notes, one `<id>.md` per tool. */
+export const TOOLS_FOLDER = NOTE_FOLDERS.tool;
+
+/** The folder of the free notes, the only notes the generator never writes. */
+export const FREE_NOTES_FOLDER = 'notes';
+
+/** The vault's index, at its root. */
+export const INDEX_FILE = 'index.md';
 
 const NOTE_EXTENSION = '.md';
 
@@ -31,23 +47,35 @@ export type NoteFile = {
   source: string;
 };
 
+/** The path of a note inside the vault: `<folder>/<id>.md`. */
+export function notePath(folder: string, id: string): string {
+  return `${folder}/${id}${NOTE_EXTENSION}`;
+}
+
 /** The path of a tool note inside the vault. */
 export function toolNotePath(id: string): string {
-  return `${TOOLS_FOLDER}/${id}${NOTE_EXTENSION}`;
+  return notePath(TOOLS_FOLDER, id);
+}
+
+/** Every note in one folder of the vault, in the order of their ids. None when the folder is not there. */
+export function readNoteFiles(vault: string, folder: string): NoteFile[] {
+  const dir = path.join(vault, folder);
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(NOTE_EXTENSION))
+    .map((entry) => entry.name.slice(0, -NOTE_EXTENSION.length))
+    .sort()
+    .map((id) => ({ id, path: notePath(folder, id), source: fs.readFileSync(path.join(dir, `${id}${NOTE_EXTENSION}`), 'utf8') }));
 }
 
 /** Every tool note in the vault, in the order of their ids. None when the vault is not there yet. */
 export function readToolNoteFiles(vault: string = vaultDir()): NoteFile[] {
-  const folder = path.join(vault, TOOLS_FOLDER);
-  if (!fs.existsSync(folder)) return [];
-  return fs
-    .readdirSync(folder, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(NOTE_EXTENSION))
-    .map((entry) => entry.name.slice(0, -NOTE_EXTENSION.length))
-    .sort()
-    .map((id) => ({
-      id,
-      path: toolNotePath(id),
-      source: fs.readFileSync(path.join(folder, `${id}${NOTE_EXTENSION}`), 'utf8'),
-    }));
+  return readNoteFiles(vault, TOOLS_FOLDER);
+}
+
+/** The vault's index as text, or null when there is none yet. */
+export function readIndexFile(vault: string = vaultDir()): string | null {
+  const file = path.join(vault, INDEX_FILE);
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
 }

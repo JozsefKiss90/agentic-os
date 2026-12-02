@@ -1,19 +1,12 @@
-// The text the generator owns in a tool note: the frontmatter entry of each of
-// its keys and the generated block. Everything here is in normal form: lists in
-// block style with two-space indentation (what Obsidian's Properties editor
-// writes), one entry per key, one blank line between the blocks of the body.
-import { parse } from 'yaml';
-import type { MatrixTool } from '../read';
-import {
-  GENERATED_END,
-  GENERATED_START,
-  TOOL_NOTE_GENERATOR_KEYS,
-  type ToolNoteGeneratorKey,
-  type ToolNoteGeneratorValues,
-} from '../schema/tool-note';
+// What the generator writes in a tool note: its ten keys and its block.
+import { type Matrix, type MatrixTool, notePath, NOTE_FOLDERS } from '../read';
+import type { ToolNoteGeneratorValues } from '../schema/tool-note';
+import { type PlaceNames, byId, placeLink } from './place-notes';
+import { heading, inlineText, paragraph } from './text';
+import { type WantedNote, generatedBlock } from './wanted-note';
 
 /** What the matrix says the generator's keys hold. Values are plain ids. */
-export function generatorValues(tool: MatrixTool): ToolNoteGeneratorValues {
+export function toolNoteValues(tool: MatrixTool): ToolNoteGeneratorValues {
   return {
     type: 'tool',
     id: tool.id,
@@ -29,80 +22,39 @@ export function generatorValues(tool: MatrixTool): ToolNoteGeneratorValues {
   };
 }
 
-function readsBackAs(text: string, value: string): boolean {
-  // YAML 1.1 readers take yes, no, on and off for booleans, so both versions must agree.
-  return (['1.1', '1.2'] as const).every((version) => {
-    try {
-      return parse(`key: ${text}\n`, { version }).key === value;
-    } catch {
-      return false;
-    }
-  });
-}
-
-/** A string as a YAML scalar: plain when every YAML reader takes it for that string, else quoted. */
-export function yamlScalar(value: string): string {
-  const plain = /^[\p{L}\p{N}](?:[\p{L}\p{N} _.\/()+-]*[\p{L}\p{N}_.\/()+-])?$/u.test(value) && readsBackAs(value, value);
-  return plain ? value : JSON.stringify(value);
-}
-
-/** One frontmatter entry, `key: value` or a block list, without a final line break. */
-export function frontmatterEntry(key: string, value: string | readonly string[]): string {
-  if (typeof value === 'string') return `${key}: ${yamlScalar(value)}`;
-  if (value.length === 0) return `${key}: []`;
-  return [`${key}:`, ...value.map((item) => `  - ${yamlScalar(item)}`)].join('\n');
-}
-
-/** The generator's entries for a tool, in normal-form order. */
-export function generatorEntries(tool: MatrixTool): { key: ToolNoteGeneratorKey; text: string }[] {
-  const values = generatorValues(tool);
-  return TOOL_NOTE_GENERATOR_KEYS.map((key) => ({ key, text: frontmatterEntry(key, values[key]) }));
-}
-
 /**
- * Matrix text as markdown that reads as that text: on one line, with every
- * character escaped that would start a construct, including the ones the closed
- * feature list rejects (a tag, a highlight, math, raw HTML).
+ * The generated block of a tool note: its heading, its capability sentence,
+ * wikilinks to its tier, its cluster, its needs and the fellow members of each
+ * overlap group it is in, and its repository link.
  */
-function inlineText(text: string): string {
-  return text
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/[\\`*[\]<$]/g, '\\$&')
-    .replace(/(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu, '\\_')
-    .replace(/&(?=#?[A-Za-z0-9]+;)/g, '\\&')
-    .replace(/(?<=^|\s)#(?=[^\s#])/g, '\\#')
-    .replace(/(?<=^|\s)\^/g, '\\^')
-    .replace(/([~=%])(?=\1)|(?<=([~=%]))\2/g, (char) => `\\${char}`);
-}
-
-/** Inline text as a paragraph: also safe from the markers that only count at the start of a line. */
-function paragraph(text: string): string {
-  return inlineText(text)
-    .replace(/^([-+>#])/, '\\$1')
-    .replace(/^(\d+)([.)])(?=\s|$)/, '$1\\$2');
-}
-
-/** Inline text as a heading: a closing run of # would be dropped. */
-function heading(text: string): string {
-  return `# ${inlineText(text).replace(/(?<=\s)(#+)$/, '\\$1')}`;
-}
-
-/** The generated block of a tool note, from the start fence comment to the end one. */
-export function toolNoteBlock(tool: MatrixTool): string {
-  const blocks = [GENERATED_START, heading(tool.name.trim() === '' ? tool.id : tool.name)];
+function toolNoteBlock(tool: MatrixTool, matrix: Matrix, names: PlaceNames): string {
+  const blocks = [heading(tool.name.trim() === '' ? tool.id : tool.name)];
   if (tool.capability.trim() !== '') blocks.push(paragraph(tool.capability));
+  blocks.push(`Tier: ${placeLink(names.tiers, tool.tier)}`, `Cluster: ${placeLink(names.clusters, tool.cluster)}`);
+  if (tool.needs.length > 0) blocks.push(`Needs: ${tool.needs.map((need) => placeLink(names.needs, need)).join(', ')}`);
+  const groups = Object.keys(matrix.overlaps)
+    .filter((group) => matrix.overlaps[group]?.includes(tool.id))
+    .sort();
+  for (const group of groups) {
+    const fellows = byId((matrix.overlaps[group] ?? []).filter((id) => id !== tool.id).map((id) => ({ id })));
+    if (fellows.length === 0) continue;
+    const links = fellows.map(({ id }) => placeLink(names.tools, id)).join(', ');
+    blocks.push(`Overlap group ${inlineText(group)}: ${links}`);
+  }
   if (tool.repository !== null) {
     const url = `https://github.com/${tool.repository}`;
     const target = /^[\w./-]+$/.test(tool.repository) ? url : `<${url.replace(/[<>\s]/g, encodeURIComponent)}>`;
     blocks.push(`Repository: [${inlineText(tool.repository)}](${target})`);
   }
-  blocks.push(GENERATED_END);
-  return blocks.join('\n\n');
+  return generatedBlock(blocks);
 }
 
-/** A new tool note. The only partner key it starts with is the status. */
-export function newToolNote(tool: MatrixTool): string {
-  const frontmatter = [...generatorEntries(tool).map((entry) => entry.text), frontmatterEntry('status', 'catalogued')];
-  return `---\n${frontmatter.join('\n')}\n---\n\n${toolNoteBlock(tool)}\n`;
+/** The tool note the matrix asks for. The only partner key it starts with is the status. */
+export function wantedToolNote(tool: MatrixTool, matrix: Matrix, names: PlaceNames): WantedNote {
+  return {
+    path: notePath(NOTE_FOLDERS.tool, tool.id),
+    values: toolNoteValues(tool),
+    block: toolNoteBlock(tool, matrix, names),
+    firstWritten: { status: 'catalogued' },
+  };
 }

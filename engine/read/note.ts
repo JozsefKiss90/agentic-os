@@ -125,7 +125,7 @@ export function parseNote(source: string): Read<{ note: ParsedNote }> {
  * fence comment written inside fenced code can be told apart from a real one;
  * until then such a note is reported as damaged, which is the safe reading.
  */
-export function findGeneratedBlock(note: ParsedNote): Read<{ block: Span }> {
+export function findGeneratedBlock(note: Pick<ParsedNote, 'source' | 'bodyStart'>): Read<{ block: Span }> {
   const lines = linesFrom(note.source, note.bodyStart);
   const starts = lines.filter((line) => line.text.trimEnd() === GENERATED_START);
   const ends = lines.filter((line) => line.text.trimEnd() === GENERATED_END);

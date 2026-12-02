@@ -11,6 +11,13 @@ function generate(env: Record<string, string>, ...args: string[]) {
   return runCli(['generate', ...args], env);
 }
 
+/** The tool notes in the vault, by path. */
+function toolNotes(vaultDir: string): string[] {
+  return Object.keys(readTree(vaultDir))
+    .filter((file) => file.startsWith('tools/'))
+    .sort();
+}
+
 const ALPHA_NOTE = `---
 type: tool
 id: alpha
@@ -35,6 +42,12 @@ status: catalogued
 
 Does alpha things
 
+Tier: [[T0|Lower]]
+
+Cluster: [[0A|Models]]
+
+Needs: [[N01|Review]]
+
 Repository: [acme/alpha](https://github.com/acme/alpha)
 
 <!-- generated:end -->
@@ -51,10 +64,11 @@ describe('generate', () => {
 
     expect(result.stderr).toBe('');
     expect(result.exitCode).toBe(0);
-    expect(Object.keys(readTree(vaultDir)).sort()).toEqual(['tools/alpha.md', 'tools/beta.md']);
+    expect(toolNotes(vaultDir)).toEqual(['tools/alpha.md', 'tools/beta.md']);
     expect(readNote(vaultDir, 'tools/alpha.md')).toBe(ALPHA_NOTE);
     expect(result.stdout).toContain(FIXTURE_COMMIT);
-    expect(result.stdout).toContain('Created 2 tool notes');
+    // Two tool notes, three cluster notes, two tier notes, a need note and the index.
+    expect(result.stdout).toContain('Created 9 notes');
     expect(result.stdout).toContain('tools/alpha.md');
     expect(result.stdout).toContain('tools/beta.md');
   });
@@ -85,6 +99,10 @@ status: catalogued
 # Beta
 
 Hosts things
+
+Tier: [[T0|Lower]]
+
+Cluster: [[0B|Hosts]]
 
 <!-- generated:end -->
 `);
@@ -180,6 +198,12 @@ Written above the block.
 
 Does alpha things
 
+Tier: [[T0|Lower]]
+
+Cluster: [[0A|Models]]
+
+Needs: [[N01|Review]]
+
 Repository: [acme/alpha](https://github.com/acme/alpha)
 
 <!-- generated:end -->
@@ -241,6 +265,10 @@ Written above the block.
 
 Does more things
 
+Tier: [[T0|Lower]]
+
+Cluster: [[0A|Models]]
+
 <!-- generated:end -->
 
 ## My notes
@@ -248,8 +276,7 @@ Does more things
 - It needs a licence key.  
 - See [[beta|Beta]].
 `);
-    expect(result.stdout).toContain('Changed 1 tool note');
-    expect(result.stdout).toContain('tools/alpha.md: needs, decision_class, generated block');
+    expect(result.stdout).toContain('Changed 1 note:\n  tools/alpha.md: needs, decision_class, generated block\n');
   });
 
   test('restores a generator key and block text edited by hand, and puts back a key that was removed', () => {
@@ -293,7 +320,7 @@ Does more things
           'id: beta\nname: Beta\naliases:\n  - Beta\nkind: Library\ntier: T0\n',
       ).replace(
         '<!-- generated:start -->\r\n<!-- generated:end -->',
-        '<!-- generated:start -->\n\n# Beta\n\nHosts things\n\n<!-- generated:end -->',
+        '<!-- generated:start -->\n\n# Beta\n\nHosts things\n\nTier: [[T0|Lower]]\n\nCluster: [[0B|Hosts]]\n\n<!-- generated:end -->',
       ),
     );
     const settled = readTree(vaultDir);
@@ -321,7 +348,7 @@ Does more things
 
     const result = generate(env);
 
-    expect(Object.keys(readTree(vaultDir)).sort()).toEqual(['tools/alpha.md', 'tools/beta.md']);
+    expect(toolNotes(vaultDir)).toEqual(['tools/alpha.md', 'tools/beta.md']);
     const lines = (text: string) => text.split('\n');
     const after = lines(readNote(vaultDir, 'tools/alpha.md'));
     const differing = lines(ALPHA_NOTE).flatMap((line, index) => (line === after[index] ? [] : [after[index]]));
@@ -341,7 +368,7 @@ Does more things
 
     expect(result.exitCode).toBe(0);
     expect(readNote(vaultDir, 'tools/beta.md')).toBe(stale);
-    expect(result.stdout).toContain('1 tool note not in the snapshot, left as it is:\n  tools/beta.md');
+    expect(result.stdout).toContain('1 note not in the snapshot, left as it is:\n  tools/beta.md');
   });
 
   test('never deletes or touches a file that is not a tool note of the snapshot', () => {
@@ -354,7 +381,9 @@ Does more things
 
     generate(env);
 
-    expect(readTree(vaultDir)).toEqual({ ...before, 'tools/alpha.md': ALPHA_NOTE });
+    const after = readTree(vaultDir);
+    for (const [file, content] of Object.entries(before)) expect(after[file], file).toBe(content);
+    expect(after['tools/alpha.md']).toBe(ALPHA_NOTE);
   });
 
   test('finds a note whose file name differs from the id only by case, and does not move it', () => {
@@ -363,8 +392,8 @@ Does more things
 
     const result = generate(env);
 
-    expect(Object.keys(readTree(vaultDir))).toEqual(['tools/Alpha.md']);
-    expect(result.stdout).toContain('Nothing changed.');
+    expect(toolNotes(vaultDir)).toEqual(['tools/Alpha.md']);
+    expect(result.stdout).not.toMatch(/tools\/alpha\.md/i);
   });
 
   test.each([
@@ -529,7 +558,7 @@ describe('generate --check', () => {
     const result = generate(env, '--check');
 
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toContain('Would create 2 tool notes:\n  tools/alpha.md\n  tools/beta.md');
+    expect(result.stdout).toContain('Would create 9 notes:\n  tools/alpha.md\n  tools/beta.md\n  clusters/0A.md\n');
     expect(result.stdout).toContain('nothing was written');
     expect(fs.existsSync(vaultDir)).toBe(false);
   });
@@ -547,15 +576,15 @@ describe('generate --check', () => {
     const result = generate(env, '--check');
 
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toContain('Would create 1 tool note:\n  tools/gamma.md');
-    expect(result.stdout).toContain('Would change 1 tool note:\n  tools/alpha.md: name, aliases, cluster, generated block');
+    expect(result.stdout).toContain('Would create 1 note:\n  tools/gamma.md\n');
+    expect(result.stdout).toContain('\n  tools/alpha.md: name, aliases, cluster, generated block\n');
     expect(result.stdout).toContain('tools/ghost.md');
     expect(result.stdout).not.toContain('tools/beta.md');
     expect(readTree(vaultDir)).toEqual(before);
 
     const run = generate(env);
-    expect(run.stdout).toContain('Created 1 tool note:\n  tools/gamma.md');
-    expect(run.stdout).toContain('Changed 1 tool note:\n  tools/alpha.md: name, aliases, cluster, generated block');
+    expect(run.stdout).toContain('Created 1 note:\n  tools/gamma.md\n');
+    expect(run.stdout).toContain('\n  tools/alpha.md: name, aliases, cluster, generated block\n');
     expect(generate(env, '--check').stdout).toContain('A run would change nothing.');
   });
 

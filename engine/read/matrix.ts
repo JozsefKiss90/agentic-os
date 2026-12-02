@@ -54,6 +54,8 @@ export type MatrixTool = {
   usedBy: string[];
   /** `owner/name` on GitHub, or null when the tool has no repository. */
   repository: string | null;
+  /** Whether the matrix marks the tool the best fit for the needs it serves. */
+  bestFit: boolean;
 };
 
 export type Matrix = {
@@ -63,7 +65,7 @@ export type Matrix = {
   tools: MatrixTool[];
   tiers: { id: string; name: string }[];
   clusters: { id: string; name: string; tier: string }[];
-  needs: { id: string; homeCluster: string; phases: string[] }[];
+  needs: { id: string; name: string; homeCluster: string; phases: string[] }[];
   /** Overlap group name to the ids of its tools. */
   overlaps: Record<string, string[]>;
 };
@@ -94,7 +96,7 @@ const clustersFileSchema = z.looseObject({
 });
 
 const needsFileSchema = z.looseObject({
-  needs: z.array(z.looseObject({ id: text, phase: text, home_cluster: text })),
+  needs: z.array(z.looseObject({ id: text, label: text.optional(), phase: text, home_cluster: text })),
 });
 
 const overlapsFileSchema = z.looseObject({
@@ -249,6 +251,7 @@ export function parseMatrix(snapshot: MatrixSnapshot): MatrixRead {
       needs: splitList(cells.Needs),
       usedBy: roles('Used by'),
       repository: cells.Repository === '' ? null : cells.Repository,
+      bestFit: cells['Best fit'] === 'Yes',
     });
   }
 
@@ -257,7 +260,7 @@ export function parseMatrix(snapshot: MatrixSnapshot): MatrixRead {
     if (phases === null) {
       problems.push(`Need ${need.id}: phase ${quote(need.phase)} is not a list of phases P0 to P4.`);
     }
-    return { id: need.id, homeCluster: need.home_cluster, phases: phases ?? [] };
+    return { id: need.id, name: need.label ?? need.id, homeCluster: need.home_cluster, phases: phases ?? [] };
   });
 
   for (const [group, members] of Object.entries(overlapsFile.groups)) {

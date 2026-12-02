@@ -25,7 +25,7 @@ describe('reading the matrix', () => {
   test('gives each tool with plain ids for its tier, cluster, needs and roles', () => {
     const result = read({
       rows: [
-        row({ Needs: 'N01', 'Used by': 'Designer, Analyst', Repository: 'acme/alpha' }),
+        row({ Needs: 'N01', 'Used by': 'Designer, Analyst', Repository: 'acme/alpha', 'Best fit': 'Yes' }),
         row({ ID: 'beta', Tool: 'Beta, the second', Cluster: 'Hosts', 'Cluster ID': '0B', 'Used by': 'Trader' }),
       ],
       overlaps: { pair: ['alpha', 'beta'] },
@@ -39,12 +39,12 @@ describe('reading the matrix', () => {
           {
             id: 'alpha', name: 'Alpha', tier: 'T0', cluster: '0A', kind: 'Library',
             capability: 'Does alpha things', decisionClass: 'Core v1', needs: ['N01'], usedBy: ['D', 'M'],
-            repository: 'acme/alpha',
+            repository: 'acme/alpha', bestFit: true,
           },
           {
             id: 'beta', name: 'Beta, the second', tier: 'T0', cluster: '0B', kind: 'Library',
             capability: 'Does alpha things', decisionClass: 'Core v1', needs: [], usedBy: ['T'],
-            repository: null,
+            repository: null, bestFit: false,
           },
         ],
         tiers: [
@@ -56,7 +56,7 @@ describe('reading the matrix', () => {
           { id: '0B', name: 'Hosts', tier: 'T0' },
           { id: '1A', name: 'Skills', tier: 'T1' },
         ],
-        needs: [{ id: 'N01', homeCluster: '1A', phases: ['P1', 'P2'] }],
+        needs: [{ id: 'N01', name: 'Review', homeCluster: '1A', phases: ['P1', 'P2'] }],
         overlaps: { pair: ['alpha', 'beta'] },
       },
     });
