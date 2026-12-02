@@ -2,7 +2,7 @@
 // interface for translation; the pipeline behind it is not imported elsewhere.
 import { checkFeatureList, type FeatureListFinding } from './feature-list';
 import { readMeaning, type NoteMeaning, type ShapeNode } from './meaning';
-import { renderHtml, serialiseHtml } from './pipeline';
+import { DATA_ATTRIBUTES, renderHtml, serialiseHtml } from './pipeline';
 
 /** A note as HTML, with wikilinks, frontmatter and the fence comments carried as data attributes. */
 export function markdownToHtml(markdown: string): string {
@@ -14,4 +14,4 @@ export function htmlToMarkdown(html: string): string {
   return serialiseHtml(html);
 }
 
-export { checkFeatureList, readMeaning, type FeatureListFinding, type NoteMeaning, type ShapeNode };
+export { DATA_ATTRIBUTES, checkFeatureList, readMeaning, type FeatureListFinding, type NoteMeaning, type ShapeNode };

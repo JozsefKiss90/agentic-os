@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { htmlToMarkdown, markdownToHtml, readMeaning } from '@/engine/translate';
+import { DATA_ATTRIBUTES, htmlToMarkdown, markdownToHtml, readMeaning } from '@/engine/translate';
 
 const roundTrip = (markdown: string): string => htmlToMarkdown(markdownToHtml(markdown));
 
@@ -27,6 +27,17 @@ describe('a note as HTML', () => {
     expect(html).toContain('<div data-fence-comment="start" hidden></div>');
     expect(html).toContain('<div data-fence-comment="end" hidden></div>');
     expect(html).not.toContain('<!--');
+  });
+});
+
+describe('the data attributes', () => {
+  test('are the ones a note is rendered with', () => {
+    const html = markdownToHtml(
+      '---\nid: a\n---\n\n<!-- generated:start -->\n\n[[7A#Notes|the notes]] [a](<b c>) `d  e`\n\n```ts title="f"\ng\n```\n',
+    );
+
+    for (const attribute of Object.values(DATA_ATTRIBUTES)) expect(html).toContain(`${attribute}="`);
+    expect(html.match(/data-[a-z-]+(?==)/g)?.every((name) => Object.values<string>(DATA_ATTRIBUTES).includes(name))).toBe(true);
   });
 });
 

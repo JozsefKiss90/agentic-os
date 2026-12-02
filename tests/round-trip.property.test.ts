@@ -66,6 +66,35 @@ describe('markdown to HTML to markdown', () => {
   }, TIMEOUT);
 });
 
+describe('the faults the proof found', () => {
+  // Each of these passed the feature-list check and broke the guarantee before
+  // the fix named beside it. They stay as worked examples of the property.
+  test.each([
+    ['a hash before emphasis, once written back as a tag', '***_#*a*** [[1A]]\n'],
+    ['a mail address that starts with a hash', '<#@a>\n'],
+    ['a code span of one line ending after another code span', '`a` `\n`\n'],
+    ['a code span holding only spaces', 'a `  ` b\n'],
+    ['indented code followed by an empty fenced block', '\ta\n```\n'],
+    ['an item holding a nested list of two items', '- A\n  1. A\n  2. **a**\n'],
+    ['a link address with a space', '[a](<x y> "t")\n'],
+    ['a code block with words after its language', '~~~x y\nz\n~~~\n'],
+    ['emphasis straight after emphasis', '*a*_a_\n'],
+    ['a loose list of empty items', '*\n\n*\n'],
+  ])('%s', (_name, markdown) => {
+    expect(checkFeatureList(markdown)).toEqual([]);
+
+    expectRoundTrip(markdown);
+  });
+
+  test.each([
+    ['a table row wider than its header', '| a | a |\n| --- | --- |\n| `|a` | [[T1]] |\n'],
+    ['a wikilink inside a link', '**[ a** a\n[[a]] []a](https://example.org) a\n'],
+    ['a wikilink alias that ends with a bracket', '- [[N00|a] ]]\n'],
+  ])('%s is outside the feature list', (_name, markdown) => {
+    expect(checkFeatureList(markdown)).not.toEqual([]);
+  });
+});
+
 describe('the generated notes', () => {
   const sample = fc.sample(noteArbitrary, { numRuns: 400, seed });
   const clean = sample.filter(({ markdown }) => checkFeatureList(markdown).length === 0);
