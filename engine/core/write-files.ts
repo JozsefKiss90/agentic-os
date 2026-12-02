@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export type FileWrite = { path: string; content: string };
+export type FileWrite = { path: string; content: string | Buffer };
 
 type Staged = { final: string; temp: string; backup: string | null };
 

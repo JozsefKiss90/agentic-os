@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { type CommandResult, type Env, listedChanges, type Refusable, refuse as refuseFor, usage as usageFor } from '../core/command-result';
 import { git } from '../core/git';
+import { writeFiles } from '../core/write-files';
 import { stateHeld } from '../note/holds-state';
 import {
   MATRIX_INPUTS,
@@ -90,27 +91,6 @@ function parseArgs(args: string[]): Refusable<{ from: string }> {
 }
 
 type Write = { name: string; bytes: Buffer };
-
-/**
- * Writes every file under a temporary name first and renames them into place
- * only once all of them are on disk, so a write that fails leaves the snapshot
- * as it was.
- */
-function writeAll(dir: string, writes: Write[]): void {
-  fs.mkdirSync(dir, { recursive: true });
-  const staged: { temp: string; final: string }[] = [];
-  try {
-    for (const write of writes) {
-      const temp = path.join(dir, `.${write.name}.sync-matrix-${process.pid}.tmp`);
-      staged.push({ temp, final: path.join(dir, write.name) });
-      fs.writeFileSync(temp, write.bytes);
-    }
-  } catch (error) {
-    for (const { temp } of staged) fs.rmSync(temp, { force: true });
-    throw error;
-  }
-  for (const { temp, final } of staged) fs.renameSync(temp, final);
-}
 
 export function syncMatrix(args: string[], env: Env = process.env): CommandResult {
   const parsed = parseArgs(args);
@@ -210,7 +190,7 @@ export function syncMatrix(args: string[], env: Env = process.env): CommandResul
   }
 
   try {
-    writeAll(snapshotDir, writes);
+    writeFiles(snapshotDir, writes.map((write) => ({ path: write.name, content: write.bytes })), 'sync-matrix');
   } catch (error) {
     return refuse(`the snapshot could not be written to ${snapshotDir}: ${(error as Error).message}`);
   }

@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { runCli } from '@/engine/cli';
 import { makeGitVault } from './fixture-git-vault';
 import { csv, readNote, row, writeNote } from './fixture-vault';
@@ -111,6 +111,34 @@ describe('sync-matrix', () => {
     const result = syncMatrix(['--from', checkout], snapshotDir);
 
     expect(result.exitCode).toBe(1);
+    expect(readTree(snapshotDir)).toEqual(before);
+  });
+
+  test('a rename that fails partway leaves the earlier snapshot exactly as it was', () => {
+    const { checkout } = makeRoadmapCheckout();
+    const snapshotDir = newSnapshotDir();
+    expect(syncMatrix(['--from', checkout], snapshotDir).exitCode).toBe(0);
+    const before = readTree(snapshotDir);
+    writeInput(checkout, 'tool-matrix.csv', 'id,Name\nalpha,Alpha\ngamma,Gamma\n');
+    commitAll(checkout, 'Add gamma');
+    // The new tool matrix is renamed into place; the record after it is not.
+    const rename = fs.renameSync;
+    const spy = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      if (String(to) === path.join(snapshotDir, 'snapshot.json')) throw new Error('EIO: the disk failed');
+      rename(from, to);
+    });
+
+    let result;
+    try {
+      result = syncMatrix(['--from', checkout], snapshotDir);
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toBe(
+      `sync-matrix refused: the snapshot could not be written to ${snapshotDir}: EIO: the disk failed\nNothing was copied.\n`,
+    );
     expect(readTree(snapshotDir)).toEqual(before);
   });
 
