@@ -27,13 +27,26 @@ export function removeTempDirs(): void {
   }
 }
 
-/** Runs git in the fixture checkout, cut off from the machine's own git config. */
+/**
+ * The environment without any GIT_* variable. git sets GIT_DIR, GIT_WORK_TREE
+ * and GIT_INDEX_FILE for hooks, and with them a fixture command would write
+ * into the repo the hook runs for instead of its own temp folder.
+ */
+function envWithoutGit(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  for (const name of Object.keys(env)) {
+    if (name.startsWith('GIT_')) delete env[name];
+  }
+  return env;
+}
+
+/** Runs git in the fixture checkout, cut off from the machine's git config and from any outside repo. */
 export function git(checkout: string, ...args: string[]): string {
   return execFileSync('git', args, {
     cwd: checkout,
     encoding: 'utf8',
     env: {
-      ...process.env,
+      ...envWithoutGit(),
       GIT_CONFIG_GLOBAL: '/dev/null',
       GIT_CONFIG_NOSYSTEM: '1',
       GIT_AUTHOR_NAME: 'Fixture',
