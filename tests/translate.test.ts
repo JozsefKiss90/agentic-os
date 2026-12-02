@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { htmlToMarkdown, markdownToHtml } from '@/engine/translate';
+import { htmlToMarkdown, markdownToHtml, readMeaning } from '@/engine/translate';
 
 const roundTrip = (markdown: string): string => htmlToMarkdown(markdownToHtml(markdown));
 
@@ -59,5 +59,63 @@ describe('a note to HTML and back', () => {
     const note = '```js\n\n  const a  =  1;\n\n```\n';
 
     expect(roundTrip(note)).toBe(note);
+  });
+
+  test('keeps the words after a fenced code block\'s language', () => {
+    const note = '```ts title="a.ts"\nconst a = 1;\n```\n';
+
+    expect(roundTrip(note)).toBe(note);
+  });
+
+  test('keeps a link address that HTML would write differently', () => {
+    const note = '[a file](<notes/my file.md>)\n';
+
+    expect(readMeaning(roundTrip(note)).linkTargets).toEqual(['notes/my file.md']);
+  });
+
+  test('keeps a tight list tight when an item holds a nested list', () => {
+    const note = '- one\n  1. first\n  2. second\n- two\n';
+
+    expect(roundTrip(note)).toBe(note);
+  });
+
+  test('writes a link in full, never in the short form', () => {
+    expect(roundTrip('<https://example.org>\n')).toBe('[https://example.org](https://example.org)\n');
+  });
+
+  test('keeps the spaces inside a code span', () => {
+    expect(roundTrip('Run `a  b` and `  `.\n')).toBe('Run `a  b` and `  `.\n');
+  });
+});
+
+describe('the meaning of a note', () => {
+  test('is its frontmatter values, its tree shape and its link targets', () => {
+    const meaning = readMeaning(
+      '---\nid: serena\nneeds: [N01, N02]\nmoved_on: 2026-11-25\n---\n\n# Serena\n\nSee [[7A#Notes|the notes]] and [the site](https://example.org).\n',
+    );
+
+    expect(meaning.frontmatter).toEqual({ id: 'serena', needs: ['N01', 'N02'], moved_on: '2026-11-25' });
+    expect(meaning.linkTargets).toEqual(['[[7A#Notes|the notes]]', 'https://example.org']);
+    expect(meaning.shape).toEqual([
+      'root',
+      ['yaml'],
+      ['heading 1', ['text', 'Serena']],
+      ['paragraph', ['text', 'See'], ['wikilink'], ['text', 'and'], ['link', ['text', 'the site']], ['text', '.']],
+    ]);
+  });
+
+  test('is the same however the note is laid out', () => {
+    const loose = '---\nneeds: [N01]\n---\nTitle\n=====\n\n    indented code\n\n* one\n* two   words\n';
+    const tidy = '---\nneeds:\n  - N01\n---\n\n# Title\n\n```\nindented code\n```\n\n- one\n- two words\n';
+
+    expect(readMeaning(loose)).toEqual(readMeaning(tidy));
+  });
+
+  test('differs when a link target, a frontmatter value or the tree differs', () => {
+    const base = readMeaning('---\nid: a\n---\n\nSee [[7A]].\n');
+
+    expect(readMeaning('---\nid: a\n---\n\nSee [[7B]].\n')).not.toEqual(base);
+    expect(readMeaning('---\nid: b\n---\n\nSee [[7A]].\n')).not.toEqual(base);
+    expect(readMeaning('---\nid: a\n---\n\n- See [[7A]].\n')).not.toEqual(base);
   });
 });

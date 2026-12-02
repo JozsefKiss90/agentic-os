@@ -1,9 +1,8 @@
 // The closed markdown feature list, as an allow-list of node types walked over
 // the engine's own tree. A node type that is not named here is reported, so a
 // construct nobody thought of is rejected by default.
-import type { Nodes, Parents } from 'mdast';
-import { visit } from 'unist-util-visit';
-import { fenceCommentOf, parseMarkdown } from './pipeline';
+import type { Nodes } from 'mdast';
+import { fenceCommentOf, parseMarkdown, type Wikilink } from './pipeline';
 
 /** One construct outside the feature list, with where it starts in the note. */
 export type FeatureListFinding = {
@@ -58,6 +57,24 @@ const CONSTRUCT_NAMES: Readonly<Record<string, string>> = {
 /** Fence languages that mark a plugin block. Compared without regard to case. */
 const PLUGIN_BLOCK_LANGUAGES: ReadonlySet<string> = new Set(['dataview', 'dataviewjs', 'tasks']);
 
+/**
+ * Characters that are wikilink syntax themselves. Inside a target, a heading or
+ * an alias the writer cannot spell them so that they read back the same.
+ */
+const WIKILINK_SYNTAX = /[[\]|\\\t\r\n]/;
+
+/**
+ * Whether the writer can spell this wikilink so that it reads back the same:
+ * it leads somewhere, no part holds wikilink syntax or starts or ends with
+ * white space, and a heading path has no empty step.
+ */
+function isPlainWikilink(node: Wikilink): boolean {
+  const parts = [node.path, node.alias, ...(node.heading ? node.heading.split('#') : [])];
+  if (parts.some((part) => WIKILINK_SYNTAX.test(part) || part !== part.trim())) return false;
+  if (node.heading && node.heading.split('#').some((step) => step === '')) return false;
+  return node.path !== '' || node.heading !== '';
+}
+
 /** The characters a task box may hold: empty or done. */
 const TASK_BOX_CHARACTERS: ReadonlySet<string> = new Set([' ', 'x', 'X']);
 
@@ -65,7 +82,8 @@ const TASK_BOX_CHARACTERS: ReadonlySet<string> = new Set([' ', 'x', 'X']);
  * The name of the construct this node is when it is outside the feature list,
  * or null when the node is allowed where it stands.
  */
-function rejectedConstruct(node: Nodes, parent: Parents | undefined): string | null {
+function rejectedConstruct(node: Nodes, ancestors: readonly Nodes[]): string | null {
+  const parent = ancestors[ancestors.length - 1];
   if (!ALLOWED_TYPES.has(node.type)) {
     // A callout's title is part of the callout, which is reported once.
     if (node.type === 'calloutTitle') return null;
@@ -77,9 +95,17 @@ function rejectedConstruct(node: Nodes, parent: Parents | undefined): string | n
       return fenceCommentOf(node.value) && parent?.type === 'root' ? null : 'raw HTML';
     case 'wikilink':
       if (node.embedded) return 'embed';
-      return node.heading.includes('^') ? 'block link' : null;
+      if (node.heading.includes('^')) return 'block link';
+      // HTML has no link inside a link, so the inner one would not come back.
+      if (ancestors.some((ancestor) => ancestor.type === 'link')) return 'wikilink inside a link';
+      return isPlainWikilink(node) ? null : 'wikilink that is not a plain target, heading and alias';
     case 'code':
       return node.lang && PLUGIN_BLOCK_LANGUAGES.has(node.lang.toLowerCase()) ? 'plugin block' : null;
+    case 'tableRow':
+      // GFM ignores a cell past the header's last column, so HTML would drop what it holds.
+      return parent?.type === 'table' && node.children.length > (parent.children[0]?.children.length ?? 0)
+        ? 'table row wider than its header'
+        : null;
     case 'listItem': {
       const taskChar = node.data?.taskChar;
       return taskChar !== undefined && !TASK_BOX_CHARACTERS.has(taskChar) ? 'custom task box' : null;
@@ -95,14 +121,21 @@ function rejectedConstruct(node: Nodes, parent: Parents | undefined): string | n
  */
 export function checkFeatureList(markdown: string): FeatureListFinding[] {
   const findings: FeatureListFinding[] = [];
-  visit(parseMarkdown(markdown), (node, _index, parent) => {
-    const construct = rejectedConstruct(node, parent);
-    if (construct === null) return;
-    findings.push({
-      construct,
-      line: node.position?.start.line ?? 1,
-      column: node.position?.start.column ?? 1,
-    });
-  });
+  const walk = (node: Nodes, ancestors: readonly Nodes[]): void => {
+    const construct = rejectedConstruct(node, ancestors);
+    if (construct !== null) {
+      findings.push({
+        construct,
+        line: node.position?.start.line ?? 1,
+        column: node.position?.start.column ?? 1,
+      });
+    }
+    // A comment is reported once; what it hides is not part of the note.
+    if ('children' in node && node.type !== 'comment') {
+      const below = [...ancestors, node];
+      for (const child of node.children as Nodes[]) walk(child, below);
+    }
+  };
+  walk(parseMarkdown(markdown), []);
   return findings;
 }

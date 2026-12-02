@@ -60,10 +60,19 @@ describe('the feature-list check', () => {
     ['a Tasks block', '```tasks\nnot done\n```', 'plugin block'],
     ['a reference-style link', '[text][ref]\n\n[ref]: https://example.org', 'reference link'],
     ['a task box holding another character', '- [/] half done', 'custom task box'],
+    ['a wikilink inside a link', '[see [[7A]] here](https://example.org)', 'wikilink inside a link'],
+    ['a wikilink with a bracket in its alias', '[[7A|Research [beta] ]]', 'wikilink that is not a plain target, heading and alias'],
+    ['a wikilink that leads nowhere', '[[|only an alias]]', 'wikilink that is not a plain target, heading and alias'],
+    ['a wikilink with an empty step in its heading', '[[7A##Notes]]', 'wikilink that is not a plain target, heading and alias'],
+    ['a table row with a cell past the last column', '| a |\n| - |\n| b | lost |', 'table row wider than its header'],
   ])('reports %s', (_name, markdown, construct) => {
     const findings = checkFeatureList(`# Title\n\n${markdown}\n`);
 
     expect(findings.map((finding) => finding.construct)).toContain(construct);
+  });
+
+  test('passes a wikilink to a heading of the same note, to a heading under a heading, and with spaces around it', () => {
+    expect(checkFeatureList('[[#Notes]] [[7A#Notes#Open points|the open points]] [[ 7A ]]\n')).toEqual([]);
   });
 
   test('gives the line and column of each construct', () => {

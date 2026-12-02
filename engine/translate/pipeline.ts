@@ -4,14 +4,14 @@
 import remarkObsidian from '@quartz-community/remark-obsidian';
 import type { Element, Properties } from 'hast';
 import { defaultHandlers as hastToMdastHandlers, type State as ToMdastState } from 'hast-util-to-mdast';
-import type { Code, Html, Nodes as MdastNodes, Root as MdastRoot, Yaml } from 'mdast';
+import type { Code, Html, InlineCode, Link, Nodes as MdastNodes, Root as MdastRoot, Yaml } from 'mdast';
 import rehypeParse from 'rehype-parse';
 import rehypeRemark from 'rehype-remark';
 import rehypeStringify from 'rehype-stringify';
 import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
-import remarkRehype from 'remark-rehype';
-import remarkStringify from 'remark-stringify';
+import remarkRehype, { defaultHandlers as mdastToHastHandlers } from 'remark-rehype';
+import remarkStringify, { type Options as RemarkStringifyOptions } from 'remark-stringify';
 import { unified } from 'unified';
 
 type Wikilink = Extract<MdastNodes, { type: 'wikilink' }>;
@@ -24,8 +24,29 @@ type Wikilink = Extract<MdastNodes, { type: 'wikilink' }>;
  */
 export const OBSIDIAN_OPTIONS = { preset: 'strict', escapedLineBreaks: true } as const;
 
-/** How the serialiser writes markdown: lists with `-`, everything else as remark does it. */
-export const STRINGIFY_OPTIONS = { bullet: '-' } as const;
+/**
+ * How the serialiser writes markdown. Three settings, each there because the
+ * round-trip property failed without it (see docs/adr/0001):
+ *
+ * - `bullet`: lists are written with `-`.
+ * - `resourceLink`: a link is always `[text](address)`. The short `<address>`
+ *   form breaks when the address starts with `#`, which the plugin escapes.
+ * - `unsafe`: a `#` in running text is escaped whenever something follows it.
+ *   The plugin escapes a `#` only where it sees a tag could start, and misses
+ *   one at the end of a text node, where `\_#` before `_a_` came back as a tag.
+ */
+export const STRINGIFY_OPTIONS: RemarkStringifyOptions = {
+  bullet: '-',
+  resourceLink: true,
+  unsafe: [
+    {
+      character: '#',
+      after: '[^\\s]',
+      inConstruct: 'phrasing',
+      notInConstruct: ['destinationLiteral', 'destinationRaw'],
+    },
+  ],
+};
 
 /** The two fence comments that bound the generated block. */
 export const FENCE_COMMENTS = {
@@ -49,6 +70,9 @@ export const DATA_ATTRIBUTES = {
   wikilinkTarget: 'data-wikilink-target',
   wikilinkAlias: 'data-wikilink-alias',
   wikilinkHeading: 'data-wikilink-heading',
+  linkAddress: 'data-link-address',
+  codeSpan: 'data-code-span',
+  codeMeta: 'data-code-meta',
 } as const;
 
 function markdownParser() {
@@ -77,6 +101,34 @@ const toHtml = markdownParser()
         // Any other raw HTML is outside the feature list and is not rendered.
         return fence ? element('div', { dataFenceComment: fence, hidden: true }) : undefined;
       },
+      link(state, node: Link) {
+        const rendered = mdastToHastHandlers.link(state, node) as Element;
+        // HTML writes an address with its unsafe characters encoded. When that
+        // changes it, the address as written is carried beside it.
+        if (rendered.properties.href !== node.url) rendered.properties.dataLinkAddress = node.url;
+        return rendered;
+      },
+      inlineCode(state, node: InlineCode) {
+        const rendered = mdastToHastHandlers.inlineCode(state, node) as Element;
+        // HTML counts a run of white space as one space; a code span does not.
+        // A line ending inside a code span reads as a space, so it is carried as one.
+        const value = node.value.replace(/\r\n|\r|\n/g, ' ');
+        // A span of nothing but spaces shows as one space that HTML will not drop.
+        const shown = value.replace(/\s+/g, ' ').trim() || '\u00a0';
+        if (value !== shown) {
+          rendered.properties.dataCodeSpan = value;
+          // The element shows what HTML would show anyway, so that reading it
+          // back never has to guess which white space belonged to the span.
+          rendered.children = [{ type: 'text', value: shown }];
+        }
+        return rendered;
+      },
+      code(state, node: Code) {
+        const rendered = mdastToHastHandlers.code(state, node) as Element;
+        const code = rendered.children[0];
+        if (node.meta && code?.type === 'element') code.properties.dataCodeMeta = node.meta;
+        return rendered;
+      },
       wikilink(_state, node: Wikilink) {
         const properties: Properties = { dataWikilinkTarget: node.path };
         if (node.alias) properties.dataWikilinkAlias = node.alias;
@@ -97,7 +149,7 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-const toMarkdown = unified()
+const htmlReader = unified()
   .use(rehypeParse, { fragment: true })
   .use(rehypeRemark, {
     handlers: {
@@ -114,13 +166,29 @@ const toMarkdown = unified()
         }
         return hastToMdastHandlers.div(state, node);
       },
+      li(state: ToMdastState, node: Element) {
+        const item = hastToMdastHandlers.li(state, node);
+        // The stock handler guesses, and reads an item holding a nested list of
+        // two items as set apart. Rendering writes a `<p>` in exactly the items
+        // that are, so that is what is read back.
+        item.spread = node.children.some((child) => child.type === 'element' && child.tagName === 'p');
+        return item;
+      },
       pre(state: ToMdastState, node: Element) {
         // The stock handler trims every trailing blank line of a code block.
         // Rendering adds exactly one line ending, so exactly one is taken off.
         const code = hastToMdastHandlers.pre(state, node) as Code;
         const value = hastToText(node);
         code.value = value.endsWith('\n') ? value.slice(0, -1) : value;
+        const inner = node.children[0];
+        const meta = inner?.type === 'element' ? inner.properties.dataCodeMeta : undefined;
+        if (typeof meta === 'string') code.meta = meta;
         return code;
+      },
+      code(state: ToMdastState, node: Element) {
+        const span = hastToMdastHandlers.code(state, node) as InlineCode;
+        if (typeof node.properties.dataCodeSpan === 'string') span.value = node.properties.dataCodeSpan;
+        return span;
       },
       a(state: ToMdastState, node: Element) {
         const properties = node.properties;
@@ -136,13 +204,18 @@ const toMarkdown = unified()
           };
           return wikilink;
         }
-        return hastToMdastHandlers.a(state, node);
+        const link = hastToMdastHandlers.a(state, node);
+        if (typeof properties.dataLinkAddress === 'string') link.url = properties.dataLinkAddress;
+        return link;
       },
     },
   })
-  .use(remarkGfm)
-  .use(remarkObsidian, OBSIDIAN_OPTIONS)
-  .use(remarkStringify, STRINGIFY_OPTIONS);
+  .freeze();
+
+// The writer is the parser's own configuration with the serialiser added. Only
+// its `stringify` is called: the plugin's tree passes read the markdown source
+// by position, and a tree that came from HTML has no markdown source.
+const markdownWriter = markdownParser().use(remarkStringify, STRINGIFY_OPTIONS).freeze();
 
 /** A note as HTML. Wikilinks, frontmatter and the fence comments are carried as data attributes. */
 export function renderHtml(markdown: string): string {
@@ -151,7 +224,8 @@ export function renderHtml(markdown: string): string {
 
 /** HTML the engine rendered, back to markdown in the serialiser's one style. */
 export function serialiseHtml(html: string): string {
-  return String(toMarkdown.processSync(html));
+  const tree = htmlReader.runSync(htmlReader.parse(html)) as MdastRoot;
+  return markdownWriter.stringify(tree);
 }
 
 export type { Wikilink };
