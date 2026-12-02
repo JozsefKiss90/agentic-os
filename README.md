@@ -72,6 +72,8 @@ Each note type's frontmatter is declared once: the tool note in `engine/schema/t
 - `checkFeatureList(markdown)` lists every construct outside the closed feature list, each with its line and column. An empty list means the note is one the round trip preserves.
 - For such a note, `htmlToMarkdown(markdownToHtml(note))` stops changing after one pass, and `readMeaning` gives the same answer before and after: frontmatter values, tree shape and link targets.
 
+- `spliceBodyEdit(source, body)` gives the note with its body replaced by `body`, splicing only the text that differs into the original source: the frontmatter and every byte outside the changed range stay as they were, and it says where the new text is. It is for the commands; no route and no Jarvis view calls it. `tests/body-splice.test.ts` holds the property.
+
 One parse configuration serves the check, the rendering and the serialiser; see `docs/adr/0001-one-parse-configuration-serves-lint-rendering-and-serialising.md`. The proof is `tests/round-trip.property.test.ts`, which runs with a fixed seed. Run it deeper, or with another seed, before upgrading remark, rehype or the Obsidian plugin:
 
 ```
@@ -106,7 +108,8 @@ npm run lint
 - **Findings** are advice (exit 0):
   - everything `generate --check` reports: an edit to a generated key or inside the generated block, and a note whose id is not in the snapshot, awaiting prune;
   - a tool that is implemented while its decision class says out of scope, unverified, reference or guarded (matched as whole words in the class, so "Reference / concept" and "Delay / guarded" count and "Unguarded" does not);
-  - an alias that equals another note's id, apart from case.
+  - an alias that equals another note's id, apart from case;
+  - a note that passes its schema and is not in normal form (see "Normal form" below), with what is out of place and the `normalise` call that puts it right.
 - **To do**: the number of "Core v1" tools still catalogued.
 
 A wikilink resolves on its note part only, as Obsidian resolves it: by file name or by path inside the vault (`[[tools/agent-reach]]`), with or without `.md`, and without regard to case, to any note, free note, the index or the move log. A link to a heading is not checked past the note, and the alias is not checked, so a hand-written link that shows an old name is not reported. A link to a note the vault lacks is not reported on its own, since the missing note is.
@@ -118,6 +121,23 @@ Exit code 0 means no error, 1 means at least one error or a snapshot that fails 
 **Pre-commit.** `npm install` points git at `.githooks/` (`git config core.hooksPath .githooks`, in the `prepare` script, which does nothing outside a git checkout). Its `pre-commit` runs `npm run lint`: an error stops the commit, a finding does not. Continuous integration runs the same command after the tests.
 
 The hook lints the working tree, not what is staged. A broken edit that is staged and then fixed in the working tree without `git add` is committed broken, and a broken file that is not staged stops an unrelated commit. Stage what you mean to commit, or run `git stash --keep-index` before committing; continuous integration lints the commit itself.
+
+## Normal form
+
+A note is in normal form when its keys are in the order its schema declares them, the generator's keys first and then the partners'; every list is in block style with two-space indentation, one item to a line, and an empty list is `[]`, which is what Obsidian's Properties editor writes; and every date (`usable_on`, `moved_on`) is written plain as `YYYY-MM-DD`. How an item or any other value is quoted is left as it is written. The generator's output is in normal form. The declaration is `engine/schema/normal-form.ts`.
+
+An edit made in Obsidian can leave a note out of normal form, for instance a key added at the end or a date property quoted. Lint reports it as a finding. Put it back without typing:
+
+```
+npm run normalise
+npm run normalise -- <id>
+```
+
+- With no id it lists every note that is not in normal form, with what is out of place, and writes nothing.
+- With an id it puts that one note (a tool, cluster, tier, need or free note, matched without regard to case) into normal form by splicing into the frontmatter: a value written in another style has its text replaced (a list keeps each item's own text when it is on one line), and the fewest keys are moved, each with the comment after its value. Every other byte stays, comment lines between keys too; a comment between the items of a list goes, as it does when the generator puts a list back. The note's meaning (frontmatter values, tree shape, link targets) is unchanged, and a second run changes no byte.
+- It refuses a note that fails its schema, since lint reports that as an error, and a note whose frontmatter is not written one key to a line. Exit code 0 means the note is in normal form (or the listing was made), 1 that it refused, 2 that it was called wrongly.
+- Normal form covers the frontmatter only. The body of a note, and the move log, are not checked by it.
+- Nothing is committed for you: review the change and commit it.
 
 ## Promoting a tool
 

@@ -5,6 +5,7 @@ import { generate } from './commands/generate';
 import { lint } from './commands/lint';
 import { syncMatrix } from './commands/sync-matrix';
 import { promote } from './commands/promote';
+import { normalise } from './commands/normalise';
 
 type Command = (args: string[], env: Env) => CommandResult;
 
@@ -13,6 +14,7 @@ const COMMANDS: Record<string, Command> = {
   lint,
   'sync-matrix': syncMatrix,
   promote,
+  normalise,
 };
 
 export function runCli(argv: string[], env: Env = process.env): CommandResult {

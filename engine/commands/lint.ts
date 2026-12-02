@@ -25,7 +25,7 @@ import { type FreeNote, freeNoteSchema } from '../schema/free-note';
 import { type ClusterNote, type NeedNote, type TierNote, clusterNoteSchema, needNoteSchema, tierNoteSchema } from '../schema/place-notes';
 import { type ToolNote, toolNoteSchema } from '../schema/tool-note';
 import { missingForStatus } from '../schema/tool-note-status';
-import { checkFeatureList, readWikilinks } from '../translate';
+import { checkFeatureList, normaliseNote, readWikilinks } from '../translate';
 import { planGenerate } from './generate';
 
 export const LINT_USAGE = 'Usage: lint';
@@ -353,6 +353,24 @@ function checkAdvice(files: VaultFile[], report: LintReport): void {
   }
 }
 
+/**
+ * A note that passes its schema and is not in normal form: a finding, which
+ * `normalise` puts right. A note that fails its schema, or that check mode
+ * skipped, is reported as an error already.
+ */
+function checkNormalForm(files: VaultFile[], skipped: ReadonlySet<string>, report: LintReport): void {
+  for (const file of files) {
+    if (file.parsed === null || skipped.has(file.path)) continue;
+    const normal = normaliseNote(file.source, file.parsed.kind);
+    if (!normal.ok) {
+      report.findings.push({ path: file.path, message: `not in normal form, and normalise cannot put it right: ${normal.problem}` });
+    } else if (normal.problems.length > 0) {
+      const problems = normal.problems.join('; ');
+      report.findings.push({ path: file.path, message: `not in normal form (${problems}); \`normalise ${file.id}\` puts it right` });
+    }
+  }
+}
+
 /** The "Core v1" tools whose notes say catalogued, by id. */
 function coreV1Catalogued(files: VaultFile[]): string[] {
   return validToolNotes(files)
@@ -370,6 +388,7 @@ export function lintVault(matrix: Matrix, vault: string): LintReport {
   checkBodies(files, readRootFileNames(vault).includes(MOVE_LOG_FILE), plan.missing, report);
   checkLayout(vault, report);
   checkAdvice(files, report);
+  checkNormalForm(files, plan.skipped, report);
   report.coreV1Catalogued = coreV1Catalogued(files);
   const byPath = (a: LintProblem, b: LintProblem) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
   report.errors.sort(byPath);

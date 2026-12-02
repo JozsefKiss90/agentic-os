@@ -62,3 +62,6 @@ export const TOOL_NOTE_PARTNER_KEYS = Object.keys(partnerKeys) as ToolNotePartne
 
 /** The values of the generator's keys. */
 export type ToolNoteGeneratorValues = Pick<ToolNote, ToolNoteGeneratorKey>;
+
+/** The partner keys that hold a date. In normal form a date is written plain, as YYYY-MM-DD. */
+export const TOOL_NOTE_DATE_KEYS: readonly ToolNotePartnerKey[] = ['usable_on', 'moved_on'];
