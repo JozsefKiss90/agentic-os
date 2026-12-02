@@ -134,6 +134,7 @@ const address = fc.constantFrom(
   'https://github.com/quartz-community/remark-obsidian',
   'notes/other.md',
   'mailto:partner@example.org',
+  'javascript:alert\\(1\\)',
   '<notes/my file.md>',
 );
 

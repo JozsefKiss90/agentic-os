@@ -28,6 +28,33 @@ describe('a note as HTML', () => {
     expect(html).toContain('<div data-fence-comment="end" hidden></div>');
     expect(html).not.toContain('<!--');
   });
+
+  test('gives a link an address only when it leads to a web page, a mail address or a place in the vault', () => {
+    const html = markdownToHtml(
+      '[a](https://example.org) [b](http://example.org) [c](mailto:partner@example.org) [d](notes/other.md) [e](#notes) [f](a/b:c)\n',
+    );
+
+    expect(html).toContain('href="https://example.org"');
+    expect(html).toContain('href="http://example.org"');
+    expect(html).toContain('href="mailto:partner@example.org"');
+    expect(html).toContain('href="notes/other.md"');
+    expect(html).toContain('href="#notes"');
+    expect(html).toContain('href="a/b:c"');
+  });
+
+  test.each([
+    'javascript:alert(1)',
+    'JavaScript:alert(1)',
+    'javascript&#58;alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'vbscript:msgbox(1)',
+    'file:///etc/passwd',
+  ])('gives a link to %s no address to follow', (address) => {
+    const html = markdownToHtml(`[click](${address})\n`);
+
+    expect(html).not.toContain('href');
+    expect(html).toContain('<a data-link-address="');
+  });
 });
 
 describe('the data attributes', () => {
@@ -84,6 +111,12 @@ describe('a note to HTML and back', () => {
     expect(readMeaning(roundTrip(note)).linkTargets).toEqual(['notes/my file.md']);
   });
 
+  test('keeps a link whose address is not followed', () => {
+    const note = '[click](javascript:alert\\(1\\)) and [x](data:text/html,<b>)\n';
+
+    expect(readMeaning(roundTrip(note)).linkTargets).toEqual(['javascript:alert(1)', 'data:text/html,<b>']);
+  });
+
   test('keeps a tight list tight when an item holds a nested list', () => {
     const note = '- one\n  1. first\n  2. second\n- two\n';
 
@@ -129,4 +162,5 @@ describe('the meaning of a note', () => {
     expect(readMeaning('---\nid: b\n---\n\nSee [[7A]].\n')).not.toEqual(base);
     expect(readMeaning('---\nid: a\n---\n\n- See [[7A]].\n')).not.toEqual(base);
   });
+
 });

@@ -75,6 +75,22 @@ export const DATA_ATTRIBUTES = {
   codeMeta: 'data-code-meta',
 } as const;
 
+/** The schemes a rendered link may lead to. Any other, `javascript:` and `data:` among them, is not followed. */
+const FOLLOWED_SCHEMES: ReadonlySet<string> = new Set(['http', 'https', 'mailto']);
+
+/**
+ * Whether a browser may follow this address: it has a followed scheme, or none
+ * and so stays in the vault. The address is the one HTML writes, with white
+ * space and control characters already encoded, so a scheme cannot hide behind them.
+ */
+function isFollowedAddress(href: string): boolean {
+  const colon = href.indexOf(':');
+  if (colon === -1) return true;
+  // A `/`, `?` or `#` before the first colon makes the colon part of a path.
+  if (/[/?#]/.test(href.slice(0, colon))) return true;
+  return FOLLOWED_SCHEMES.has(href.slice(0, colon).toLowerCase());
+}
+
 function markdownParser() {
   return unified().use(remarkParse).use(remarkGfm).use(remarkObsidian, OBSIDIAN_OPTIONS);
 }
@@ -106,6 +122,11 @@ const toHtml = markdownParser()
         // HTML writes an address with its unsafe characters encoded. When that
         // changes it, the address as written is carried beside it.
         if (rendered.properties.href !== node.url) rendered.properties.dataLinkAddress = node.url;
+        // A link that could run script when clicked keeps its address as data only.
+        if (!isFollowedAddress(String(rendered.properties.href ?? ''))) {
+          delete rendered.properties.href;
+          rendered.properties.dataLinkAddress = node.url;
+        }
         return rendered;
       },
       inlineCode(state, node: InlineCode) {

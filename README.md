@@ -33,7 +33,7 @@ Never edit the snapshot by hand. The engine reads it only through `engine/read/m
 
 ## Translation
 
-`engine/translate/` turns a note into HTML and back. Wikilinks, frontmatter and the two fence comments cross HTML as data attributes (`data-wikilink-target`, `data-wikilink-alias`, `data-wikilink-heading`, `data-frontmatter`, `data-fence-comment`), so the reader of the HTML decides where a wikilink leads.
+`engine/translate/` turns a note into HTML and back. Wikilinks, frontmatter and the two fence comments cross HTML as data attributes (`data-wikilink-target`, `data-wikilink-alias`, `data-wikilink-heading`, `data-frontmatter`, `data-fence-comment`), so the reader of the HTML decides where a wikilink leads. A link is given an `href` only when its address is `http`, `https`, `mailto` or has no scheme; any other address, `javascript:` and `data:` among them, is carried in `data-link-address` and is not followed.
 
 - `checkFeatureList(markdown)` lists every construct outside the closed feature list, each with its line and column. An empty list means the note is one the round trip preserves.
 - For such a note, `htmlToMarkdown(markdownToHtml(note))` stops changing after one pass, and `readMeaning` gives the same answer before and after: frontmatter values, tree shape and link targets.
