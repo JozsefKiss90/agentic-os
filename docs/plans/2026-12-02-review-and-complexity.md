@@ -334,6 +334,48 @@ along the seams already visible in the code (`engine/commands/presence.ts:41-140
 - Archify shows `presence` and every new helper at or below CC 15.
 - `git diff --stat` touches only `engine/commands/presence.ts` (and new tests).
 
+### Results (done 2026-12-02)
+
+**Characterization first.** Nine tests were added to `tests/presence.test.ts`
+before the split, each pinning a branch nothing covered:
+- the probe-on-one-line refusal;
+- the `--active-declared` value refusal;
+- the problem list, with several problems one per line;
+- a note that holds both `probe` and `active_declared`;
+- the exact "Set …", "Cleared …" and "already" reports;
+- giving a standing tool the other activity, which removes the one it had;
+- making a tool with `active_declared` triggered.
+
+All nine passed against the old code. The file now has 29 tests.
+
+**Split.** These are the seams named above. The activity branch became three
+helpers plus a dispatcher, because one function for it measured 15 or more:
+
+| Function | CC |
+|---|---|
+| `presence` | 45 → **14** |
+| `presenceArgs` | 8 |
+| `valueProblems` | 8 |
+| `givenStandingChanges` | 7 |
+| `activityChanges` (dispatches to the next three) | 6 |
+| `describeChange` | 5 |
+| `triggeredChanges` | 4 |
+| `heldStandingProblem` | 3 |
+
+`presence()` keeps the order read → check → splice → write, and the
+frontmatter changes in the same order (presence first, then activity).
+`Activity` (`probe`, `activeDeclared`) is a new local type for the pair that
+travelled together through every helper. Every message string is byte for byte
+the same. The split was done directly, not through `/ecc:orch-refine-code`,
+for the same reason as Phase 3.
+
+**Checks:**
+- `tsc` is clean.
+- `vitest` reports 1,409 passed and 3 skipped: 1,400 plus the nine new tests.
+- `npm run lint` reports 0 errors.
+- `git diff --stat` touches only `engine/commands/presence.ts` and
+  `tests/presence.test.ts`.
+
 ---
 
 ## Phase 5: Split `parseMatrix()` (CC 29 → each function ≤ 15)

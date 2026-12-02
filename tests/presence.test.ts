@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import { runCli } from '@/engine/cli';
 import { git, readTree, removeTempDirs } from './fixture-roadmap';
 import { makeGitVault } from './fixture-git-vault';
@@ -81,6 +83,60 @@ describe('presence sets the override', () => {
     expect(note).not.toContain('probe');
     const lint = run(env, 'lint');
     expect(lint.stdout).toContain('0 errors, 0 findings');
+  });
+});
+
+describe('presence reports what it did', () => {
+  test('setting a value names it, the partner and the file, and leaves the commit to the partner', () => {
+    const { vaultDir, env } = makeGitVault();
+
+    const result = run(env, 'presence', 'alpha', 'standing');
+
+    expect(result.stdout).toBe(
+      `Set the presence of alpha to standing, as ada.\nWrote tools/alpha.md in ${vaultDir}.\nNothing is committed for you: review the change and commit it.\n`,
+    );
+  });
+
+  test('clearing an override says what the tool is now, from its kind family', () => {
+    const { env } = makeGitVault();
+    expect(run(env, 'presence', 'alpha', 'standing').exitCode).toBe(0);
+
+    const result = run(env, 'presence', 'alpha', '--clear');
+
+    expect(result.stdout).toMatch(/^Cleared the presence override of alpha; it is triggered, from its kind family, as ada\.\n/);
+  });
+
+  test('a run that changes nothing says the value it already has', () => {
+    const { env } = makeGitVault();
+    expect(run(env, 'presence', 'alpha', 'standing').exitCode).toBe(0);
+
+    expect(run(env, 'presence', 'alpha', 'standing').stdout).toBe('alpha is already standing; nothing was changed.\n');
+  });
+
+  test('giving a standing tool the other activity replaces the one it had, and says so', () => {
+    const { vaultDir, env } = makeGitVault({ rows: [row(), GAMMA] });
+    expect(run(env, 'promote', 'gamma', '--probe', 'port:8080', ...ARGS).exitCode).toBe(0);
+
+    const result = run(env, 'presence', 'gamma', 'standing', '--active-declared', 'yes');
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain(
+      'Removed probe ("port:8080") from gamma: a standing tool has exactly one of probe and active_declared.\nNothing is committed',
+    );
+    const note = readNote(vaultDir, 'tools/gamma.md');
+    expect(note).toContain('active_declared: "yes"\n');
+    expect(note).not.toContain('probe:');
+  });
+
+  test('making a triggered tool triggered again with stale activity removes the declared activity too', () => {
+    const { vaultDir, env } = makeGitVault({ rows: [row(), GAMMA] });
+    expect(run(env, 'promote', 'gamma', '--active-declared', 'no', ...ARGS).exitCode).toBe(0);
+
+    const result = run(env, 'presence', 'gamma', 'triggered');
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain('Removed active_declared ("no") from gamma: a triggered tool takes neither a probe nor active_declared.\n');
+    expect(readNote(vaultDir, 'tools/gamma.md')).not.toContain('active_declared');
   });
 });
 
@@ -173,6 +229,49 @@ describe('presence refuses, and writes nothing', () => {
 
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain('mallory@example.invalid is not on the partner list');
+    expect(repoFiles(repo)).toEqual(before);
+  });
+
+  test.each([
+    ['a probe on more than one line', ['alpha', 'standing', '--probe', 'port:1\nport:2'], '  - probe: must be on one line'],
+    ['a declared activity that is not yes or no', ['alpha', 'standing', '--active-declared', 'maybe'], ' (yes or no)'],
+  ])('%s', (_, args, message) => {
+    const { repo, env } = makeGitVault();
+    expect(run(env, 'promote', 'alpha', ...ARGS).exitCode).toBe(0);
+    const before = repoFiles(repo);
+
+    const result = run(env, 'presence', ...args);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('the presence of alpha cannot be set with what was given:\n');
+    expect(result.stderr).toContain(message);
+    expect(repoFiles(repo)).toEqual(before);
+  });
+
+  test('every problem with what was given is listed, one per line', () => {
+    const { env } = makeGitVault();
+
+    const result = run(env, 'presence', 'alpha', 'sometimes', '--active-declared', 'maybe');
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatch(
+      /the presence of alpha cannot be set with what was given:\n {2}- presence: must be standing or triggered, and "sometimes" is neither\n {2}- .+ \(yes or no\)\n/,
+    );
+  });
+
+  test('a standing tool whose note has both a probe and a declared activity', () => {
+    const { repo, vaultDir, env } = makeGitVault({ rows: [row(), GAMMA] });
+    expect(run(env, 'promote', 'gamma', '--probe', 'port:8080', ...ARGS).exitCode).toBe(0);
+    const file = path.join(vaultDir, 'tools/gamma.md');
+    fs.writeFileSync(file, readNote(vaultDir, 'tools/gamma.md').replace('probe: "port:8080"\n', 'probe: "port:8080"\nactive_declared: "yes"\n'));
+    const before = repoFiles(repo);
+
+    const result = run(env, 'presence', 'gamma', 'standing');
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain(
+      'gamma would be a standing tool, which has exactly one of probe and active_declared, and its note has both: give the one to keep with --probe or --active-declared.',
+    );
     expect(repoFiles(repo)).toEqual(before);
   });
 
