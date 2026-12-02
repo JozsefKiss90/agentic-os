@@ -265,10 +265,19 @@ npm run export-schemas
 
 `tests/json-schema-export.test.ts` fails when the committed export is not what the schemas produce. The export covers what each key may hold; which keys a tool's status requires, and the checks that need the vault, are lint's.
 
+## The read-only routes
+
+Two GET routes give Jarvis the vault. They report and never change anything: no route writes a file, runs a command or calls anything outside the repo.
+
+- `GET /api/notes/<id>`: one note by its id (its file name, matched as written or else without regard to case; a tool, cluster, tier, need or free note). The answer holds `path` (inside the vault), `type`, `frontmatter` as its schema reads it, and `html` from the translate functions, where a wikilink carries its target id, alias and heading as data attributes. An unknown id is answered 404 and a note that fails its schema 422, with the problems; never part of a note.
+- `GET /api/summary`: `counts` of catalogued, implemented and retired for the vault, the same for every tier and cluster (`tiers`, `clusters`, in id order), `uncounted` (the tool notes that fail their schema, so have no status to count), `lint` (`grade`, the worst of `error`, `finding`, `to do` and `clean`, with the `errors`, `findings` and `toDo` counts) and the snapshot's `matrixCommit`. Lint runs in the same process, without its two git checks (the move log against a base commit and each move's commit author), which pre-commit and continuous integration run. A snapshot that cannot be read or fails matrix validation is answered 500.
+
+Both are built in memory on request through the read module and kept by its cache (`engine/read/cache.ts`) until the snapshot's matrix commit, the vault's file count or the newest modification time of its files moves. Folders whose name starts with a dot are passed over. A file renamed inside the vault with no other change is not seen until something else changes. The handlers in `app/api/` are thin wrappers over `engine/routes/`.
+
 ## Layout
 
 - `app/`: the Next.js app.
-- `engine/`: the Markdown Engine. `engine/read/` is the read module: every read of the snapshot or the vault goes through it. `engine/schema/` holds the note schemas, `engine/note/` the text the generator writes, `engine/translate/` the translate functions, `engine/commands/` the commands, and `engine/cli.ts` runs them. `engine/git.ts` runs git for a command, and `engine/write-files.ts` writes a command's files all or none.
+- `engine/`: the Markdown Engine. `engine/read/` is the read module: every read of the snapshot or the vault goes through it. `engine/schema/` holds the note schemas, `engine/note/` the text the generator writes, `engine/translate/` the translate functions, `engine/commands/` the commands, `engine/routes/` the answers of the read-only routes, and `engine/cli.ts` runs the commands. `engine/git.ts` runs git for a command, and `engine/write-files.ts` writes a command's files all or none.
 - `vault/`: the generated vault, committed.
 - `docs/adr/`: decisions that are hard to reverse.
 - `matrix-snapshot/`: the committed snapshot.

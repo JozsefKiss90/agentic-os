@@ -8,3 +8,5 @@ export * from './vault';
 export * from './kind-families';
 export * from './move-log';
 export * from './partners';
+export * from './vault-notes';
+export * from './cache';

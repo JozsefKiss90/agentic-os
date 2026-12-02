@@ -11,34 +11,20 @@
 // values the schema allows, and lint reports a note that fails it as an error.
 import { isDeepStrictEqual } from 'node:util';
 import { type CommandResult, type Env, count } from '../command-result';
-import { FREE_NOTES_FOLDER, NOTE_FOLDERS, type NoteFile, parseNote, readNoteFiles, vaultDir } from '../read';
-import { NORMAL_FORM, type NoteType } from '../schema/normal-form';
+import { type TypedNoteFile, checkFrontmatter, frontmatterOf, parseNote, readTypedNoteFiles, vaultDir } from '../read';
 import { normaliseFrontmatter, readMeaning } from '../translate';
 import { writeFiles } from '../write-files';
 
 export const NORMALISE_USAGE = 'Usage: normalise [<id>]';
 
-type TypedNote = NoteFile & { type: NoteType };
-
-/** Every note with frontmatter of its own: the generated notes and the free notes, each with its note type. */
-function readNotes(vault: string): TypedNote[] {
-  const folders: [NoteType, string][] = [...(Object.entries(NOTE_FOLDERS) as [NoteType, string][]), ['note', FREE_NOTES_FOLDER]];
-  return folders.flatMap(([type, folder]) => readNoteFiles(vault, folder).map((file) => ({ ...file, type })));
-}
-
 type Checked = { ok: true; problems: string[]; source: string } | { ok: false; problem: string };
 
-/** The note through its schema, then in normal form. */
-function check(file: TypedNote): Checked {
+/** The note through its schema, as lint reads it, then in normal form. */
+function check(file: TypedNoteFile): Checked {
   const parsed = parseNote(file.source);
   if (!parsed.ok) return { ok: false, problem: `fails its schema: ${parsed.problem}` };
-  const frontmatter = Object.fromEntries(parsed.note.entries.map((entry) => [entry.key, entry.value]));
-  const schema = NORMAL_FORM[file.type].schema.safeParse(frontmatter);
-  if (!schema.success) {
-    const [issue] = schema.error.issues;
-    const where = issue !== undefined && issue.path.length > 0 ? ` at ${issue.path.join('.')}` : '';
-    return { ok: false, problem: `fails its schema${where}: ${issue?.message ?? 'it is not valid'}` };
-  }
+  const { problems } = checkFrontmatter(file.type, frontmatterOf(parsed.note));
+  if (problems.length > 0) return { ok: false, problem: problems.join('; ') };
   return normaliseFrontmatter(parsed.note, file.type);
 }
 
@@ -47,7 +33,7 @@ function refuse(problem: string): CommandResult {
 }
 
 /** Lists the notes that pass their schema and are not in normal form. Writes nothing. */
-function list(notes: TypedNote[]): CommandResult {
+function list(notes: TypedNoteFile[]): CommandResult {
   const out: string[] = [];
   let unchecked = 0;
   const byPath = [...notes].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
@@ -73,7 +59,7 @@ export function normalise(args: string[], env: Env = process.env): CommandResult
     return { exitCode: 2, stdout: '', stderr: `normalise: it does not know "${unknown ?? id}".\n${NORMALISE_USAGE}\n` };
   }
   const vault = vaultDir(env);
-  const notes = readNotes(vault);
+  const notes = readTypedNoteFiles(vault);
   if (id === undefined) return list(notes);
 
   // Ids are compared without regard to case.

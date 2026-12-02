@@ -2,15 +2,16 @@
 // grades what it reports: an error fails the run, a finding is advice and a
 // to-do count is the work ahead. It writes nothing, so it can run under
 // pre-commit and in continuous integration.
-import type { z } from 'zod';
 import { type CommandResult, type Env, count } from '../command-result';
 import {
-  FREE_NOTES_FOLDER,
   INDEX_FILE,
   MOVE_LOG_FILE,
   type Matrix,
   type MatrixRead,
   NOTE_FOLDERS,
+  type TypedFrontmatter,
+  checkFrontmatter,
+  frontmatterOf,
   matrixSnapshotDir,
   moveLogBase,
   parseNote,
@@ -18,16 +19,14 @@ import {
   readKindFamilies,
   readIndexFile,
   readMatrix,
-  readNoteFiles,
   readRootFileNames,
   readStrayMarkdownPaths,
+  readTypedNoteFiles,
   stem,
   vaultDir,
 } from '../read';
-import { type FreeNote, freeNoteSchema } from '../schema/free-note';
-import { type ClusterNote, type NeedNote, type TierNote, clusterNoteSchema, needNoteSchema, tierNoteSchema } from '../schema/place-notes';
-import { type ToolNote, toolNoteSchema } from '../schema/tool-note';
-import { missingForStatus } from '../schema/tool-note-status';
+import type { NoteType } from '../schema/normal-form';
+import type { ToolNote } from '../schema/tool-note';
 import { checkFeatureList, normaliseNote, readWikilinks } from '../translate';
 import { planGenerate } from './generate';
 import { parseFlags } from './move';
@@ -114,15 +113,10 @@ function gradePlan(matrix: Matrix, vault: string, report: LintReport): PlanGrade
   return { skipped: new Set(planned.skipped.map((note) => note.path)), missing };
 }
 
-type NoteKind = keyof typeof NOTE_FOLDERS | 'note';
+type NoteKind = NoteType;
 
 /** The frontmatter as the schema of its kind reads it. */
-type Parsed =
-  | { kind: 'tool'; data: ToolNote }
-  | { kind: 'cluster'; data: ClusterNote }
-  | { kind: 'tier'; data: TierNote }
-  | { kind: 'need'; data: NeedNote }
-  | { kind: 'note'; data: FreeNote };
+type Parsed = TypedFrontmatter;
 
 /** A markdown file of the vault as lint sees it. */
 type VaultFile = {
@@ -142,10 +136,13 @@ type VaultFile = {
 
 /** Every note of the vault, the free notes and the index. */
 function readVault(vault: string): VaultFile[] {
-  const folders: [NoteKind, string][] = [...(Object.entries(NOTE_FOLDERS) as [NoteKind, string][]), ['note', FREE_NOTES_FOLDER]];
-  const files: VaultFile[] = folders.flatMap(([kind, folder]) =>
-    readNoteFiles(vault, folder).map((file) => ({ ...file, kind, frontmatter: null, unreadable: null, parsed: null })),
-  );
+  const files: VaultFile[] = readTypedNoteFiles(vault).map(({ type, ...file }) => ({
+    ...file,
+    kind: type,
+    frontmatter: null,
+    unreadable: null,
+    parsed: null,
+  }));
   const index = readIndexFile(vault);
   if (index !== null) {
     files.push({ path: INDEX_FILE, id: stem(INDEX_FILE), kind: null, source: index, frontmatter: null, unreadable: null, parsed: null });
@@ -153,33 +150,10 @@ function readVault(vault: string): VaultFile[] {
   for (const file of files) {
     if (file.kind === null) continue;
     const parsed = parseNote(file.source);
-    if (parsed.ok) file.frontmatter = Object.fromEntries(parsed.note.entries.map((entry) => [entry.key, entry.value]));
+    if (parsed.ok) file.frontmatter = frontmatterOf(parsed.note);
     else file.unreadable = parsed.problem;
   }
   return files;
-}
-
-type SchemaRead = { ok: true; parsed: Parsed } | { ok: false; issues: z.core.$ZodIssue[] };
-
-function through<T>(schema: z.ZodType<T>, frontmatter: Record<string, unknown>, typed: (data: T) => Parsed): SchemaRead {
-  const result = schema.safeParse(frontmatter);
-  return result.success ? { ok: true, parsed: typed(result.data) } : { ok: false, issues: result.error.issues };
-}
-
-/** The frontmatter through the schema of its kind. */
-function readThroughSchema(kind: NoteKind, frontmatter: Record<string, unknown>): SchemaRead {
-  switch (kind) {
-    case 'tool':
-      return through(toolNoteSchema, frontmatter, (data) => ({ kind, data }));
-    case 'cluster':
-      return through(clusterNoteSchema, frontmatter, (data) => ({ kind, data }));
-    case 'tier':
-      return through(tierNoteSchema, frontmatter, (data) => ({ kind, data }));
-    case 'need':
-      return through(needNoteSchema, frontmatter, (data) => ({ kind, data }));
-    case 'note':
-      return through(freeNoteSchema, frontmatter, (data) => ({ kind, data }));
-  }
 }
 
 /**
@@ -195,26 +169,9 @@ function checkSchemas(files: VaultFile[], skipped: ReadonlySet<string>, report: 
       if (!skipped.has(file.path)) report.errors.push({ path: file.path, message: `fails its schema: ${file.unreadable}` });
       continue;
     }
-    const read = readThroughSchema(file.kind, file.frontmatter);
-    if (read.ok) {
-      file.parsed = read.parsed;
-      if (read.parsed.kind === 'tool') {
-        const note = read.parsed.data;
-        const missing = missingForStatus(note);
-        if (missing.length > 0) {
-          report.errors.push({ path: file.path, message: `fails its schema: status ${note.status} requires ${missing.join(', ')}` });
-        }
-      }
-      continue;
-    }
-    for (const issue of read.issues) {
-      if (issue.code === 'unrecognized_keys') {
-        for (const key of issue.keys) report.errors.push({ path: file.path, message: `an unknown frontmatter key: ${key}` });
-      } else {
-        const where = issue.path.length > 0 ? ` at ${issue.path.join('.')}` : '';
-        report.errors.push({ path: file.path, message: `fails its schema${where}: ${issue.message}` });
-      }
-    }
+    const checked = checkFrontmatter(file.kind, file.frontmatter);
+    file.parsed = checked.parsed;
+    for (const message of checked.problems) report.errors.push({ path: file.path, message });
   }
 }
 
