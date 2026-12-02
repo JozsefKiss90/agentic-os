@@ -4,10 +4,10 @@
 // working files, and the command refuses a checkout with uncommitted changes, so
 // the commit the snapshot records is always the commit its files came from.
 // Everything is read and checked before the first byte is written.
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { CommandResult, Env } from '../command-result';
+import { git } from '../git';
 import {
   MATRIX_INPUTS,
   MATRIX_INPUT_KEYS,
@@ -55,54 +55,6 @@ function refuse(problem: string): CommandResult {
 
 function usage(problem: string): CommandResult {
   return { exitCode: 2, stdout: '', stderr: `sync-matrix: ${problem}\n${SYNC_MATRIX_USAGE}\n` };
-}
-
-/**
- * The variables that tie a git process to one repo: git's own list, as printed
- * by `git rev-parse --local-env-vars`. git sets them for hooks, for
- * `git rebase --exec` and for `!` aliases, and they win over `-C`.
- */
-const GIT_REPO_ENV_VARS = [
-  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
-  'GIT_CONFIG',
-  'GIT_CONFIG_PARAMETERS',
-  'GIT_CONFIG_COUNT',
-  'GIT_OBJECT_DIRECTORY',
-  'GIT_DIR',
-  'GIT_WORK_TREE',
-  'GIT_IMPLICIT_WORK_TREE',
-  'GIT_GRAFT_FILE',
-  'GIT_INDEX_FILE',
-  'GIT_NO_REPLACE_OBJECTS',
-  'GIT_REPLACE_REF_BASE',
-  'GIT_PREFIX',
-  'GIT_SHALLOW_FILE',
-  'GIT_COMMON_DIR',
-  'GIT_NAMESPACE',
-];
-
-/**
- * The caller's environment without the variables that name a repo, so git reads
- * the checkout `-C` names and no other, also when the command runs inside a hook.
- */
-function gitEnv(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env, GIT_OPTIONAL_LOCKS: '0' };
-  for (const name of GIT_REPO_ENV_VARS) delete env[name];
-  return env;
-}
-
-/** Runs git in the checkout; null when git exits non-zero. Never takes a lock there. */
-function git(checkout: string, args: string[]): Buffer | null {
-  try {
-    return execFileSync('git', ['-C', checkout, ...args], {
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: gitEnv(),
-      maxBuffer: 256 * 1024 * 1024,
-    });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new Error('git is not installed or not on PATH');
-    return null;
-  }
 }
 
 function parseArgs(args: string[]): { from: string } | { problem: string } {

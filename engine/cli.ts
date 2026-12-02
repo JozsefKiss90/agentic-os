@@ -3,12 +3,14 @@
 import type { CommandResult, Env } from './command-result';
 import { generate } from './commands/generate';
 import { syncMatrix } from './commands/sync-matrix';
+import { promote } from './commands/promote';
 
 type Command = (args: string[], env: Env) => CommandResult;
 
 const COMMANDS: Record<string, Command> = {
   generate,
   'sync-matrix': syncMatrix,
+  promote,
 };
 
 export function runCli(argv: string[], env: Env = process.env): CommandResult {

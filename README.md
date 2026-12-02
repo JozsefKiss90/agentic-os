@@ -84,6 +84,32 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-help /tmp/obsidian-he
 AGENTIC_OS_OBSIDIAN_HELP_DIR=/tmp/obsidian-help npx vitest run tests/obsidian-help-corpus.test.ts
 ```
 
+## Promoting a tool
+
+A partner moves a tool from catalogued to implemented with one command, and never types frontmatter:
+
+```
+npm run promote -- <id> --evidence path:/usr/local/bin/tool --attest -- tool --version
+npm run promote -- <id> --evidence config:~/.mcp.json#tool --attest --probe port:8080 -- tool --help
+```
+
+- `--evidence` is the one pointer that makes the tool findable: `path:…`, `config:…` or `url:…`.
+- Everything after `--` is the side-effect-free call, one argument per word. It is written as the `invoke` list and is never run.
+- `--attest` says you have used the tool for real. It writes `usable_by` (your handle) and `usable_on` (today).
+- A standing tool needs exactly one of `--probe` (`process:…`, `port:…`, `http:…` or `file:…`) and `--active-declared yes|no`; both or neither is refused. A triggered tool takes neither.
+- The command writes `status`, `evidence`, `invoke`, `usable_by`, `usable_on`, the probe or declared activity and `moved_by`, `moved_on` and `moved_from` to the tool note, each in its normal-form position, by splicing into the frontmatter: every other byte stays. A probe or declared activity already on a standing tool's note and not given is removed. It appends one line to `vault/log.md` (`- <date> · [[<id>|<name>]] · catalogued → implemented · <handle> · <evidence>`), creating the log if there is none.
+- It checks the shape of what it is given against the tool note schema. It does not check that the evidence resolves or that the call runs: that is the health check's, and until then the tool reads as "not checked".
+- It refuses, names each missing or malformed key and writes nothing when a value is missing or malformed, when the tool is not catalogued, or when your git author email is not on the partner list. Exit code 0 means the move was written, 1 that it was refused, 2 that the command was called wrongly.
+- Nothing is committed for you: review the change and commit it.
+
+**Presence.** Whether a tool is standing or triggered is derived from its kind's family in the snapshot's `vocabulary.json`, by the table in `engine/schema/presence.ts`: Platform or infrastructure, Model and MCP server are standing, every other family triggered, and the kinds App (self-hosted), Agent runtime and Messaging gateway are standing whatever their family. A `presence` key on the note overrides it. A kind with no family is refused until the note says.
+
+**The partner list.** `engine/schema/partners.json` maps each partner's short handle to the git author emails that count as that partner, compared without regard to case. The command reads the email with `git var GIT_AUTHOR_IDENT` in the repo that holds the vault and records the handle, never the email. The list ships empty: add yourself before the first promotion.
+
+```json
+{ "version": 1, "partners": { "jo": ["jo@example.org"] } }
+```
+
 ## Layout
 
 - `app/`: the Next.js app.

@@ -5,3 +5,6 @@ export * from './matrix-snapshot';
 export * from './matrix';
 export * from './note';
 export * from './vault';
+export * from './kind-families';
+export * from './move-log';
+export * from './partners';

@@ -15,3 +15,4 @@ export function htmlToMarkdown(html: string): string {
 }
 
 export { DATA_ATTRIBUTES, checkFeatureList, readMeaning, type FeatureListFinding, type NoteMeaning, type ShapeNode };
+export { type FrontmatterChange, type SpliceResult, spliceFrontmatter } from './frontmatter-splice';
