@@ -207,6 +207,20 @@ describe('normalise <id>', () => {
     expect(readTree(vaultDir)).toEqual(before);
   });
 
+  test('refuses a tool note whose status lacks the keys it requires, as lint reports it', () => {
+    const { vaultDir, env } = makeGitVault();
+    writeNote(vaultDir, 'tools/alpha.md', readNote(vaultDir, 'tools/alpha.md').replace('status: catalogued', 'status: retired'));
+    const before = readTree(vaultDir);
+
+    const result = run(env, 'normalise', 'alpha');
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain(
+      'normalise refused: tools/alpha.md cannot be put into normal form: fails its schema: status retired requires moved_by, moved_on, moved_from, retired_reason.',
+    );
+    expect(readTree(vaultDir)).toEqual(before);
+  });
+
   test('refuses an id two notes share, and says "apart from case" only when their ids differ in case', () => {
     const { vaultDir, env } = makeGitVault();
     writeNote(vaultDir, 'notes/alpha.md', '---\ntitle: Alpha\ntype: note\n---\n');

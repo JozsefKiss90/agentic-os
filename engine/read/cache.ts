@@ -50,14 +50,22 @@ const entries = new Map<string, { stamp: string; value: unknown }>();
 /**
  * The value `build` made for this name, snapshot and vault, built again only
  * when the snapshot's matrix commit or the vault's file count or newest
- * modification time has moved since.
+ * modification time has moved since. A value `keep` turns down, such as a
+ * refusal, is not kept: the next call builds again.
  */
-export function cachedOnVault<T>(name: string, snapshotDir: string, vault: string, build: () => T): T {
+export function cachedOnVault<T>(
+  name: string,
+  snapshotDir: string,
+  vault: string,
+  build: () => T,
+  keep: (value: T) => boolean = () => true,
+): T {
   const key = `${name}\0${path.resolve(snapshotDir)}\0${path.resolve(vault)}`;
   const stamp = vaultStamp(snapshotDir, vault);
   const kept = entries.get(key);
   if (kept !== undefined && kept.stamp === stamp) return kept.value as T;
   const value = build();
-  entries.set(key, { stamp, value });
+  if (keep(value)) entries.set(key, { stamp, value });
+  else entries.delete(key);
   return value;
 }

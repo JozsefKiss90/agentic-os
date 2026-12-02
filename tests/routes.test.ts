@@ -1,10 +1,12 @@
 // The two read-only routes, called as Next.js calls them: the route handlers
 // are imported and given a request, against a fixture vault in a temp folder.
 import fs from 'node:fs';
+import path from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { GET as getNote } from '@/app/api/notes/[id]/route';
 import { GET as getSummary } from '@/app/api/summary/route';
 import { runCli } from '@/engine/cli';
+import { MATRIX_INPUTS } from '@/engine/read';
 import { checkFeatureList } from '@/engine/translate';
 import { makeTempDir, readTree, removeTempDirs } from './fixture-roadmap';
 import { makeGitVault } from './fixture-git-vault';
@@ -137,8 +139,26 @@ describe('the note route', () => {
     const { status, body } = await note('alpha');
 
     expect(status).toBe(422);
-    expect(body.problems).toEqual(['status retired requires moved_by, moved_on, moved_from, retired_reason']);
+    expect(body.problems).toEqual(['fails its schema: status retired requires moved_by, moved_on, moved_from, retired_reason']);
     expect(body).not.toHaveProperty('html');
+  });
+
+  test("gives the problems lint reports for the note, word for word", async () => {
+    const { env, vaultDir } = makeGitVault();
+    writeNote(
+      vaultDir,
+      'tools/alpha.md',
+      readNote(vaultDir, 'tools/alpha.md').replace('status: catalogued', 'status: shelved\ncolour: red\nshape: round'),
+    );
+    serve(env);
+
+    const { status, body } = await note('alpha');
+    const linted = runCli(['lint'], env);
+
+    expect(status).toBe(422);
+    expect(body.problems.length).toBeGreaterThan(2);
+    const lintLines = linted.stdout.split('\n').filter((line) => line.startsWith('  tools/alpha.md: '));
+    expect(body.problems.map((problem: string) => `  tools/alpha.md: ${problem}`)).toEqual(lintLines);
   });
 
   test('refuses a note whose frontmatter cannot be read', async () => {
@@ -149,7 +169,24 @@ describe('the note route', () => {
     const { status, body } = await note('loose');
 
     expect(status).toBe(422);
-    expect(body.problems).toEqual(['it does not start with frontmatter']);
+    expect(body.problems).toEqual(['fails its schema: it does not start with frontmatter']);
+  });
+
+  test('answers a second request from the read module cache while nothing in the vault moved', async () => {
+    const { env, vaultDir } = makeGitVault();
+    const file = path.join(vaultDir, 'tools/alpha.md');
+    const moment = new Date('2026-01-01T00:00:00Z');
+    fs.utimesSync(file, moment, moment);
+    serve(env);
+    const first = await note('alpha');
+
+    // An edit the cache cannot see: same file count, same modification time.
+    fs.writeFileSync(file, readNote(vaultDir, 'tools/alpha.md').replace('# Alpha', '# Changed'));
+    fs.utimesSync(file, moment, moment);
+    const second = await note('alpha');
+
+    expect(first.body.html).toContain('<h1>Alpha</h1>');
+    expect(second).toEqual(first);
   });
 });
 
@@ -221,6 +258,41 @@ describe('the summary route', () => {
     expect(body.counts).toEqual(counts(2, 0, 0));
     expect(body.uncounted).toEqual(['tools/beta.md']);
     expect(body.lint).toMatchObject({ grade: 'error', errors: 1 });
+  });
+});
+
+describe('the summary route and the cache', () => {
+  test('answers a second request from the read module cache while nothing in the vault moved', async () => {
+    const { env, vaultDir } = makeGitVault({ rows: THREE_TOOLS });
+    const file = path.join(vaultDir, 'tools/gamma.md');
+    const moment = new Date('2026-01-01T00:00:00Z');
+    fs.utimesSync(file, moment, moment);
+    serve(env);
+    const first = await summary();
+
+    // An edit the cache cannot see: same file count, same modification time.
+    fs.writeFileSync(file, readNote(vaultDir, 'tools/gamma.md').replace('status: catalogued', 'status: implemented'));
+    fs.utimesSync(file, moment, moment);
+    const second = await summary();
+
+    expect(first.body.counts).toEqual(counts(3, 0, 0));
+    expect(second).toEqual(first);
+  });
+
+  test('does not keep a refusal: a snapshot put right is read on the next request', async () => {
+    const { env } = makeGitVault({ rows: THREE_TOOLS });
+    const csvFile = path.join(env.AGENTIC_OS_MATRIX_SNAPSHOT_DIR as string, MATRIX_INPUTS.toolMatrix);
+    const good = fs.readFileSync(csvFile);
+    fs.writeFileSync(csvFile, Buffer.concat([good, Buffer.from('broken\n')]));
+    serve(env);
+
+    const refused = await summary();
+    fs.writeFileSync(csvFile, good);
+    const answered = await summary();
+
+    expect(refused.status).toBe(500);
+    expect(answered.status).toBe(200);
+    expect(answered.body.counts).toEqual(counts(3, 0, 0));
   });
 });
 

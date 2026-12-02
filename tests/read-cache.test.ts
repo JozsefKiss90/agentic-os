@@ -71,6 +71,16 @@ describe('the read module cache', () => {
     expect(read()).toBe(2);
   });
 
+  test('does not keep a value it is told not to keep, so the next read builds again', () => {
+    const { snapshotDir, vaultDir } = setUp();
+    let builds = 0;
+    const read = () => cachedOnVault('refusal', snapshotDir, vaultDir, () => ++builds, (value) => value > 1);
+
+    expect(read()).toBe(1);
+    expect(read()).toBe(2);
+    expect(read()).toBe(2);
+  });
+
   test('passes over folders whose name starts with a dot, such as Obsidian settings', () => {
     const { vaultDir, read } = setUp();
     read();

@@ -91,12 +91,13 @@ export function summarise(matrix: Matrix, vault: string, kindFamilies: ReadonlyM
 /**
  * The vault summary, or why it cannot be made: a snapshot that cannot be read
  * or fails matrix validation. Built in memory and kept by the read module's
- * cache until the snapshot or the vault changes.
+ * cache until the snapshot or the vault changes; a refusal is never kept, so a
+ * snapshot put right is read on the next request.
  */
 export function summaryAnswer(env: Env = process.env): RouteAnswer<VaultSummary> {
   const snapshotDir = matrixSnapshotDir(env);
   const vault = vaultDir(env);
-  return cachedOnVault('summary', snapshotDir, vault, () => buildSummary(snapshotDir, vault));
+  return cachedOnVault('summary', snapshotDir, vault, () => buildSummary(snapshotDir, vault), (answer) => answer.status === 200);
 }
 
 function buildSummary(snapshotDir: string, vault: string): RouteAnswer<VaultSummary> {
