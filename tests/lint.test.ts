@@ -61,12 +61,9 @@ describe('lint errors, which fail the run', () => {
 
     expect(result.exitCode).toBe(1);
     const errors = graded(result.stdout, 'Errors');
-    expect(errors).toEqual([
-      // The cluster note still lists it.
-      'clusters/0B.md: the wikilink to beta at line 18, column 3 resolves to nothing',
-      'tools/beta.md: the matrix has this tool and the vault has no note for it',
-    ]);
-    expect(result.stderr).toContain('lint failed: 2 errors.');
+    // The cluster note still lists it; its link is not reported a second time.
+    expect(errors).toEqual(['tools/beta.md: the matrix has this tool and the vault has no note for it']);
+    expect(result.stderr).toContain('lint failed: 1 error.');
   });
 
   test('a vault without its index, and lint writes nothing on an error', () => {
@@ -103,6 +100,24 @@ describe('lint errors in frontmatter', () => {
     const errors = graded(result.stdout, 'Errors');
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatch(/^tools\/alpha\.md: fails its schema at status: /);
+  });
+
+  test('a note outside the snapshot without frontmatter, or with frontmatter that cannot be read', () => {
+    const { vaultDir, env } = generatedRepo();
+    writeNote(vaultDir, 'tools/ghost.md', 'just a body\n');
+    writeNote(vaultDir, 'clusters/zz.md', '---\ntype: tool\n- a\n---\n');
+
+    const result = lint(env);
+
+    expect(result.exitCode).toBe(1);
+    const errors = graded(result.stdout, 'Errors');
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toMatch(/^clusters\/zz\.md: fails its schema: /);
+    expect(errors[1]).toBe('tools/ghost.md: fails its schema: it does not start with frontmatter');
+    expect(graded(result.stdout, 'Findings')).toEqual([
+      'clusters/zz.md: not in the matrix snapshot; awaiting prune',
+      'tools/ghost.md: not in the matrix snapshot; awaiting prune',
+    ]);
   });
 
   test('an unknown frontmatter key, in a tool note and in a cluster note', () => {
@@ -155,6 +170,34 @@ describe('lint errors in names', () => {
     expect(graded(result.stdout, 'Errors')).toEqual([
       'tools/alpha-copy.md: the id alpha is also the id of tools/alpha.md, apart from case',
       'tools/alpha.md: the id alpha is also the id of tools/alpha-copy.md, apart from case',
+    ]);
+  });
+
+  test('notes that differ only in case are reported once, by check mode', () => {
+    const { vaultDir, env } = generatedRepo();
+    writeNote(vaultDir, 'tools/Alpha.md', readNote(vaultDir, 'tools/alpha.md'));
+
+    const result = lint(env);
+
+    expect(result.exitCode).toBe(1);
+    expect(graded(result.stdout, 'Errors')).toEqual([
+      'tools/Alpha.md: more than one note is named tools/alpha.md, apart from case',
+      'tools/alpha.md: more than one note is named tools/alpha.md, apart from case',
+    ]);
+  });
+
+  test('free notes that differ only in case', () => {
+    const { vaultDir, env } = generatedRepo();
+    const free = '---\ntype: note\ntitle: A thought\n---\n\nText.\n';
+    writeNote(vaultDir, 'notes/Foo.md', free);
+    writeNote(vaultDir, 'notes/foo.md', free);
+
+    const result = lint(env);
+
+    expect(result.exitCode).toBe(1);
+    expect(graded(result.stdout, 'Errors')).toEqual([
+      'notes/Foo.md: the id Foo is also the id of notes/foo.md, apart from case',
+      'notes/foo.md: the id foo is also the id of notes/Foo.md, apart from case',
     ]);
   });
 
@@ -216,6 +259,52 @@ describe('lint errors in note bodies', () => {
 
     expect(result.stdout).toContain('0 errors, 0 findings');
     expect(result.exitCode).toBe(0);
+  });
+});
+
+describe('lint errors in the vault layout', () => {
+  test('a markdown file at the root other than the index and the log, and one in a folder the layout does not have', () => {
+    const { vaultDir, env } = generatedRepo();
+    const free = '---\ntype: note\ntitle: A thought\n---\n\n> Quoted [[nowhere]].\n';
+    writeNote(vaultDir, 'README.md', free);
+    writeNote(vaultDir, 'notes/sub/x.md', free);
+    writeNote(vaultDir, 'drafts/y.md', free);
+    writeNote(vaultDir, 'tools/old/z.md', free);
+    // Obsidian's own folders are not part of the layout lint checks.
+    writeNote(vaultDir, '.obsidian/snippets.md', free);
+    writeNote(vaultDir, '.trash/gone.md', free);
+    writeNote(vaultDir, 'notes/idea.md', '---\ntype: note\ntitle: An idea\n---\n\nSee [[README]] and [[x]].\n');
+
+    const result = lint(env);
+
+    expect(result.exitCode).toBe(1);
+    expect(graded(result.stdout, 'Errors')).toEqual([
+      'README.md: a file the vault layout does not have; folders are flat by note type',
+      'drafts/y.md: a file the vault layout does not have; folders are flat by note type',
+      'notes/idea.md: the wikilink to README at line 6, column 5 resolves to nothing',
+      'notes/idea.md: the wikilink to x at line 6, column 20 resolves to nothing',
+      'notes/sub/x.md: a file the vault layout does not have; folders are flat by note type',
+      'tools/old/z.md: a file the vault layout does not have; folders are flat by note type',
+    ]);
+  });
+});
+
+describe('a path-qualified wikilink or one that spells the extension', () => {
+  test('resolves the way Obsidian resolves it', () => {
+    const { vaultDir, env } = generatedRepo();
+    edit(
+      vaultDir,
+      'tools/alpha.md',
+      (source) => `${source}\nSee [[tools/beta]], [[beta.md]], [[Tools/Beta.md#Usage|Beta]], [[index.md]] and [[clusters/beta]].\n`,
+    );
+    const line = readNote(vaultDir, 'tools/alpha.md').split('\n').length - 1;
+
+    const result = lint(env);
+
+    expect(result.exitCode).toBe(1);
+    expect(graded(result.stdout, 'Errors')).toEqual([
+      `tools/alpha.md: the wikilink to clusters/beta at line ${line}, column 81 resolves to nothing`,
+    ]);
   });
 });
 
@@ -308,6 +397,15 @@ describe('lint findings on decision class and aliases', () => {
       'tools/ref.md: implemented while its decision class is Reference / concept',
       'tools/unver.md: implemented while its decision class is Unverified',
     ]);
+  });
+
+  test('a hold-back word inside a longer word is not a hold-back class', () => {
+    const { vaultDir, env } = generatedRepo([ALPHA, row({ ID: 'pick', Tool: 'Pick', 'Decision class': 'Unguarded pick' })]);
+    edit(vaultDir, 'tools/pick.md', implemented);
+
+    const result = lint(env);
+
+    expect(graded(result.stdout, 'Findings')).toEqual([]);
   });
 
   test('an alias that equals another note\'s id, apart from case', () => {

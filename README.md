@@ -96,25 +96,28 @@ npm run lint
 - **Errors** fail the run (exit 1):
   - a matrix row with no note, and a vault without its index;
   - a note the generator cannot read safely (see "A note it cannot read safely is skipped" above);
-  - a note that fails its schema, including a status without the keys it requires: an implemented tool needs `evidence`, `invoke`, `usable_by`, `usable_on` and the last-move keys (`moved_by`, `moved_on`, `moved_from`); a retired tool needs the last-move keys and `retired_reason`;
+  - a note that fails its schema, including a note with no frontmatter or frontmatter that cannot be read, and a status without the keys it requires: an implemented tool needs `evidence`, `invoke`, `usable_by`, `usable_on` and the last-move keys (`moved_by`, `moved_on`, `moved_from`); a retired tool needs the last-move keys and `retired_reason`;
   - an unknown frontmatter key;
   - an id that two notes claim, by file name or by the `id` in their frontmatter, compared without regard to case;
-  - a free note named like an id, the index or the move log (`log`);
+  - a free note named like an id, the index or the move log (`log`), and two free notes whose names differ only in case;
+  - a markdown file the vault layout does not have: at the root, anything but `index.md` and `log.md`; anywhere else, anything but a file directly inside `tools/`, `clusters/`, `tiers/`, `needs/` or `notes/` (folders are flat by note type; folders whose name starts with a dot, such as `.obsidian`, are passed over);
   - a construct outside the closed feature list, with its line and column;
   - a wikilink that resolves to nothing, with its line and column.
 - **Findings** are advice (exit 0):
   - everything `generate --check` reports: an edit to a generated key or inside the generated block, and a note whose id is not in the snapshot, awaiting prune;
-  - a tool that is implemented while its decision class says out of scope, unverified, reference or guarded (matched as words in the class, so "Reference / concept" and "Delay / guarded" count);
+  - a tool that is implemented while its decision class says out of scope, unverified, reference or guarded (matched as whole words in the class, so "Reference / concept" and "Delay / guarded" count and "Unguarded" does not);
   - an alias that equals another note's id, apart from case.
 - **To do**: the number of "Core v1" tools still catalogued.
 
-A wikilink resolves on its note part only, by file name and without regard to case, to any note, free note, the index or another file at the vault's root. A link to a heading is not checked past the note, and the alias is not checked, so a hand-written link that shows an old name is not reported.
+A wikilink resolves on its note part only, as Obsidian resolves it: by file name or by path inside the vault (`[[tools/agent-reach]]`), with or without `.md`, and without regard to case, to any note, free note, the index or the move log. A link to a heading is not checked past the note, and the alias is not checked, so a hand-written link that shows an old name is not reported. A link to a note the vault lacks is not reported on its own, since the missing note is.
 
-A free note is any `.md` file in `vault/notes/` with `type: note` and a `title`. It is linted and its links resolved like any other note, and other notes may link to it.
+A free note is any `.md` file directly in `vault/notes/` with `type: note` and a `title`. It is linted and its links resolved like any other note, and other notes may link to it.
 
 Exit code 0 means no error, 1 means at least one error or a snapshot that fails matrix validation, 2 means the command was called wrongly.
 
-**Pre-commit.** `npm install` points git at `.githooks/` (`git config core.hooksPath .githooks`, in the `prepare` script). Its `pre-commit` runs `npm run lint`: an error stops the commit, a finding does not. Continuous integration runs the same command after the tests.
+**Pre-commit.** `npm install` points git at `.githooks/` (`git config core.hooksPath .githooks`, in the `prepare` script, which does nothing outside a git checkout). Its `pre-commit` runs `npm run lint`: an error stops the commit, a finding does not. Continuous integration runs the same command after the tests.
+
+The hook lints the working tree, not what is staged. A broken edit that is staged and then fixed in the working tree without `git add` is committed broken, and a broken file that is not staged stops an unrelated commit. Stage what you mean to commit, or run `git stash --keep-index` before committing; continuous integration lints the commit itself.
 
 ## Layout
 

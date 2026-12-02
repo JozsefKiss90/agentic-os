@@ -11,7 +11,7 @@
 // Everything is read, checked and planned before the first byte is written.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { CommandResult, Env } from '../command-result';
+import { type CommandResult, type Env, count } from '../command-result';
 import { wantedVault } from '../note/vault-notes';
 import { type WantedNote, generatorEntries, newNote } from '../note/wanted-note';
 import {
@@ -212,10 +212,6 @@ export function planGenerate(matrix: Matrix, vault: string): Plan {
   if (indexSource === null) planned.created.push({ path: index.path, content: `${index.block}\n` });
   else record(planned, index.path, planIndex(indexSource, index.block));
   return planned;
-}
-
-function count(number: number, noun: string): string {
-  return `${number} ${noun}${number === 1 ? '' : 's'}`;
 }
 
 function refuse(problem: string): CommandResult {

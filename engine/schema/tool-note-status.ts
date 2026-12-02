@@ -4,7 +4,9 @@
 // fails its schema.
 //
 // Not here: a standing tool's probe or declared activity, which needs the
-// presence table of the promote ticket.
+// presence table of the promote ticket; and the rule that `replaced_by` names
+// an existing tool other than the note's own, which needs the vault and is
+// checked with the retire move (ticket 19).
 import type { ToolNote, ToolNotePartnerKey } from './tool-note';
 
 type Status = ToolNote['status'];

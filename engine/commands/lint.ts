@@ -3,10 +3,11 @@
 // to-do count is the work ahead. It writes nothing, so it can run under
 // pre-commit and in continuous integration.
 import type { z } from 'zod';
-import type { CommandResult, Env } from '../command-result';
+import { type CommandResult, type Env, count } from '../command-result';
 import {
   FREE_NOTES_FOLDER,
   INDEX_FILE,
+  MOVE_LOG_FILE,
   type Matrix,
   type MatrixRead,
   NOTE_FOLDERS,
@@ -16,11 +17,13 @@ import {
   readMatrix,
   readNoteFiles,
   readRootFileNames,
+  readStrayMarkdownPaths,
+  stem,
   vaultDir,
 } from '../read';
-import { freeNoteSchema } from '../schema/free-note';
-import { clusterNoteSchema, needNoteSchema, tierNoteSchema } from '../schema/place-notes';
-import { toolNoteSchema } from '../schema/tool-note';
+import { type FreeNote, freeNoteSchema } from '../schema/free-note';
+import { type ClusterNote, type NeedNote, type TierNote, clusterNoteSchema, needNoteSchema, tierNoteSchema } from '../schema/place-notes';
+import { type ToolNote, toolNoteSchema } from '../schema/tool-note';
 import { missingForStatus } from '../schema/tool-note-status';
 import { checkFeatureList, readWikilinks } from '../translate';
 import { planGenerate } from './generate';
@@ -51,12 +54,25 @@ function missingNote(notePath: string): string {
   return `the matrix has this ${kind} and the vault has no note for it`;
 }
 
+/** Ids are compared without regard to case. */
+function idKey(id: string): string {
+  return id.toLowerCase();
+}
+
+/** What the other checks need to know of check mode's plan, so nothing is reported twice. */
+type PlanGraded = {
+  /** The paths of the notes check mode skipped, already reported as errors. */
+  skipped: ReadonlySet<string>;
+  /** The ids and stemmed paths of the notes the vault lacks, by `idKey`. A link to one is not reported again. */
+  missing: ReadonlySet<string>;
+};
+
 /**
  * What check mode reports, graded: a missing note and a note the generator
  * cannot read are errors; an edit to what the generator owns and a note whose
  * id has left the snapshot are findings.
  */
-function checkMode(matrix: Matrix, vault: string, report: LintReport): void {
+function gradePlan(matrix: Matrix, vault: string, report: LintReport): PlanGraded {
   const planned = planGenerate(matrix, vault);
   for (const note of planned.created) report.errors.push({ path: note.path, message: missingNote(note.path) });
   for (const note of planned.skipped) report.errors.push({ path: note.path, message: note.problem });
@@ -66,21 +82,29 @@ function checkMode(matrix: Matrix, vault: string, report: LintReport): void {
       message: `an edit to what the generator owns (${note.parts.join(', ')}); the next generate puts it back`,
     });
   }
+  // Whether the note holds state, which makes prune refuse it, is prune's to
+  // judge (ticket 21); until then every such note is reported the same way.
   for (const notePath of planned.notInSnapshot) {
     report.findings.push({ path: notePath, message: 'not in the matrix snapshot; awaiting prune' });
   }
+  const missing = new Set<string>();
+  for (const note of planned.created) {
+    const stemmed = stem(note.path);
+    missing.add(idKey(stemmed));
+    missing.add(idKey(stemmed.split('/').pop() ?? stemmed));
+  }
+  return { skipped: new Set(planned.skipped.map((note) => note.path)), missing };
 }
 
 type NoteKind = keyof typeof NOTE_FOLDERS | 'note';
 
-/** The schema each kind of note is read through. */
-const SCHEMAS: Readonly<Record<NoteKind, z.ZodType>> = {
-  tool: toolNoteSchema,
-  cluster: clusterNoteSchema,
-  tier: tierNoteSchema,
-  need: needNoteSchema,
-  note: freeNoteSchema,
-};
+/** The frontmatter as the schema of its kind reads it. */
+type Parsed =
+  | { kind: 'tool'; data: ToolNote }
+  | { kind: 'cluster'; data: ClusterNote }
+  | { kind: 'tier'; data: TierNote }
+  | { kind: 'need'; data: NeedNote }
+  | { kind: 'note'; data: FreeNote };
 
 /** A markdown file of the vault as lint sees it. */
 type VaultFile = {
@@ -95,18 +119,18 @@ type VaultFile = {
   /** Why the frontmatter cannot be read, when it cannot. */
   unreadable: string | null;
   /** The frontmatter as its schema reads it, when it passes. */
-  valid: unknown;
+  parsed: Parsed | null;
 };
 
 /** Every note of the vault, the free notes and the index. */
 function readVault(vault: string): VaultFile[] {
   const folders: [NoteKind, string][] = [...(Object.entries(NOTE_FOLDERS) as [NoteKind, string][]), ['note', FREE_NOTES_FOLDER]];
   const files: VaultFile[] = folders.flatMap(([kind, folder]) =>
-    readNoteFiles(vault, folder).map((file) => ({ ...file, kind, frontmatter: null, unreadable: null, valid: null })),
+    readNoteFiles(vault, folder).map((file) => ({ ...file, kind, frontmatter: null, unreadable: null, parsed: null })),
   );
   const index = readIndexFile(vault);
   if (index !== null) {
-    files.push({ path: INDEX_FILE, id: INDEX_FILE.replace(/\.md$/, ''), kind: null, source: index, frontmatter: null, unreadable: null, valid: null });
+    files.push({ path: INDEX_FILE, id: stem(INDEX_FILE), kind: null, source: index, frontmatter: null, unreadable: null, parsed: null });
   }
   for (const file of files) {
     if (file.kind === null) continue;
@@ -117,23 +141,47 @@ function readVault(vault: string): VaultFile[] {
   return files;
 }
 
+type SchemaRead = { ok: true; parsed: Parsed } | { ok: false; issues: z.core.$ZodIssue[] };
+
+function through<T>(schema: z.ZodType<T>, frontmatter: Record<string, unknown>, typed: (data: T) => Parsed): SchemaRead {
+  const result = schema.safeParse(frontmatter);
+  return result.success ? { ok: true, parsed: typed(result.data) } : { ok: false, issues: result.error.issues };
+}
+
+/** The frontmatter through the schema of its kind. */
+function readThroughSchema(kind: NoteKind, frontmatter: Record<string, unknown>): SchemaRead {
+  switch (kind) {
+    case 'tool':
+      return through(toolNoteSchema, frontmatter, (data) => ({ kind, data }));
+    case 'cluster':
+      return through(clusterNoteSchema, frontmatter, (data) => ({ kind, data }));
+    case 'tier':
+      return through(tierNoteSchema, frontmatter, (data) => ({ kind, data }));
+    case 'need':
+      return through(needNoteSchema, frontmatter, (data) => ({ kind, data }));
+    case 'note':
+      return through(freeNoteSchema, frontmatter, (data) => ({ kind, data }));
+  }
+}
+
 /**
  * Each note through the schema of its kind. An unknown key is reported on its
- * own; a status without the keys it requires fails the schema. A generated
- * note whose frontmatter cannot be read is already reported by check mode.
+ * own; a status without the keys it requires fails the schema. A note whose
+ * frontmatter cannot be read fails its schema too, unless check mode skipped
+ * it and so has reported it already.
  */
-function checkSchemas(files: VaultFile[], report: LintReport): void {
+function checkSchemas(files: VaultFile[], skipped: ReadonlySet<string>, report: LintReport): void {
   for (const file of files) {
     if (file.kind === null) continue;
     if (file.frontmatter === null) {
-      if (file.kind === 'note') report.errors.push({ path: file.path, message: `fails its schema: ${file.unreadable}` });
+      if (!skipped.has(file.path)) report.errors.push({ path: file.path, message: `fails its schema: ${file.unreadable}` });
       continue;
     }
-    const result = SCHEMAS[file.kind].safeParse(file.frontmatter);
-    if (result.success) {
-      file.valid = result.data;
-      if (file.kind === 'tool') {
-        const note = result.data as z.infer<typeof toolNoteSchema>;
+    const read = readThroughSchema(file.kind, file.frontmatter);
+    if (read.ok) {
+      file.parsed = read.parsed;
+      if (read.parsed.kind === 'tool') {
+        const note = read.parsed.data;
         const missing = missingForStatus(note);
         if (missing.length > 0) {
           report.errors.push({ path: file.path, message: `fails its schema: status ${note.status} requires ${missing.join(', ')}` });
@@ -141,7 +189,7 @@ function checkSchemas(files: VaultFile[], report: LintReport): void {
       }
       continue;
     }
-    for (const issue of result.error.issues) {
+    for (const issue of read.issues) {
       if (issue.code === 'unrecognized_keys') {
         for (const key of issue.keys) report.errors.push({ path: file.path, message: `an unknown frontmatter key: ${key}` });
       } else {
@@ -150,17 +198,6 @@ function checkSchemas(files: VaultFile[], report: LintReport): void {
       }
     }
   }
-}
-
-/**
- * The move log's file name at the vault root. The move log itself is written by
- * the moves; here only its name is reserved.
- */
-const MOVE_LOG_FILE = 'log.md';
-
-/** Ids are compared without regard to case. */
-function idKey(id: string): string {
-  return id.toLowerCase();
 }
 
 /**
@@ -174,23 +211,30 @@ function claimedIds(file: VaultFile): string[] {
   return ids;
 }
 
-/**
- * An id that two generated notes claim, apart from case, and a free note named
- * like an id, the index or the move log.
- */
-function checkNames(files: VaultFile[], report: LintReport): void {
-  const generated = files.filter((file) => file.kind !== null && file.kind !== 'note');
+/** Two files whose paths differ only in case, which check mode reports already. */
+function twins(a: VaultFile, b: VaultFile): boolean {
+  return a.path.toLowerCase() === b.path.toLowerCase();
+}
+
+/** Each file, by every id it claims, compared without regard to case. */
+function ownersById(files: VaultFile[], ids: (file: VaultFile) => string[]): Map<string, VaultFile[]> {
   const owners = new Map<string, VaultFile[]>();
-  for (const file of generated) {
-    for (const id of claimedIds(file)) {
+  for (const file of files) {
+    for (const id of ids(file)) {
       const list = owners.get(idKey(id)) ?? [];
       if (!list.includes(file)) list.push(file);
       owners.set(idKey(id), list);
     }
   }
-  for (const file of generated) {
-    for (const id of claimedIds(file)) {
-      const others = (owners.get(idKey(id)) ?? []).filter((other) => other !== file);
+  return owners;
+}
+
+/** An id that two notes of `files` claim, apart from case. */
+function reportClaimedTwice(files: VaultFile[], ids: (file: VaultFile) => string[], skipTwins: boolean, report: LintReport): void {
+  const owners = ownersById(files, ids);
+  for (const file of files) {
+    for (const id of ids(file)) {
+      const others = (owners.get(idKey(id)) ?? []).filter((other) => other !== file && !(skipTwins && twins(file, other)));
       if (others.length === 0) continue;
       report.errors.push({
         path: file.path,
@@ -198,12 +242,26 @@ function checkNames(files: VaultFile[], report: LintReport): void {
       });
     }
   }
+}
 
+/**
+ * An id that two generated notes claim, apart from case; two free notes whose
+ * names differ only in case; and a free note named like an id, the index or
+ * the move log. Generated notes whose paths differ only in case are left to
+ * check mode, which reports them.
+ */
+function checkNames(files: VaultFile[], report: LintReport): void {
+  const generated = files.filter((file) => file.kind !== null && file.kind !== 'note');
+  const free = files.filter((file) => file.kind === 'note');
+  reportClaimedTwice(generated, claimedIds, true, report);
+  reportClaimedTwice(free, (file) => [file.id], false, report);
+
+  const owners = ownersById(generated, claimedIds);
   const reserved = new Map([
-    [idKey(INDEX_FILE.replace(/\.md$/, '')), 'the index'],
-    [idKey(MOVE_LOG_FILE.replace(/\.md$/, '')), 'the move log'],
+    [idKey(stem(INDEX_FILE)), 'the index'],
+    [idKey(stem(MOVE_LOG_FILE)), 'the move log'],
   ]);
-  for (const file of files.filter((candidate) => candidate.kind === 'note')) {
+  for (const file of free) {
     const owner = owners.get(idKey(file.id))?.[0];
     const like = owner !== undefined ? `the id of ${owner.path}` : reserved.get(idKey(file.id));
     if (like !== undefined) report.errors.push({ path: file.path, message: `a free note named like ${like}` });
@@ -218,39 +276,58 @@ function at(position: { line: number; column: number }): string {
 /**
  * Every construct outside the closed feature list, with its line and column,
  * and every wikilink that resolves to nothing. A link resolves on its note part
- * only: by file name, without regard to case, to any note, free note, the index
+ * only, as Obsidian resolves it: by file name or by path inside the vault, with
+ * or without `.md`, without regard to case, to any note, free note, the index
  * or the move log. Its alias is not checked, so a hand-written link that shows
- * an old name still resolves.
+ * an old name still resolves. A link to a note the vault lacks is not reported,
+ * since the missing note is.
  */
-function checkBodies(files: VaultFile[], rootFiles: string[], report: LintReport): void {
-  const names = new Set([...files.map((file) => idKey(file.id)), ...rootFiles.map((name) => idKey(name.replace(/\.md$/, '')))]);
+function checkBodies(files: VaultFile[], hasMoveLog: boolean, missing: ReadonlySet<string>, report: LintReport): void {
+  const names = new Set(files.map((file) => idKey(file.id)));
+  const paths = new Set(files.map((file) => idKey(stem(file.path))));
+  if (hasMoveLog) {
+    names.add(idKey(stem(MOVE_LOG_FILE)));
+    paths.add(idKey(stem(MOVE_LOG_FILE)));
+  }
+  const resolves = (target: string): boolean => {
+    const key = idKey(stem(target));
+    return (key.includes('/') ? paths : names).has(key) || missing.has(key);
+  };
   for (const file of files) {
     for (const finding of checkFeatureList(file.source)) {
       report.errors.push({ path: file.path, message: `${finding.construct} at ${at(finding)} is outside the closed feature list` });
     }
     for (const link of readWikilinks(file.source)) {
       // A link to a heading of the same note has no note part.
-      if (link.target === '' || names.has(idKey(link.target))) continue;
+      if (link.target === '' || resolves(link.target)) continue;
       report.errors.push({ path: file.path, message: `the wikilink to ${link.target} at ${at(link)} resolves to nothing` });
     }
   }
 }
 
+/** A markdown file where the vault layout has none: folders are flat by note type. */
+function checkLayout(vault: string, report: LintReport): void {
+  for (const stray of readStrayMarkdownPaths(vault)) {
+    report.errors.push({ path: stray, message: 'a file the vault layout does not have; folders are flat by note type' });
+  }
+}
+
 /**
- * Decision classes that say a tool should not be in use. Matched as words in
- * the matrix text, without regard to case, since the matrix writes them inside
- * longer classes such as "Reference / concept" and "Delay / guarded".
+ * Decision classes that say a tool should not be in use. Matched as whole words
+ * in the matrix text, without regard to case, since the matrix writes them
+ * inside longer classes such as "Reference / concept" and "Delay / guarded";
+ * "Unguarded" does not count.
  */
-const HOLD_BACK_CLASSES = ['out of scope', 'unverified', 'reference', 'guarded'] as const;
+const HOLD_BACK_CLASSES: readonly RegExp[] = ['out of scope', 'unverified', 'reference', 'guarded'].map(
+  (words) => new RegExp(`\\b${words}\\b`, 'i'),
+);
 
 /** The decision class of the tools the to-do count follows. */
 const CORE_V1 = 'Core v1';
 
-type ToolNoteData = z.infer<typeof toolNoteSchema>;
-
 /** The tool notes that pass their schema. */
-function validToolNotes(files: VaultFile[]): { file: VaultFile; note: ToolNoteData }[] {
-  return files.filter((file) => file.kind === 'tool' && file.valid !== null).map((file) => ({ file, note: file.valid as ToolNoteData }));
+function validToolNotes(files: VaultFile[]): { file: VaultFile; note: ToolNote }[] {
+  return files.flatMap((file) => (file.parsed?.kind === 'tool' ? [{ file, note: file.parsed.data }] : []));
 }
 
 /**
@@ -259,19 +336,17 @@ function validToolNotes(files: VaultFile[]): { file: VaultFile; note: ToolNoteDa
  */
 function checkAdvice(files: VaultFile[], report: LintReport): void {
   for (const { file, note } of validToolNotes(files)) {
-    const decision = note.decision_class.toLowerCase();
-    if (note.status === 'implemented' && HOLD_BACK_CLASSES.some((word) => decision.includes(word))) {
+    if (note.status === 'implemented' && HOLD_BACK_CLASSES.some((words) => words.test(note.decision_class))) {
       report.findings.push({ path: file.path, message: `implemented while its decision class is ${note.decision_class}` });
     }
   }
   const byId = new Map<string, VaultFile>();
   for (const file of files) if (file.kind !== null && file.kind !== 'note') byId.set(idKey(file.id), file);
   for (const file of files) {
-    const aliases = (file.valid as { aliases?: unknown } | null)?.aliases;
-    if (!Array.isArray(aliases)) continue;
-    for (const alias of aliases as string[]) {
+    if (file.parsed === null || file.parsed.kind === 'note') continue;
+    for (const alias of file.parsed.data.aliases) {
       const other = byId.get(idKey(alias));
-      if (other !== undefined && other !== file) {
+      if (other !== undefined && other !== file && !twins(file, other)) {
         report.findings.push({ path: file.path, message: `its alias ${alias} is the id of ${other.path}` });
       }
     }
@@ -288,21 +363,18 @@ function coreV1Catalogued(files: VaultFile[]): string[] {
 /** Lints the vault against the matrix snapshot. Writes nothing. */
 export function lintVault(matrix: Matrix, vault: string): LintReport {
   const report: LintReport = { matrixCommit: matrix.roadmapCommit, errors: [], findings: [], coreV1Catalogued: [] };
-  checkMode(matrix, vault, report);
+  const plan = gradePlan(matrix, vault, report);
   const files = readVault(vault);
-  checkSchemas(files, report);
+  checkSchemas(files, plan.skipped, report);
   checkNames(files, report);
-  checkBodies(files, readRootFileNames(vault), report);
+  checkBodies(files, readRootFileNames(vault).includes(MOVE_LOG_FILE), plan.missing, report);
+  checkLayout(vault, report);
   checkAdvice(files, report);
   report.coreV1Catalogued = coreV1Catalogued(files);
   const byPath = (a: LintProblem, b: LintProblem) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
   report.errors.sort(byPath);
   report.findings.sort(byPath);
   return report;
-}
-
-function count(number: number, noun: string): string {
-  return `${number} ${noun}${number === 1 ? '' : 's'}`;
 }
 
 function section(title: string, problems: LintProblem[]): string[] {

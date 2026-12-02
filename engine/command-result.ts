@@ -9,3 +9,8 @@ export type CommandResult = {
 
 /** The environment variables a command reads. A test passes its own. */
 export type Env = Readonly<Record<string, string | undefined>>;
+
+/** A number and its noun, in the plural unless the number is 1: "1 note", "2 notes". */
+export function count(number: number, noun: string): string {
+  return `${number} ${noun}${number === 1 ? '' : 's'}`;
+}
