@@ -12,7 +12,7 @@
 // tool can be found, reached and called is the health check's to say.
 //
 // Everything is read and checked before the first byte is written.
-import type { CommandResult, Env } from '../command-result';
+import type { CommandResult, Env } from '../core/command-result';
 import { MOVE_LOG_FILE } from '../read';
 import { moveLogLine } from '../note/move-log';
 import type { FrontmatterChange } from '../translate';

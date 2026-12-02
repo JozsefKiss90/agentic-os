@@ -4,7 +4,7 @@
 // reads to keep the log append-only and its moves made by partners.
 import fs from 'node:fs';
 import path from 'node:path';
-import { git } from '../git';
+import { git } from '../core/git';
 import { MOVE_LOG_FILE } from './vault';
 
 /** The move log as text, or null when no move has been made yet. */

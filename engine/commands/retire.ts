@@ -7,7 +7,7 @@
 // no command returns a tool to catalogued.
 //
 // Everything is read and checked before the first byte is written.
-import type { CommandResult, Env } from '../command-result';
+import type { CommandResult, Env } from '../core/command-result';
 import { moveLogLine } from '../note/move-log';
 import { MOVE_LOG_FILE, parseNote } from '../read';
 import type { FrontmatterChange } from '../translate';

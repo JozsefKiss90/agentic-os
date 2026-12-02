@@ -2,10 +2,10 @@
 // state file's shape. Only files whose bytes differ are written, so a second
 // run changes no byte. A test fails when the committed export is stale.
 import path from 'node:path';
-import { type CommandResult, type Env, count } from '../command-result';
+import { type CommandResult, type Env, count } from '../core/command-result';
 import { readFileToReplace } from '../read/tool-state';
 import { JSON_SCHEMA_DIR, jsonSchemaFiles } from '../schema/json-schema';
-import { writeFiles } from '../write-files';
+import { writeFiles } from '../core/write-files';
 
 export const EXPORT_SCHEMAS_USAGE = 'Usage: export-schemas';
 

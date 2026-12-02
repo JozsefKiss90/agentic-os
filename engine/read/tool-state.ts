@@ -2,7 +2,7 @@
 // notes that pass their schema, and the vault's commit. Also the tool state
 // file itself, as a roadmap checkout holds it.
 import fs from 'node:fs';
-import { git } from '../git';
+import { git } from '../core/git';
 import { type ToolNote, toolNoteSchema } from '../schema/tool-note';
 import { type ToolState, toolStateSchema } from '../schema/tool-state';
 import { parseNote } from './note';

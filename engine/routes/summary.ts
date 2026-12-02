@@ -4,7 +4,7 @@
 // anything. Lint runs in this process without its two git checks (the move
 // log against a base commit, and each move's commit author), so the route
 // starts no process; the pre-commit hook and continuous integration run those.
-import type { Env } from '../command-result';
+import type { Env } from '../core/command-result';
 import { lintVault } from '../commands/lint';
 import {
   type Matrix,

@@ -3,8 +3,8 @@
 // written, names the partner by the handle the partner list gives their git
 // author email, changes the note's keys by splice, and leaves the commit to
 // the partner.
-import type { CommandResult, Env } from '../command-result';
-import { git } from '../git';
+import type { CommandResult, Env } from '../core/command-result';
+import { git } from '../core/git';
 import { appendMoveLine } from '../note/move-log';
 import { frontmatterEntry } from '../note/text';
 import {
@@ -26,7 +26,7 @@ import { partnerHandle } from '../schema/partners';
 import { derivedPresence, PRESENCES, type Presence } from '../schema/presence';
 import { TOOL_NOTE_GENERATOR_KEYS, TOOL_NOTE_PARTNER_KEYS, type ToolNotePartnerKey, toolNoteSchema } from '../schema/tool-note';
 import { type FrontmatterChange, spliceFrontmatter } from '../translate';
-import { type FileWrite, writeFiles } from '../write-files';
+import { type FileWrite, writeFiles } from '../core/write-files';
 
 const TODAY_ENV = 'AGENTIC_OS_TODAY';
 

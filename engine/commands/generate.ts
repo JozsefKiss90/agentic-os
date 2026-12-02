@@ -11,7 +11,7 @@
 // Everything is read, checked and planned before the first byte is written.
 import fs from 'node:fs';
 import path from 'node:path';
-import { type CommandResult, type Env, count } from '../command-result';
+import { type CommandResult, type Env, count } from '../core/command-result';
 import { wantedVault } from '../note/vault-notes';
 import { type WantedNote, generatorEntries, newNote } from '../note/wanted-note';
 import {

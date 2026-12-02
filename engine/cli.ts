@@ -1,6 +1,6 @@
 // The engine's command line. Every command is run by hand: nothing here is
 // called by a hook, a watcher or a schedule.
-import type { CommandResult, Env } from './command-result';
+import type { CommandResult, Env } from './core/command-result';
 import { generate } from './commands/generate';
 import { lint } from './commands/lint';
 import { syncMatrix } from './commands/sync-matrix';

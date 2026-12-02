@@ -9,7 +9,7 @@
 //
 // The key is written by splice; everything is read and checked before the
 // first byte is written; the commit is left to the partner.
-import type { CommandResult, Env } from '../command-result';
+import type { CommandResult, Env } from '../core/command-result';
 import type { FrontmatterChange } from '../translate';
 import {
   effectivePresence,

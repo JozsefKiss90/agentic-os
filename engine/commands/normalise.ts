@@ -10,10 +10,10 @@
 // A note must pass its schema first: normal form is defined on the keys and
 // values the schema allows, and lint reports a note that fails it as an error.
 import { isDeepStrictEqual } from 'node:util';
-import { type CommandResult, type Env, count } from '../command-result';
+import { type CommandResult, type Env, count } from '../core/command-result';
 import { type TypedNoteFile, checkFrontmatter, frontmatterOf, parseNote, readTypedNoteFiles, vaultDir } from '../read';
 import { normaliseFrontmatter, readMeaning } from '../translate';
-import { writeFiles } from '../write-files';
+import { writeFiles } from '../core/write-files';
 
 export const NORMALISE_USAGE = 'Usage: normalise [<id>]';
 

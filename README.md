@@ -277,7 +277,7 @@ Both are built in memory on request through the read module and kept by its cach
 ## Layout
 
 - `app/`: the Next.js app.
-- `engine/`: the Markdown Engine. `engine/read/` is the read module: every read of the snapshot or the vault goes through it. `engine/schema/` holds the note schemas, `engine/note/` the text the generator writes, `engine/translate/` the translate functions, `engine/commands/` the commands, `engine/routes/` the answers of the read-only routes, and `engine/cli.ts` runs the commands. `engine/git.ts` runs git for a command, and `engine/write-files.ts` writes a command's files all or none.
+- `engine/`: the Markdown Engine. `engine/read/` is the read module: every read of the snapshot or the vault goes through it. `engine/schema/` holds the note schemas, `engine/note/` the text the generator writes, `engine/translate/` the translate functions, `engine/commands/` the commands, `engine/routes/` the answers of the read-only routes, and `engine/cli.ts` runs the commands. `engine/core/` is what commands, reads and routes share: `engine/core/git.ts` runs git for a command, `engine/core/write-files.ts` writes a command's files all or none, and `engine/core/command-result.ts` holds the command result and environment types and the `count` helper.
 - `vault/`: the generated vault, committed.
 - `docs/adr/`: decisions that are hard to reverse.
 - `matrix-snapshot/`: the committed snapshot.

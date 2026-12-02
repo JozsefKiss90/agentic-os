@@ -3,8 +3,8 @@
 // checkout's commit with git, never its working files, and writes nothing to it.
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { count } from '../command-result';
-import { git } from '../git';
+import { count } from '../core/command-result';
+import { git } from '../core/git';
 import { toolStateEntries } from '../note/tool-state';
 import { MATRIX_INPUTS, MATRIX_INPUT_KEYS, readSnapshotRecord } from '../read';
 import { ROADMAP_TOOL_STATE_FILE, parseToolState, readToolNotes, readVaultCommit } from '../read/tool-state';

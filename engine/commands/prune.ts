@@ -12,7 +12,7 @@
 // It never writes to the move log: a prune is not a move. It commits nothing.
 import fs from 'node:fs';
 import path from 'node:path';
-import { type CommandResult, type Env, count } from '../command-result';
+import { type CommandResult, type Env, count } from '../core/command-result';
 import { type GeneratedNoteKind, stateHeld } from '../note/holds-state';
 import {
   FREE_NOTES_FOLDER,

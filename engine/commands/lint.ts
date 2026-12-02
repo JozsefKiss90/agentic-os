@@ -2,7 +2,7 @@
 // grades what it reports: an error fails the run, a finding is advice and a
 // to-do count is the work ahead. It writes nothing, so it can run under
 // pre-commit and in continuous integration.
-import { type CommandResult, type Env, count } from '../command-result';
+import { type CommandResult, type Env, count } from '../core/command-result';
 import {
   INDEX_FILE,
   MOVE_LOG_FILE,

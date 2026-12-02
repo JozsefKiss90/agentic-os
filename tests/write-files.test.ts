@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { writeFiles } from '@/engine/write-files';
+import { writeFiles } from '@/engine/core/write-files';
 
 const dirs: string[] = [];
 

@@ -5,7 +5,7 @@
 // error, so a broken vault is never exported. A file whose bytes would not
 // change is left alone, so a second export changes no byte.
 import path from 'node:path';
-import { type CommandResult, type Env, count } from '../command-result';
+import { type CommandResult, type Env, count } from '../core/command-result';
 import { serialiseToolState, toolState, toolStateEntries } from '../note/tool-state';
 import {
   type MatrixRead,
@@ -17,7 +17,7 @@ import {
   vaultDir,
 } from '../read';
 import { readFileToReplace, readToolNotes, readVaultChanges, readVaultCommit } from '../read/tool-state';
-import { writeFiles } from '../write-files';
+import { writeFiles } from '../core/write-files';
 import { lintVault } from './lint';
 import { parseFlags } from './move';
 

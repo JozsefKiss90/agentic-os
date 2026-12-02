@@ -8,8 +8,8 @@
 // Everything is read and checked before the first byte is written.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { CommandResult, Env } from '../command-result';
-import { git } from '../git';
+import type { CommandResult, Env } from '../core/command-result';
+import { git } from '../core/git';
 import { stateHeld } from '../note/holds-state';
 import {
   MATRIX_INPUTS,

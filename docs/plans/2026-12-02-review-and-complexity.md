@@ -261,6 +261,47 @@ It is a pure move: no code inside a moved file changes except import paths.
 - `tsc`, `vitest` and `npm run lint` are green, and `npm run presence -- --help`
   (or any script) still runs.
 
+### Results (done 2026-12-02)
+
+**Chose A.** Measured with `grep -rn` first. A rewrites 24 import lines in 18
+files (`engine/commands/`, `engine/read/`, `engine/routes/`, `engine/cli.ts`
+and `tests/write-files.test.ts`). B rewrites about the same number: ten
+`package.json` scripts, the twelve imports inside `engine/cli.ts`, and either
+19 test imports of `@/engine/cli` or a rename to `engine/cli/index.ts`. It's a
+tie on count, so the choice goes to A, because:
+
+- it keeps every entry point where it is (`tsx engine/bin.ts`,
+  `@/engine/cli`);
+- it leaves `tests/` untouched apart from `tests/write-files.test.ts`;
+- it gives the layering this phase asks for: the CLI → commands → shared
+  kernel.
+
+The move was mechanical (`git mv`, plus a `sed` over the import paths), so it
+ran directly rather than through `/ecc:orch-refine-code`. No code inside a
+moved file changed. The README's layout paragraph now names `engine/core/`.
+
+**Measured** (archify run `.archify/code-analysis-20261202-203404`):
+
+| | Before (`…-180952`) | After |
+|---|---|---|
+| `coupling/cycle` | 1 (error) | **0** |
+| All diagnostics | 25 | 22 |
+| Modules | 11 | 12 (`engine-core` added) |
+
+**What changed in the other findings:**
+- The `coupling/internal-leak` finding that named the `engine` root (its files
+  used by commands, read and routes) is gone.
+- A new `internal-leak` names `engine-core`, which `engine`, `engine-commands`,
+  `engine-read` and `engine-routes` all import. It has no entry file. That is
+  what a shared kernel looks like, and it is info level. Adding an `index.ts`
+  to hide it is not in scope.
+- The `coupling/concentration` findings moved with the module count. None is
+  error level.
+
+**Checks:** `tsc` is clean. `vitest` reports 1,400 passed and 3 skipped.
+`npm run lint` reports 0 errors. `npm run presence -- --help` still prints its
+usage line, as it did before.
+
 ---
 
 ## Phase 4: Split `presence()` (CC 45 → each function ≤ 15)

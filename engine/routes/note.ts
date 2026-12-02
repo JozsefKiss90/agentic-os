@@ -1,7 +1,7 @@
 // The note route's answer: one note by id, as validated frontmatter, rendered
 // HTML and its vault path. It reports and never changes anything: it reads
 // through the read module and renders through the translate functions.
-import type { Env } from '../command-result';
+import type { Env } from '../core/command-result';
 import { type TypedNoteFile, cachedOnVault, matrixSnapshotDir, readTypedNoteFiles, validateNote, vaultDir } from '../read';
 import { markdownToHtml } from '../translate';
 import type { RouteAnswer } from './answer';
