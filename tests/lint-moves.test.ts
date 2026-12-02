@@ -253,4 +253,20 @@ describe('a probe or declared activity on a triggered tool', () => {
       'tools/gamma.md: probe on a triggered tool, which has no activity to watch',
     ]);
   });
+
+  test('is still a finding on an override when the kind map cannot be read, which is reported', () => {
+    const { vaultDir, env } = makeGitVault({
+      rows: [row(), row({ ID: 'gamma', Tool: 'Gamma', Kind: 'MCP server' })],
+      raw: { vocabulary: '{"kind": 1}\n' },
+    });
+    edit(vaultDir, 'tools/gamma.md', (note) => note.replace('status: catalogued\n', 'status: catalogued\npresence: triggered\nprobe: "port:1"\n'));
+
+    const result = run(env, 'lint');
+
+    expect(result.exitCode).toBe(0);
+    expect(graded(result.stdout, 'Findings')).toEqual([
+      'tools/: the presence of a tool without an override was not judged: the vocabulary file\'s "kind" map is not a list of kinds per family',
+      'tools/gamma.md: probe on a triggered tool, which has no activity to watch',
+    ]);
+  });
 });

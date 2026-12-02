@@ -123,7 +123,14 @@ export function presence(args: string[], env: Env = process.env): CommandResult 
   const failed = writeToolNote('presence', at, spliced.source, null);
   if (failed !== null) return refuse(failed.problem);
 
-  const what = value !== undefined ? `Set the presence of ${tool.id} to ${value}` : `Cleared the presence override of ${tool.id}; it is ${after.presence}, from its kind family`;
+  // --clear on a note with no override changed only the activity given with it.
+  const what =
+    value !== undefined
+      ? `Set the presence of ${tool.id} to ${value}`
+      : current !== undefined
+        ? `Cleared the presence override of ${tool.id}; it is ${after.presence}, from its kind family`
+        : `${tool.id} has no presence override; it is ${after.presence}, from its kind family. ` +
+          `Set its ${probe !== undefined ? 'probe' : 'active_declared'} to ${JSON.stringify(probe ?? activeDeclared)}`;
   return {
     exitCode: 0,
     stdout: `${what}, as ${partner.handle}.\nWrote ${file.path} in ${at.vault}.\n${removed.join('')}Nothing is committed for you: review the change and commit it.\n`,

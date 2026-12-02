@@ -116,6 +116,18 @@ describe('presence --clear removes the override', () => {
     expect(note).toContain('usable_on: 2026-12-02\nactive_declared: "yes"\nmoved_by: ada\n');
     expect(note).not.toContain('presence:');
   });
+
+  test('on a note with no override, a given activity is set and the output says no override was there', () => {
+    const { vaultDir, env } = makeGitVault({ rows: [row(), GAMMA] });
+    expect(run(env, 'promote', 'gamma', '--probe', 'port:8080', ...ARGS).exitCode).toBe(0);
+
+    const result = run(env, 'presence', 'gamma', '--clear', '--probe', 'port:9000');
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).not.toContain('Cleared');
+    expect(result.stdout).toContain('gamma has no presence override; it is standing, from its kind family. Set its probe to "port:9000"');
+    expect(readNote(vaultDir, 'tools/gamma.md')).toContain('probe: "port:9000"\n');
+  });
 });
 
 describe('presence refuses, and writes nothing', () => {

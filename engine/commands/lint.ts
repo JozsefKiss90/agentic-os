@@ -41,8 +41,8 @@ export type LintOptions = {
   moveLogBase?: string | null;
   /** The partner list's file, for the commit authors of the moves. */
   partnersFile?: string | null;
-  /** Each kind's family, for the presence of a tool. */
-  kindFamilies?: ReadonlyMap<string, string> | null;
+  /** Each kind's family, for the presence of a tool, or why the kind map cannot be read. */
+  kindFamilies?: ReadonlyMap<string, string> | { problem: string } | null;
 };
 
 /** One thing lint reports, with the vault path of the note it is about. */
@@ -426,11 +426,12 @@ export function lint(args: string[], env: Env = process.env): CommandResult {
   const vault = vaultDir(env);
   const base = moveLogBase(vault, flags.values.get('--base'));
   if ('problem' in base) return wrongCall(`${base.problem}.`);
-  let kindFamilies: Map<string, string> | null = null;
+  let kindFamilies: Map<string, string> | { problem: string };
   try {
     kindFamilies = readKindFamilies(matrixSnapshotDir(env));
-  } catch {
-    // The kind map cannot be read: presence is not judged, as for a kind with no family.
+  } catch (error) {
+    // The kind map cannot be read: only an override decides presence, and lint says so.
+    kindFamilies = { problem: (error as Error).message };
   }
   const report = lintVault(read.matrix, vault, { moveLogBase: base.commit, partnersFile: partnersFile(env), kindFamilies });
   const { errors, findings, coreV1Catalogued } = report;

@@ -27,5 +27,21 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       # On a pull request the move log is checked against the merge base with
-      # the target branch; on a push, against the commit before.
-      - run: npm run lint -- --base ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD^' }}
+      # the target branch; on a push, against the branch's head before the push,
+      # so every pushed commit is covered. A new branch has no such head (its
+      # "before" is all zeros), nor does a force push whose old head was not
+      # fetched: then lint checks against HEAD only.
+      - name: Lint
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            base="origin/$BASE_REF"
+          elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            base="$BEFORE"
+          else
+            base=HEAD
+          fi
+          npm run lint -- --base "$base"

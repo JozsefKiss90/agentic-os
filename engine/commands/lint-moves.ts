@@ -12,6 +12,7 @@ import {
   readMoveLogAt,
   readMoveLogAuthors,
   readPartners,
+  TOOLS_FOLDER,
 } from '../read';
 import { partnerHandle } from '../schema/partners';
 import { derivedPresence } from '../schema/presence';
@@ -151,9 +152,18 @@ export function checkReplacedBy(notes: LintedToolNote[], toolIds: readonly strin
 
 /**
  * A probe or declared activity on a triggered tool, by the note's override or
- * else its kind family. A kind with no family is not judged.
+ * else its kind family. A kind with no family is not judged. When the kind map
+ * cannot be read, only an override decides, and a finding says the rest went unjudged.
  */
-export function checkTriggeredActivity(notes: LintedToolNote[], families: ReadonlyMap<string, string>, report: Report): void {
+export function checkTriggeredActivity(
+  notes: LintedToolNote[],
+  kindMap: ReadonlyMap<string, string> | { problem: string },
+  report: Report,
+): void {
+  if ('problem' in kindMap) {
+    report.findings.push({ path: `${TOOLS_FOLDER}/`, message: `the presence of a tool without an override was not judged: ${kindMap.problem}` });
+  }
+  const families: ReadonlyMap<string, string> = 'problem' in kindMap ? new Map() : kindMap;
   for (const { path, note } of notes) {
     const presence = note.presence ?? derivedPresence(note.kind, families.get(note.kind) ?? null);
     if (presence !== 'triggered') continue;

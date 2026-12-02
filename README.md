@@ -137,7 +137,7 @@ npm run promote -- <id> --evidence config:~/.mcp.json#tool --attest --probe port
 - Everything after `--` is the side-effect-free call, one argument per word. It is written as the `invoke` list and is never run.
 - `--attest` says you have used the tool for real. It writes `usable_by` (your handle) and `usable_on` (today).
 - A standing tool needs exactly one of `--probe` (`process:…`, `port:…`, `http:…` or `file:…`) and `--active-declared yes|no`; both or neither is refused. A triggered tool takes neither.
-- The command writes `status`, `evidence`, `invoke`, `usable_by`, `usable_on`, the probe or declared activity and `moved_by`, `moved_on` and `moved_from` to the tool note, each in its normal-form position, by splicing into the frontmatter: every other byte stays. A probe or declared activity already on a standing tool's note and not given is removed, and the command says so. It appends one line to `vault/log.md` (`- <date> · [[<id>|<name>]] · catalogued → implemented · <handle> · <evidence>`), creating the log if there is none.
+- The command writes `status`, `evidence`, `invoke`, `usable_by`, `usable_on`, the probe or declared activity and `moved_by`, `moved_on` and `moved_from` to the tool note, each in its normal-form position, by splicing into the frontmatter: every other byte stays. A probe or declared activity already on a standing tool's note and not given is removed, and the command says so. It appends one line to `vault/log.md` (``- <date> · [[<id>|<name>]] · catalogued → implemented · <handle> · `<evidence>` ``, the evidence in a code span), creating the log if there is none.
 - It checks the shape of what it is given against the tool note schema. It does not check that the evidence resolves or that the call runs: that is the health check's, and until then the tool reads as "not checked".
 - It refuses, names each missing or malformed key and writes nothing when a value is missing or malformed, when the tool is implemented already, or when your git author email is not on the partner list. Exit code 0 means the move was written, 1 that it was refused, 2 that the command was called wrongly.
 - Nothing is committed for you: review the change and commit it.
@@ -160,7 +160,7 @@ npm run retire -- <id> --reason "Superseded by the hosted service"
 npm run retire -- <id> --reason "Replaced" --replaced-by <id of the replacing tool>
 ```
 
-- It moves an implemented tool to retired. It writes `status`, `moved_by`, `moved_on`, `moved_from`, `retired_reason` and `replaced_by` by splice, and appends one line to the move log: `- <date> · [[<id>|<name>]] · implemented → retired · <handle> · <reason>`, ending with ` · replaced by [[<id>|<name>]]` when a replacing tool is given.
+- It moves an implemented tool to retired. It writes `status`, `moved_by`, `moved_on`, `moved_from`, `retired_reason` and `replaced_by` by splice, and appends one line to the move log: ``- <date> · [[<id>|<name>]] · implemented → retired · <handle> · `<reason>` ``, the reason in a code span, ending with ` · replaced by [[<id>|<name>]]` when a replacing tool is given.
 - `--reason` is required and on one line. `--replaced-by` must be the id of a tool the vault has, other than the tool itself, matched without regard to case.
 - It refuses and writes nothing when a value is missing or malformed, when the tool is not implemented, or when your git author email is not on the partner list. Exit codes as for `promote`. Nothing is committed for you.
 - No command returns a tool to catalogued: `promote` moves catalogued or retired to implemented, `retire` implemented to retired.
@@ -172,14 +172,14 @@ npm run presence -- <id> standing|triggered [--probe <probe> | --active-declared
 npm run presence -- <id> --clear [--probe <probe> | --active-declared yes|no]
 ```
 
-Sets or clears the `presence` key on the tool note by splice, for a tool its kind family misjudges. It is not a move, so the move log gains no line. An implemented tool that becomes standing needs exactly one of a probe and a declared activity: give one, unless the note has one already. A tool that becomes triggered loses its probe and declared activity, and the command says so. Run with the value the note already holds, it changes no byte. It refuses as the moves do, also when your git author email is not on the partner list.
+Sets or clears the `presence` key on the tool note by splice, for a tool its kind family misjudges. It is not a move, so the move log gains no line. An implemented tool that becomes standing needs exactly one of a probe and a declared activity: give one, unless the note has one already. A tool that becomes triggered loses its probe and declared activity, and the command says so. If the snapshot's kind map cannot be read, `lint` judges only notes with a `presence` override and reports a finding that the rest went unjudged. Run with the value the note already holds, it changes no byte. It refuses as the moves do, also when your git author email is not on the partner list.
 
 ## The move log
 
 `vault/log.md` holds one line per move, newest last, and is append-only.
 
 - `.gitattributes` gives it a union merge, so two branches that each add a move merge without a conflict, both lines kept, in merge order.
-- `lint` compares it with the log at a base commit: HEAD by default, so pre-commit catches a committed line edited in the working tree, or the merge base of HEAD and `--base <ref>`. Continuous integration runs `lint --base origin/<target branch>` on a pull request.
+- `lint` compares it with the log at a base commit: HEAD by default, so pre-commit catches a committed line edited in the working tree, or the merge base of HEAD and `--base <ref>`. Continuous integration runs `lint --base origin/<target branch>` on a pull request, and on a push `lint --base <the branch's head before the push>`, so every pushed commit is checked; when there is no such head (a new branch), it lints against HEAD.
 - `lint` reads the commit author of each line with `git blame` and reports a move whose author is not the partner the line names.
 
 ## Layout
