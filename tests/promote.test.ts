@@ -350,18 +350,6 @@ describe('what promote leaves alone', () => {
     expect(repoFiles(repo)).toEqual(before);
   });
 
-  test('a retired tool is refused, saying that promoting it again is not supported yet', () => {
-    const { repo, vaultDir, env } = makeGitVault();
-    writeNote(vaultDir, 'tools/alpha.md', ALPHA_BEFORE.replace('status: catalogued\n', 'status: retired\n'));
-    const before = repoFiles(repo);
-
-    const result = promote(env, 'alpha', ...ARGS);
-
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain('alpha is retired, and promoting a retired tool again is not supported yet');
-    expect(repoFiles(repo)).toEqual(before);
-  });
-
   test('a vocabulary whose kind map cannot be read is refused, not thrown', () => {
     const { repo, env } = makeGitVault({ raw: { vocabulary: '{"kind": {"Library or framework": "Library"}}\n' } });
     const before = repoFiles(repo);

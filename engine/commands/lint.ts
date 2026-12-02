@@ -12,7 +12,10 @@ import {
   type MatrixRead,
   NOTE_FOLDERS,
   matrixSnapshotDir,
+  moveLogBase,
   parseNote,
+  partnersFile,
+  readKindFamilies,
   readIndexFile,
   readMatrix,
   readNoteFiles,
@@ -27,8 +30,20 @@ import { type ToolNote, toolNoteSchema } from '../schema/tool-note';
 import { missingForStatus } from '../schema/tool-note-status';
 import { checkFeatureList, readWikilinks } from '../translate';
 import { planGenerate } from './generate';
+import { parseFlags } from './move';
+import { checkMoves, checkReplacedBy, checkTriggeredActivity } from './lint-moves';
 
-export const LINT_USAGE = 'Usage: lint';
+export const LINT_USAGE = 'Usage: lint [--base <ref>]';
+
+/** What lint reads beside the snapshot and the vault. Each check is skipped when its input is left out. */
+export type LintOptions = {
+  /** The commit the move log must still hold every line of. */
+  moveLogBase?: string | null;
+  /** The partner list's file, for the commit authors of the moves. */
+  partnersFile?: string | null;
+  /** Each kind's family, for the presence of a tool. */
+  kindFamilies?: ReadonlyMap<string, string> | null;
+};
 
 /** One thing lint reports, with the vault path of the note it is about. */
 export type LintProblem = { path: string; message: string };
@@ -361,7 +376,7 @@ function coreV1Catalogued(files: VaultFile[]): string[] {
 }
 
 /** Lints the vault against the matrix snapshot. Writes nothing. */
-export function lintVault(matrix: Matrix, vault: string): LintReport {
+export function lintVault(matrix: Matrix, vault: string, options: LintOptions = {}): LintReport {
   const report: LintReport = { matrixCommit: matrix.roadmapCommit, errors: [], findings: [], coreV1Catalogued: [] };
   const plan = gradePlan(matrix, vault, report);
   const files = readVault(vault);
@@ -370,6 +385,10 @@ export function lintVault(matrix: Matrix, vault: string): LintReport {
   checkBodies(files, readRootFileNames(vault).includes(MOVE_LOG_FILE), plan.missing, report);
   checkLayout(vault, report);
   checkAdvice(files, report);
+  const toolNotes = validToolNotes(files).map(({ file, note }) => ({ path: file.path, note }));
+  checkMoves(vault, toolNotes, { base: options.moveLogBase ?? null, partnersFile: options.partnersFile ?? null }, report);
+  checkReplacedBy(toolNotes, files.filter((file) => file.kind === 'tool').map((file) => file.id), report);
+  if (options.kindFamilies) checkTriggeredActivity(toolNotes, options.kindFamilies, report);
   report.coreV1Catalogued = coreV1Catalogued(files);
   const byPath = (a: LintProblem, b: LintProblem) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
   report.errors.sort(byPath);
@@ -383,10 +402,11 @@ function section(title: string, problems: LintProblem[]): string[] {
 }
 
 export function lint(args: string[], env: Env = process.env): CommandResult {
-  const [unknown] = args;
-  if (unknown !== undefined) {
-    return { exitCode: 2, stdout: '', stderr: `lint: it does not know "${unknown}".\n${LINT_USAGE}\n` };
-  }
+  const wrongCall = (problem: string): CommandResult => ({ exitCode: 2, stdout: '', stderr: `lint: ${problem}\n${LINT_USAGE}\n` });
+  const flags = parseFlags(args, ['--base'], []);
+  if ('problem' in flags) return wrongCall(flags.problem);
+  const [unknown] = flags.positionals;
+  if (unknown !== undefined) return wrongCall(`it does not know "${unknown}".`);
   let read: MatrixRead;
   try {
     read = readMatrix(matrixSnapshotDir(env));
@@ -403,7 +423,16 @@ export function lint(args: string[], env: Env = process.env): CommandResult {
     };
   }
 
-  const report = lintVault(read.matrix, vaultDir(env));
+  const vault = vaultDir(env);
+  const base = moveLogBase(vault, flags.values.get('--base'));
+  if ('problem' in base) return wrongCall(`${base.problem}.`);
+  let kindFamilies: Map<string, string> | null = null;
+  try {
+    kindFamilies = readKindFamilies(matrixSnapshotDir(env));
+  } catch {
+    // The kind map cannot be read: presence is not judged, as for a kind with no family.
+  }
+  const report = lintVault(read.matrix, vault, { moveLogBase: base.commit, partnersFile: partnersFile(env), kindFamilies });
   const { errors, findings, coreV1Catalogued } = report;
   const lines = [
     `Matrix snapshot of roadmap commit ${report.matrixCommit}.`,

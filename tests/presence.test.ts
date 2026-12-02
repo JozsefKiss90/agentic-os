@@ -1,0 +1,177 @@
+import { afterEach, describe, expect, test } from 'vitest';
+import { runCli } from '@/engine/cli';
+import { git, readTree, removeTempDirs } from './fixture-roadmap';
+import { makeGitVault } from './fixture-git-vault';
+import { readNote, row } from './fixture-vault';
+
+afterEach(removeTempDirs);
+
+function run(env: Record<string, string>, ...argv: string[]) {
+  return runCli(argv, env);
+}
+
+/** Every file in the fixture repo but git's own, for "nothing was written" checks. */
+function repoFiles(repo: string): Record<string, string> {
+  return Object.fromEntries(Object.entries(readTree(repo)).filter(([file]) => !file.startsWith('.git/')));
+}
+
+const GAMMA = row({ ID: 'gamma', Tool: 'Gamma', Kind: 'MCP server', Capability: 'Serves gamma' });
+
+const ARGS = ['--evidence', 'path:/usr/lib/x', '--attest', '--', 'x', '--version'];
+
+describe('presence sets the override', () => {
+  test('on a catalogued tool, in normal-form position, with no move log line', () => {
+    const { repo, vaultDir, env, head } = makeGitVault();
+    const before = readNote(vaultDir, 'tools/alpha.md');
+
+    const result = run(env, 'presence', 'alpha', 'standing');
+
+    expect(result.stderr).toBe('');
+    expect(result.exitCode).toBe(0);
+    expect(readNote(vaultDir, 'tools/alpha.md')).toBe(before.replace('status: catalogued\n', 'status: catalogued\npresence: standing\n'));
+    expect(repoFiles(repo)['vault/log.md']).toBeUndefined();
+    expect(git(repo, 'rev-parse', 'HEAD')).toBe(head);
+  });
+
+  test('a second run with the same value changes no byte', () => {
+    const { repo, env } = makeGitVault();
+    expect(run(env, 'presence', 'alpha', 'standing').exitCode).toBe(0);
+    const before = repoFiles(repo);
+
+    const result = run(env, 'presence', 'alpha', 'standing');
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain('already');
+    expect(repoFiles(repo)).toEqual(before);
+  });
+
+  test('replaces an override that is there', () => {
+    const { vaultDir, env } = makeGitVault();
+    expect(run(env, 'presence', 'alpha', 'standing').exitCode).toBe(0);
+
+    expect(run(env, 'presence', 'alpha', 'triggered').exitCode).toBe(0);
+
+    expect(readNote(vaultDir, 'tools/alpha.md')).toContain('status: catalogued\npresence: triggered\n---');
+  });
+
+  test('making an implemented tool standing takes its probe or declared activity', () => {
+    const { vaultDir, env } = makeGitVault();
+    expect(run(env, 'promote', 'alpha', ...ARGS).exitCode).toBe(0);
+
+    const result = run(env, 'presence', 'alpha', 'standing', '--probe', 'port:9000');
+
+    expect(result.exitCode).toBe(0);
+    expect(readNote(vaultDir, 'tools/alpha.md')).toContain('usable_on: 2026-12-02\npresence: standing\nprobe: "port:9000"\nmoved_by: ada\n');
+    expect(run(env, 'lint').exitCode).toBe(0);
+  });
+
+  test('making an implemented standing tool triggered removes its probe, and says so', () => {
+    const { vaultDir, env } = makeGitVault({ rows: [row(), GAMMA] });
+    expect(run(env, 'promote', 'gamma', '--probe', 'port:8080', ...ARGS).exitCode).toBe(0);
+
+    const result = run(env, 'presence', 'gamma', 'triggered');
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain('Removed probe');
+    const note = readNote(vaultDir, 'tools/gamma.md');
+    expect(note).toContain('usable_on: 2026-12-02\npresence: triggered\nmoved_by: ada\n');
+    expect(note).not.toContain('probe');
+    const lint = run(env, 'lint');
+    expect(lint.stdout).toContain('0 errors, 0 findings');
+  });
+});
+
+describe('presence --clear removes the override', () => {
+  test('the note goes back to the derived presence', () => {
+    const { vaultDir, env } = makeGitVault();
+    const before = readNote(vaultDir, 'tools/alpha.md');
+    expect(run(env, 'presence', 'alpha', 'standing').exitCode).toBe(0);
+
+    const result = run(env, 'presence', 'alpha', '--clear');
+
+    expect(result.exitCode).toBe(0);
+    expect(readNote(vaultDir, 'tools/alpha.md')).toBe(before);
+  });
+
+  test('a note with no override changes no byte', () => {
+    const { repo, env } = makeGitVault();
+    const before = repoFiles(repo);
+
+    const result = run(env, 'presence', 'alpha', '--clear');
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain('has no presence override');
+    expect(repoFiles(repo)).toEqual(before);
+  });
+
+  test('clearing the override of an implemented tool that becomes standing takes its declared activity', () => {
+    const { vaultDir, env } = makeGitVault({ rows: [row(), GAMMA] });
+    expect(run(env, 'presence', 'gamma', 'triggered').exitCode).toBe(0);
+    expect(run(env, 'promote', 'gamma', ...ARGS).exitCode).toBe(0);
+
+    const result = run(env, 'presence', 'gamma', '--clear', '--active-declared', 'yes');
+
+    expect(result.exitCode).toBe(0);
+    const note = readNote(vaultDir, 'tools/gamma.md');
+    expect(note).toContain('usable_on: 2026-12-02\nactive_declared: "yes"\nmoved_by: ada\n');
+    expect(note).not.toContain('presence:');
+  });
+});
+
+describe('presence refuses, and writes nothing', () => {
+  test.each([
+    ['a value that is not a presence', ['alpha', 'sometimes'], 'presence: must be standing or triggered'],
+    ['an implemented tool made standing without an activity', ['alpha', 'standing'], 'needs a probe or active_declared'],
+    ['both a probe and a declared activity', ['alpha', 'standing', '--probe', 'port:1', '--active-declared', 'yes'], 'not both'],
+    ['an activity for a tool that stays triggered', ['alpha', 'triggered', '--probe', 'port:1'], 'takes neither a probe nor active_declared'],
+    ['a malformed probe', ['alpha', 'standing', '--probe', '9000'], 'probe: must start with process:, port:, http: or file:'],
+  ])('%s', (_, args, message) => {
+    const { repo, env } = makeGitVault();
+    expect(run(env, 'promote', 'alpha', ...ARGS).exitCode).toBe(0);
+    const before = repoFiles(repo);
+
+    const result = run(env, 'presence', ...args);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain(message);
+    expect(result.stderr).toContain('Nothing was written.');
+    expect(repoFiles(repo)).toEqual(before);
+  });
+
+  test('an activity for a tool that is not implemented', () => {
+    const { repo, env } = makeGitVault();
+    const before = repoFiles(repo);
+
+    const result = run(env, 'presence', 'alpha', 'standing', '--probe', 'port:1');
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('only an implemented tool');
+    expect(repoFiles(repo)).toEqual(before);
+  });
+
+  test('an identity not on the partner list', () => {
+    const { repo, env } = makeGitVault();
+    git(repo, 'config', 'user.email', 'mallory@example.invalid');
+    const before = repoFiles(repo);
+
+    const result = run(env, 'presence', 'alpha', 'standing');
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('mallory@example.invalid is not on the partner list');
+    expect(repoFiles(repo)).toEqual(before);
+  });
+
+  test.each([
+    [['presence'], 'it needs the id of the tool'],
+    [['presence', 'alpha'], 'give standing, triggered or --clear'],
+    [['presence', 'alpha', 'standing', '--clear'], 'give standing, triggered or --clear, not more than one'],
+    [['presence', 'alpha', '--force'], 'it does not know "--force"'],
+  ])('a wrong call %j exits with 2', (argv, message) => {
+    const { env } = makeGitVault();
+
+    const result = run(env, ...argv);
+
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain(message);
+  });
+});

@@ -349,6 +349,13 @@ function implemented(source: string): string {
   );
 }
 
+/** Promotes tools by hand: each note as `implemented` makes it, and the move log line its last-move keys agree with. */
+function promoteByHand(vaultDir: string, ids: string[]): void {
+  for (const id of ids) edit(vaultDir, `tools/${id}.md`, implemented);
+  const lines = ids.map((id) => `- 2026-12-02 · [[${id}|${id}]] · catalogued → implemented · jk · \`path:/opt/tool\``);
+  writeNote(vaultDir, 'log.md', `# Move log\n\n${lines.join('\n')}\n`);
+}
+
 describe('lint findings, which do not fail the run', () => {
   test('an edit to a generated key or inside the generated block', () => {
     const { vaultDir, env } = generatedRepo();
@@ -385,7 +392,7 @@ describe('lint findings on decision class and aliases', () => {
       row({ ID: 'oos', Tool: 'Oos', 'Decision class': 'Out of scope' }),
       row({ ID: 'still', Tool: 'Still', 'Decision class': 'Reference / concept' }),
     ]);
-    for (const id of ['alpha', 'ref', 'guard', 'unver', 'oos']) edit(vaultDir, `tools/${id}.md`, implemented);
+    promoteByHand(vaultDir, ['alpha', 'ref', 'guard', 'unver', 'oos']);
 
     const result = lint(env);
 
@@ -401,7 +408,7 @@ describe('lint findings on decision class and aliases', () => {
 
   test('a hold-back word inside a longer word is not a hold-back class', () => {
     const { vaultDir, env } = generatedRepo([ALPHA, row({ ID: 'pick', Tool: 'Pick', 'Decision class': 'Unguarded pick' })]);
-    edit(vaultDir, 'tools/pick.md', implemented);
+    promoteByHand(vaultDir, ['pick']);
 
     const result = lint(env);
 
@@ -421,7 +428,7 @@ describe('lint findings on decision class and aliases', () => {
 describe('the lint to-do count', () => {
   test('counts the "Core v1" tools still catalogued, and fails nothing', () => {
     const { vaultDir, env } = generatedRepo([ALPHA, BETA, row({ ID: 'gamma', Tool: 'Gamma' }), row({ ID: 'delta', Tool: 'Delta' })]);
-    edit(vaultDir, 'tools/delta.md', implemented);
+    promoteByHand(vaultDir, ['delta']);
 
     const result = lint(env);
 

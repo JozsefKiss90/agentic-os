@@ -15,6 +15,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Lint compares the move log with its merge base and reads the commit
+          # author of each move, so it needs the history.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -22,4 +26,6 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - run: npm run lint
+      # On a pull request the move log is checked against the merge base with
+      # the target branch; on a push, against the commit before.
+      - run: npm run lint -- --base ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD^' }}
