@@ -80,7 +80,10 @@ export function normalise(args: string[], env: Env = process.env): CommandResult
   const matches = notes.filter((file) => file.id.toLowerCase() === id.toLowerCase());
   const [file] = matches;
   if (file === undefined) return refuse(`the vault has no note ${id}.`);
-  if (matches.length > 1) return refuse(`more than one note is named ${id}, apart from case: ${matches.map((match) => match.path).join(', ')}.`);
+  if (matches.length > 1) {
+    const apartFromCase = matches.some((match) => match.id !== file.id) ? ', apart from case' : '';
+    return refuse(`more than one note is named ${id}${apartFromCase}: ${matches.map((match) => match.path).join(', ')}.`);
+  }
 
   const checked = check(file);
   if (!checked.ok) return refuse(`${file.path} cannot be put into normal form: ${checked.problem}.`);

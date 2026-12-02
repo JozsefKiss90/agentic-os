@@ -199,6 +199,24 @@ describe('normalise <id>', () => {
     expect(readTree(vaultDir)).toEqual(before);
   });
 
+  test('refuses an id two notes share, and says "apart from case" only when their ids differ in case', () => {
+    const { vaultDir, env } = makeGitVault();
+    writeNote(vaultDir, 'notes/alpha.md', '---\ntitle: Alpha\ntype: note\n---\n');
+    writeNote(vaultDir, 'notes/Idea.md', '---\ntitle: Idea\ntype: note\n---\n');
+    writeNote(vaultDir, 'notes/idea.md', '---\ntitle: idea\ntype: note\n---\n');
+    const before = readTree(vaultDir);
+
+    const same = run(env, 'normalise', 'alpha');
+    const cased = run(env, 'normalise', 'idea');
+
+    expect(same.exitCode).toBe(1);
+    expect(same.stderr).toContain('normalise refused: more than one note is named alpha: ');
+    expect(same.stderr).not.toContain('apart from case');
+    expect(cased.exitCode).toBe(1);
+    expect(cased.stderr).toContain('more than one note is named idea, apart from case: ');
+    expect(readTree(vaultDir)).toEqual(before);
+  });
+
   test('called wrongly exits with 2', () => {
     const { env } = makeGitVault();
 

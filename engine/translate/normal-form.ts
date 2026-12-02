@@ -7,8 +7,9 @@
 //
 // - A key whose value is not written in normal form has its text replaced. A
 //   list keeps each item's own text when it is a scalar on one line. A comment
-//   after the value on its last line stays; a comment between the items of a
-//   list goes, as it does when the generator puts a list back.
+//   after the value on its last line stays; a comment on a list's key line, or
+//   between or after its earlier items, goes, as it does when the generator
+//   puts a list back. A comment never carries meaning, so none changes.
 // - Keys out of order are moved, as few as can be: the longest run of keys
 //   already in order stays where it is (on a tie, the keys earlier in the file),
 //   and every other key is taken out and put back in its normal-form position,

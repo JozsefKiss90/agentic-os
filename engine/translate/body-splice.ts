@@ -4,6 +4,12 @@
 // is the byte that was there, and a diff shows the edit and nothing else. The
 // frontmatter is never touched; change it with the frontmatter splice.
 //
+// The result is read again before it is returned: an edit is refused when the
+// body would no longer start where it did, as when a note without frontmatter
+// (the index) is given a body that starts with a --- line. A note whose closing
+// --- ends the file gets a line break before a new body, in the note's own line
+// ending, so the body is not glued to the fence.
+//
 // It is a function for the commands. No route and no Jarvis view calls it:
 // editing a note from Jarvis is outside this increment.
 import { type Span, parseNote } from '../read/note';
@@ -20,7 +26,11 @@ export type BodyEditResult =
 const isHighSurrogate = (code: number) => code >= 0xd800 && code <= 0xdbff;
 const isLowSurrogate = (code: number) => code >= 0xdc00 && code <= 0xdfff;
 
-/** Where the body starts: after the frontmatter, or at the start of a note that has none, such as the index. */
+/**
+ * Where the body starts: after the frontmatter, or at the start of a note that
+ * has none, such as the index. A note whose first line is --- has frontmatter,
+ * as every reader of the vault and Obsidian read it.
+ */
 function bodyStart(source: string): number | { problem: string } {
   if (!/^---[ \t]*(\r?\n|$)/.test(source)) return 0;
   const parsed = parseNote(source);
@@ -42,11 +52,16 @@ export function spliceBodyEdit(source: string, body: string): BodyEditResult {
   while (suffix < shorter - prefix && old.charCodeAt(old.length - 1 - suffix) === body.charCodeAt(body.length - 1 - suffix)) suffix += 1;
   if (suffix > 0 && isLowSurrogate(old.charCodeAt(old.length - suffix))) suffix -= 1;
 
-  const text = body.slice(prefix, body.length - suffix);
+  // A closing --- that ends the file is followed by a line break before a new body.
+  const lineBreak = start > 0 && start === source.length && body !== '' && !source.endsWith('\n') ? (/^---[ \t]*\r\n/.test(source) ? '\r\n' : '\n') : '';
+  const text = `${lineBreak}${body.slice(prefix, body.length - suffix)}`;
   const at = start + prefix;
-  return {
-    ok: true,
-    source: `${source.slice(0, at)}${text}${source.slice(start + old.length - suffix)}`,
-    changed: { start: at, end: at + text.length },
-  };
+  const result = `${source.slice(0, at)}${text}${source.slice(start + old.length - suffix)}`;
+
+  // The result must read with its body where the edited body was put.
+  const after = bodyStart(result);
+  if (after !== start + lineBreak.length) {
+    return { ok: false, problem: 'the edited body starts with a --- line, which would read as frontmatter' };
+  }
+  return { ok: true, source: result, changed: { start: at, end: at + text.length } };
 }

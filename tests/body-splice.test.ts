@@ -6,6 +6,7 @@ import fc from 'fast-check';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { parseNote } from '@/engine/read';
 import { spliceBodyEdit } from '@/engine/translate';
 
 const SEED = 20261202;
@@ -42,6 +43,28 @@ describe('spliceBodyEdit', () => {
     expect(spliceBodyEdit('---\ntype: note\n\nText.\n', 'Other.\n')).toEqual({ ok: false, problem: 'its frontmatter is not closed by a --- line' });
   });
 
+  test('puts a line break after a closing --- that ends the file, so the body is not glued to it', () => {
+    expect(spliceBodyEdit('---\ntype: note\ntitle: T\n---', 'Text.\n')).toEqual({
+      ok: true,
+      source: '---\ntype: note\ntitle: T\n---\nText.\n',
+      changed: { start: 27, end: 34 },
+    });
+    expect(spliceBodyEdit('---\r\na: b\r\n---', 'Text.')).toMatchObject({ ok: true, source: '---\r\na: b\r\n---\r\nText.' });
+    expect(spliceBodyEdit('---\ntype: note\ntitle: T\n---', '')).toEqual({ ok: true, source: '---\ntype: note\ntitle: T\n---', changed: { start: 27, end: 27 } });
+  });
+
+  test('refuses an edit that would turn the body of a note without frontmatter into frontmatter', () => {
+    expect(spliceBodyEdit('# Index\n', '---\ntitle: x\n---\n# Index\n')).toEqual({
+      ok: false,
+      problem: 'the edited body starts with a --- line, which would read as frontmatter',
+    });
+    expect(spliceBodyEdit('# Index\n', '---\n# Index\n')).toMatchObject({ ok: false });
+  });
+
+  test('refuses a note whose first line is ---, which every reader takes as frontmatter, when it is not closed', () => {
+    expect(spliceBodyEdit('--- \n# Index\n', '--- \n# Index, edited\n')).toEqual({ ok: false, problem: 'its frontmatter is not closed by a --- line' });
+  });
+
   test('never splits a character written as two UTF-16 units', () => {
     const result = spliceBodyEdit('---\na: b\n---\n\u{1F600}\n', '\u{1F601}\n');
 
@@ -50,44 +73,59 @@ describe('spliceBodyEdit', () => {
 });
 
 /** A body of lines, some repeated, so an edit can land where the text around it repeats. */
-const bodyArbitrary = fc.array(fc.oneof(fc.constantFrom('', 'a', 'aa', '- item', '<!-- generated:start -->', '\u{1F600}'), fc.string({ maxLength: 12 })), {
+const bodyArbitrary = fc.array(fc.oneof(fc.constantFrom('', 'a', 'aa', '- item', '---', '<!-- generated:start -->', '\u{1F600}'), fc.string({ maxLength: 12 })), {
   maxLength: 8,
 });
 
 const caseArbitrary = fc
   .record({
-    frontmatter: fc.oneof(fc.constant(''), fc.constantFrom('---\ntype: note\ntitle: T\n---\n', '---\r\na: b\r\n---\r\n')),
+    frontmatter: fc.oneof(fc.constant(''), fc.constantFrom('---\ntype: note\ntitle: T\n---\n', '---\r\na: b\r\n---\r\n', '---\ntype: note\ntitle: T\n---')),
     body: bodyArbitrary.map((lines) => lines.join('\n')),
     at: fc.nat(),
     length: fc.nat({ max: 10 }),
     insert: fc.string({ maxLength: 10 }),
   })
-  .map(({ frontmatter, body, at, length, insert }) => {
+  .map(({ frontmatter, body: lines, at, length, insert }) => {
+    // A note whose closing --- ends the file has no body.
+    const body = frontmatter.endsWith('---') ? '' : lines;
     const start = body.length === 0 ? 0 : at % (body.length + 1);
     const end = Math.min(body.length, start + length);
-    // A body that starts with --- would read as frontmatter when there is none.
     const edited = `${body.slice(0, start)}${insert}${body.slice(end)}`;
     return { source: `${frontmatter}${body}`, frontmatter, body, edited, replaced: end - start, inserted: insert.length };
-  })
-  .filter(({ frontmatter, body, edited }) => frontmatter !== '' || (!body.startsWith('---') && !edited.startsWith('---')));
+  });
+
+/** Where the body starts as the readers read it, or null when the frontmatter cannot be read. */
+function readBodyStart(source: string): number | null {
+  if (!/^---[ \t]*(\r?\n|$)/.test(source)) return 0;
+  const parsed = parseNote(source);
+  return parsed.ok ? parsed.note.bodyStart : null;
+}
 
 describe('the body edit property', () => {
   test('bytes outside the changed range are identical after a body edit, and the body is the edited one', () => {
     fc.assert(
       fc.property(caseArbitrary, ({ source, frontmatter, edited, replaced, inserted }) => {
+        // A source whose own body reads as frontmatter is a note with other frontmatter, not this case.
+        const sourceStart = readBodyStart(source);
+        fc.pre(sourceStart === null || sourceStart === frontmatter.length);
         const result = spliceBodyEdit(source, edited);
+        // A closing --- that ends the file gets a line break before a body.
+        const lineBreak = frontmatter.endsWith('---') && edited !== '' ? '\n' : '';
+        const expected = `${frontmatter}${lineBreak}${edited}`;
+        // The edit is applied exactly when the note and the result both read with the body where it is.
+        const readable = readBodyStart(source) === frontmatter.length && readBodyStart(expected) === frontmatter.length + lineBreak.length;
 
-        expect(result.ok).toBe(true);
+        expect(result.ok).toBe(readable);
         if (!result.ok) return;
         const { start, end } = result.changed;
         const tail = source.length - (result.source.length - end);
         // Every byte before and after the changed range is the byte that was there.
         expect(Buffer.from(result.source.slice(0, start))).toEqual(Buffer.from(source.slice(0, start)));
         expect(Buffer.from(result.source.slice(end))).toEqual(Buffer.from(source.slice(tail)));
-        expect(result.source).toBe(`${frontmatter}${edited}`);
+        expect(result.source).toBe(expected);
         expect(start).toBeGreaterThanOrEqual(frontmatter.length);
         // The range is never wider than the edit, apart from the halves of a character it cut, one at each end.
-        expect(end - start).toBeLessThanOrEqual(inserted + 2);
+        expect(end - start).toBeLessThanOrEqual(inserted + 2 + lineBreak.length);
         expect(tail - start).toBeLessThanOrEqual(replaced + 2);
       }),
       { numRuns: runs, seed },
