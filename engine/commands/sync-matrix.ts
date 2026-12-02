@@ -8,7 +8,7 @@
 // Everything is read and checked before the first byte is written.
 import fs from 'node:fs';
 import path from 'node:path';
-import { type CommandResult, type Env, listedChanges, refuse as refuseFor, usage as usageFor } from '../core/command-result';
+import { type CommandResult, type Env, listedChanges, type Refusable, refuse as refuseFor, usage as usageFor } from '../core/command-result';
 import { git } from '../core/git';
 import { stateHeld } from '../note/holds-state';
 import {
@@ -81,7 +81,7 @@ function usage(problem: string): CommandResult {
   return usageFor('sync-matrix', SYNC_MATRIX_USAGE, problem);
 }
 
-function parseArgs(args: string[]): { from: string } | { problem: string } {
+function parseArgs(args: string[]): Refusable<{ from: string }> {
   if (args.length === 0) return { problem: 'it needs a roadmap checkout to copy from.' };
   if (args[0] !== '--from') return { problem: `it does not know "${args[0]}".` };
   if (args.length === 1 || args[1] === '') return { problem: '--from needs the path of a roadmap checkout.' };

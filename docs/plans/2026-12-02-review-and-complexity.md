@@ -519,6 +519,14 @@ The two refusal texts differ only in "is" (promote) against "would be"
 command helpers return it. No result type in `engine/read/` or `engine/note/`
 changed. Retire's argument checks and value checks moved into `retireArgs` and
 `retireValues`, and the `replacement as …` cast is gone.
+After review, `retireValues` returns a `Refusable` too, and `sync-matrix`'s
+`parseArgs` and `lint`'s kind families use the type.
+
+S4's wording, "remove the repeated `'problem' in` branches", is **not met**.
+With option (a), the `'problem' in` lines in presence, promote and retire went
+from 7/6/5 to 7/7/7, because the new helpers return `Refusable` too. The CC
+targets were met by moving checks into helpers. Removing those lines would
+need option (b).
 
 **S5.** `refuse(command, problem, nothing = 'Nothing was written.')` and
 `usage(command, usageLine, problem)` moved from `move.ts` to
@@ -531,8 +539,6 @@ import the tool-note module. `sync-matrix` passes "Nothing was copied." and
   `export-schemas` (the same copy, not in S5's list).
 - **New helpers in the same file:** `problemList` (the "  - " lines, at every
   site S5 listed) and `listedChanges`, which holds `LISTED_CHANGES` once.
-
-This also covers the constructor half of S7, for refusals and usage errors.
 
 | Function | CC |
 |---|---|

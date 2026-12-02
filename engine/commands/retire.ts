@@ -36,6 +36,7 @@ type Replacement = { id: string; name: string };
 /** What the call asked for, once its shape is checked. */
 type RetireArgs = { id: string; reason: string | undefined; wanted: string | undefined };
 
+/** The id, reason and replacing tool the call names, or why its shape is wrong. */
 function retireArgs(args: string[]): Refusable<RetireArgs> {
   const flags = parseFlags(args, ['--reason', '--replaced-by'], []);
   if ('problem' in flags) return flags;
@@ -55,8 +56,8 @@ function replacingTool(vault: string, toolId: string, wanted: string): Refusable
   return { id: file.id, name: typeof name === 'string' ? name : file.id };
 }
 
-/** The reason and the replacing tool given, or every problem with them. */
-function retireValues(at: ToolNoteAt, { reason, wanted }: RetireArgs): { reason: string; replacedBy: Replacement | null } | { problems: string[] } {
+/** The reason and the replacing tool given, or every problem with them, one to a line. */
+function retireValues(at: ToolNoteAt, { reason, wanted }: RetireArgs): Refusable<{ reason: string; replacedBy: Replacement | null }> {
   const problems: string[] = [];
   if (reason === undefined || reason === '') problems.push('retired_reason is missing: give --reason and why the tool is retired');
   else if (/[\r\n]/.test(reason)) problems.push('retired_reason: must be on one line');
@@ -66,7 +67,7 @@ function retireValues(at: ToolNoteAt, { reason, wanted }: RetireArgs): { reason:
     if ('problem' in found) problems.push(found.problem);
     else replacedBy = found;
   }
-  if (problems.length > 0) return { problems };
+  if (problems.length > 0) return { problem: `${at.tool.id} cannot be retired with what was given:\n${problemList(problems)}` };
   return { reason: reason as string, replacedBy };
 }
 
@@ -81,7 +82,7 @@ export function retire(args: string[], env: Env = process.env): CommandResult {
   const { tool, file } = at;
 
   const values = retireValues(at, call);
-  if ('problems' in values) return refuse(`${tool.id} cannot be retired with what was given:\n${problemList(values.problems)}`);
+  if ('problem' in values) return refuse(values.problem);
   const { reason, replacedBy } = values;
 
   const partner = partnerOf(at.vault, env);

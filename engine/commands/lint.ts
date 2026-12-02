@@ -2,7 +2,7 @@
 // grades what it reports: an error fails the run, a finding is advice and a
 // to-do count is the work ahead. It writes nothing, so it can run under
 // pre-commit and in continuous integration.
-import { type CommandResult, type Env, count, problemList, usage } from '../core/command-result';
+import { type CommandResult, type Env, count, problemList, type Refusable, usage } from '../core/command-result';
 import {
   INDEX_FILE,
   MOVE_LOG_FILE,
@@ -409,7 +409,7 @@ export function lint(args: string[], env: Env = process.env): CommandResult {
   const roadmapGiven = flags.values.get('--roadmap');
   const roadmap = roadmapGiven === undefined ? null : readRoadmapCheckout(roadmapGiven);
   if (roadmap !== null && 'problem' in roadmap) return wrongCall(`${roadmap.problem}.`);
-  let kindFamilies: Map<string, string> | { problem: string };
+  let kindFamilies: Refusable<Map<string, string>>;
   try {
     kindFamilies = readKindFamilies(matrixSnapshotDir(env));
   } catch (error) {
