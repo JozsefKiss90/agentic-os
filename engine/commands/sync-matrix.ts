@@ -8,9 +8,9 @@
 // Everything is read and checked before the first byte is written.
 import fs from 'node:fs';
 import path from 'node:path';
-import { type CommandResult, type Env, listedChanges, type Refusable, refuse as refuseFor, usage as usageFor } from '../core/command-result';
+import { type CommandResult, type Env, failure, listedChanges, type Refusable, refuse as refuseFor, usage as usageFor } from '../core/command-result';
 import { git } from '../core/git';
-import { writeFiles } from '../core/write-files';
+import { type FileWrite, WriteNotUndone, writeFiles } from '../core/write-files';
 import { stateHeld } from '../note/holds-state';
 import {
   MATRIX_INPUTS,
@@ -90,8 +90,6 @@ function parseArgs(args: string[]): Refusable<{ from: string }> {
   return { from: args[1] as string };
 }
 
-type Write = { name: string; bytes: Buffer };
-
 export function syncMatrix(args: string[], env: Env = process.env): CommandResult {
   const parsed = parseArgs(args);
   if ('problem' in parsed) return usage(parsed.problem);
@@ -168,16 +166,16 @@ export function syncMatrix(args: string[], env: Env = process.env): CommandResul
       MATRIX_INPUT_KEYS.map((key) => [key, { name: MATRIX_INPUTS[key], sha256: sha256(inputs[key]) }]),
     ) as SnapshotRecord['files'],
   };
-  const wanted: Write[] = [
-    ...MATRIX_INPUT_KEYS.map((key) => ({ name: MATRIX_INPUTS[key], bytes: inputs[key] })),
+  const wanted: (FileWrite & { content: Buffer })[] = [
+    ...MATRIX_INPUT_KEYS.map((key) => ({ path: MATRIX_INPUTS[key], content: inputs[key] })),
     // The record goes last: it is renamed into place after the files it describes.
-    { name: SNAPSHOT_RECORD_FILE, bytes: Buffer.from(serialiseSnapshotRecord(record), 'utf8') },
+    { path: SNAPSHOT_RECORD_FILE, content: Buffer.from(serialiseSnapshotRecord(record), 'utf8') },
   ];
   // Only files whose bytes differ are written, so a second run from the same
   // commit touches nothing.
   const writes = wanted.filter((write) => {
-    const current = readSnapshotFile(snapshotDir, write.name);
-    return current === null || !current.equals(write.bytes);
+    const current = readSnapshotFile(snapshotDir, write.path);
+    return current === null || !current.equals(write.content);
   });
 
   const at = `roadmap commit ${incoming.roadmapCommit} (${incoming.roadmapCommitDate})`;
@@ -190,12 +188,14 @@ export function syncMatrix(args: string[], env: Env = process.env): CommandResul
   }
 
   try {
-    writeFiles(snapshotDir, writes.map((write) => ({ path: write.name, content: write.bytes })), 'sync-matrix');
+    writeFiles(snapshotDir, writes, 'sync-matrix');
   } catch (error) {
-    return refuse(`the snapshot could not be written to ${snapshotDir}: ${(error as Error).message}`);
+    const problem = `the snapshot could not be written to ${snapshotDir}: ${(error as Error).message}`;
+    // Files that could not be put back mean something was copied after all.
+    return error instanceof WriteNotUndone ? failure('sync-matrix', problem) : refuse(problem);
   }
 
-  const changedInputs = writes.filter((write) => write.name !== SNAPSHOT_RECORD_FILE).map((write) => write.name);
+  const changedInputs = writes.filter((write) => write.path !== SNAPSHOT_RECORD_FILE).map((write) => write.path);
   const lines = [`Matrix snapshot taken from ${at}.`];
   if (previous !== null && previous.roadmapCommit !== incoming.roadmapCommit) {
     lines.push(`It replaces the snapshot of roadmap commit ${previous.roadmapCommit}.`);

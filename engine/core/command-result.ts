@@ -23,6 +23,11 @@ export function refuse(command: string, problem: string, nothing = 'Nothing was 
   return { exitCode: 1, stdout: '', stderr: `${command} refused: ${problem}\n${nothing}\n` };
 }
 
+/** A run that failed, perhaps after it changed something; `after` says what is left to do. */
+export function failure(command: string, problem: string, after?: string): CommandResult {
+  return { exitCode: 1, stdout: '', stderr: `${command} failed: ${problem}\n${after === undefined ? '' : `${after}\n`}` };
+}
+
 /** A call the command cannot read, with its usage line. */
 export function usage(command: string, usageLine: string, problem: string): CommandResult {
   return { exitCode: 2, stdout: '', stderr: `${command}: ${problem}\n${usageLine}\n` };

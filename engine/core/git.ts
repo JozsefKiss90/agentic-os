@@ -29,16 +29,19 @@ const GIT_REPO_ENV_VARS = [
 /**
  * The caller's environment without the variables that name a repo, so git reads
  * the checkout `-C` names and no other, also when the command runs inside a hook.
+ * Git speaks in the C locale, so its messages can be told apart by their text.
  */
 function gitEnv(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env, GIT_OPTIONAL_LOCKS: '0' };
-  for (const name of GIT_REPO_ENV_VARS) delete env[name];
+  const env: NodeJS.ProcessEnv = { ...process.env, GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C' };
+  for (const name of [...GIT_REPO_ENV_VARS, 'LANGUAGE']) delete env[name];
   return env;
 }
 
-type GitRun = { stdout: Buffer } | { stderr: string };
+/** What git printed: its output when it exited 0, else its message. */
+export type GitRun = { stdout: Buffer } | { stderr: string };
 
-function runGit(checkout: string, args: string[]): GitRun {
+/** Runs git in the checkout. Never takes a lock there. */
+export function runGit(checkout: string, args: string[]): GitRun {
   try {
     return {
       stdout: execFileSync('git', ['-C', checkout, ...args], {
@@ -62,16 +65,22 @@ export function git(checkout: string, args: string[]): Buffer | null {
 /** The messages git gives for a folder that is in no checkout, or that is not there. */
 const NOT_A_CHECKOUT = /not a git repository|cannot change to/;
 
+/** Why git cannot read the repo that holds `what` ("the vault at …"), in git's own words. */
+export function unreadableRepo(what: string, stderr: string): string {
+  const message = stderr.split('\n').find((line) => line.trim() !== '');
+  const reason = message === undefined ? 'git failed without saying why' : message.replace(/^(fatal|error): /, '').trim();
+  return `git cannot read the repo that holds ${what}: ${reason}`;
+}
+
 /**
  * The top folder of the checkout that holds `dir`, or null when `dir` is in
  * none. When git cannot read the checkout (a broken config, a repo git refuses
- * as of dubious ownership), the problem is git's own message: that is not the
+ * as of dubious ownership), the problem says so in git's words: that is not the
  * same as having no checkout, and a caller must not read it as one.
  */
-export function gitToplevel(dir: string): { toplevel: string | null } | { problem: string } {
+export function gitToplevel(dir: string, what: string): { toplevel: string | null } | { problem: string } {
   const run = runGit(dir, ['rev-parse', '--show-toplevel']);
   if ('stdout' in run) return { toplevel: run.stdout.toString('utf8').trim() };
   if (NOT_A_CHECKOUT.test(run.stderr)) return { toplevel: null };
-  const message = run.stderr.split('\n').find((line) => line.trim() !== '');
-  return { problem: message === undefined ? 'git failed without saying why' : message.replace(/^(fatal|error): /, '').trim() };
+  return { problem: unreadableRepo(what, run.stderr) };
 }

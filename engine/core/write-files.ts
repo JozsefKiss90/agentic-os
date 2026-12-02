@@ -2,11 +2,17 @@
 // temporary name first, and every file it replaces is copied aside, before the
 // first one is renamed into place. When a rename fails, the files already
 // renamed are put back from their copies, or removed when they are new, so a
-// write that fails leaves every file as it was.
+// write that fails leaves every file as it was; when one cannot be put back,
+// it throws WriteNotUndone, which names it. Once every file is in place the
+// copies are removed, and one that cannot be is left behind, as a dot file
+// beside its file, rather than reported as a failed write.
 import fs from 'node:fs';
 import path from 'node:path';
 
 export type FileWrite = { path: string; content: string | Buffer };
+
+/** A write that failed after it changed files it then could not put back. */
+export class WriteNotUndone extends Error {}
 
 type Staged = { final: string; temp: string; backup: string | null };
 
@@ -58,7 +64,7 @@ export function writeFiles(root: string, writes: readonly FileWrite[], label: st
     removeAll(temps());
     removeAll(staged.slice(placed).flatMap(({ backup }) => (backup === null ? [] : [backup])));
     if (notRestored.length > 0) {
-      throw new Error(`${(error as Error).message}, and these files were changed and could not be put back: ${notRestored.join(', ')}`);
+      throw new WriteNotUndone(`${(error as Error).message}, and these files were changed and could not be put back: ${notRestored.join(', ')}`);
     }
     throw error;
   }

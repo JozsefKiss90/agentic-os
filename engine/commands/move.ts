@@ -82,8 +82,8 @@ export function schemaProblem(key: ToolNotePartnerKey, value: unknown): string |
 
 /** The handle of the git author of the repo that holds the vault, or why there is none. */
 export function partnerOf(vault: string, env: Env): Refusable<{ handle: string }> {
-  const checkout = gitToplevel(vault);
-  if ('problem' in checkout) return { problem: `git cannot read the repo that holds the vault at ${vault}: ${checkout.problem}.` };
+  const checkout = gitToplevel(vault, `the vault at ${vault}`);
+  if ('problem' in checkout) return { problem: `${checkout.problem}.` };
   if (checkout.toplevel === null) return { problem: `the vault at ${vault} is not in a git checkout.` };
   const ident = git(checkout.toplevel, ['var', 'GIT_AUTHOR_IDENT']);
   const email = ident === null ? null : /<([^>]*)>/.exec(ident.toString('utf8'))?.[1] ?? null;

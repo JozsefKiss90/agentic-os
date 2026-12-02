@@ -12,7 +12,7 @@
 // It never writes to the move log: a prune is not a move. It commits nothing.
 import fs from 'node:fs';
 import path from 'node:path';
-import { type CommandResult, type Env, count, problemList, refuse as refuseFor, usage as usageFor } from '../core/command-result';
+import { type CommandResult, type Env, count, failure, problemList, refuse as refuseFor, usage as usageFor } from '../core/command-result';
 import { type GeneratedNoteKind, stateHeld } from '../note/holds-state';
 import {
   FREE_NOTES_FOLDER,
@@ -230,7 +230,7 @@ function pruneNamed(matrix: Matrix, vault: string, ids: readonly string[]): Comm
     }
     const problem = `the notes could not be deleted: ${(error as Error).message}`;
     if (lost.length === 0) return refuse(problem);
-    return refuseFor(
+    return failure(
       'prune',
       `${problem}, and these notes were deleted and could not be written back: ${lost.join(', ')}`,
       'Only the notes named were deleted; git can restore them.',

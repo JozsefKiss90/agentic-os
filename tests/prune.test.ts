@@ -220,7 +220,7 @@ describe('prune <id> on a cluster, tier or need note', () => {
 
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toBe(
-      'prune refused: the notes could not be deleted: EIO: the disk failed, ' +
+      'prune failed: the notes could not be deleted: EIO: the disk failed, ' +
         'and these notes were deleted and could not be written back: tools/beta.md\n' +
         'Only the notes named were deleted; git can restore them.\n',
     );

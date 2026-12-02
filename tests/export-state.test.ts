@@ -226,6 +226,19 @@ describe('export-state', () => {
     expect(fs.existsSync(out)).toBe(false);
   });
 
+  test('refuses with git\'s reason when git cannot read the vault\'s changes', () => {
+    const { env, out, repo } = vaultWithMoves();
+    fs.writeFileSync(path.join(repo, '.git', 'index'), 'not an index');
+
+    const result = run(env, 'export-state', '--out', out);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatch(
+      /^export-state refused: git cannot read the repo that holds the vault at .*: .*index file smaller than expected\.\nNothing was written\.\n$/,
+    );
+    expect(fs.existsSync(out)).toBe(false);
+  });
+
   test('is called wrongly without --out', () => {
     const { env } = makeGitVault();
     expect(run(env, 'export-state').exitCode).toBe(2);

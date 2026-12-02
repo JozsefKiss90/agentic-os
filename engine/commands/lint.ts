@@ -2,7 +2,7 @@
 // grades what it reports: an error fails the run, a finding is advice and a
 // to-do count is the work ahead. It writes nothing, so it can run under
 // pre-commit and in continuous integration.
-import { type CommandResult, type Env, count, problemList, type Refusable, usage } from '../core/command-result';
+import { type CommandResult, type Env, count, failure, problemList, type Refusable, usage } from '../core/command-result';
 import {
   INDEX_FILE,
   MOVE_LOG_FILE,
@@ -405,7 +405,7 @@ export function lint(args: string[], env: Env = process.env): CommandResult {
 
   const vault = vaultDir(env);
   const base = moveLogBase(vault, flags.values.get('--base'));
-  if ('failed' in base) return { exitCode: 1, stdout: '', stderr: `lint failed: ${base.failed}.\n` };
+  if ('failed' in base) return failure('lint', `${base.failed}.`);
   if ('problem' in base) return wrongCall(`${base.problem}.`);
   const roadmapGiven = flags.values.get('--roadmap');
   const roadmap = roadmapGiven === undefined ? null : readRoadmapCheckout(roadmapGiven);

@@ -128,6 +128,8 @@ A free note is any `.md` file directly in `vault/notes/` with `type: note` and a
 - The tool state file (`tool-discovery/tool-state.json`) is behind when its entries are not what `export-state` would write from the vault now, or when it is missing while a tool holds state. The finding names each tool that differs. A file that differs only in its vault commit lists the same state and is not reported. A file lint cannot read is reported too.
 - A `--roadmap` that is not a git checkout is a wrong call (exit 2).
 
+When git cannot read the vault's repo (a broken config, or a repo git refuses as of dubious ownership), lint fails with git's reason (exit 1) instead of skipping the move log checks. A vault outside any git checkout is still linted without them.
+
 Exit code 0 means no error, 1 means at least one error or a snapshot that fails matrix validation, 2 means the command was called wrongly (including a `--base` that names no commit).
 
 **Pre-commit.** `npm install` points git at `.githooks/` (`git config core.hooksPath .githooks`, in the `prepare` script, which does nothing outside a git checkout). Its `pre-commit` runs `npm run lint`: an error stops the commit, a finding does not. Continuous integration runs the same command after the tests.
@@ -221,10 +223,10 @@ npm run prune -- <id> <id>
 
 - **A note holds state** when it is a tool note whose status is not catalogued, a tool note with any partner key besides `status`, or any note whose body outside the generated block is not empty. A note that cannot be read safely counts as holding state. `engine/note/holds-state.ts` decides this once, for prune and for `sync-matrix`.
 - `prune <id>` deletes the note with that id only when its id is not in the snapshot, it holds no state and no other note, free note, the index or the move log links to it (links resolve as lint resolves them). Otherwise it refuses, names every condition that fails, and deletes nothing.
-- A removed cluster and its removed tool link to each other, so neither can go alone. Name both in one run (`prune beta 0B`): a link from a note pruned in the same run does not count. The run deletes all the notes it names or none.
+- A removed cluster and its removed tool link to each other, so neither can go alone. Name both in one run (`prune beta 0B`): a link from a note pruned in the same run does not count. The run deletes all the notes it names or none: when a delete fails, the notes already deleted are written back. Should one of those not write back, the run fails (exit 1) and names it, and git can restore it.
 - `prune` with no id lists every note that qualifies, with the notes it must go together with, and every other note outside the snapshot with the condition that keeps it. It deletes nothing.
 - It writes nothing to the move log: a prune is not a move. Nothing is committed for you: review the change and commit it.
-- Exit code 0 means the notes were deleted (or the listing was made), 1 that the run refused, 2 that the command was called wrongly.
+- Exit code 0 means the notes were deleted (or the listing was made), 1 that the run refused or failed, 2 that the command was called wrongly.
 
 ## The tool state file
 

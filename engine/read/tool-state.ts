@@ -2,7 +2,8 @@
 // notes that pass their schema, and the vault's commit. Also the tool state
 // file itself, as a roadmap checkout holds it.
 import fs from 'node:fs';
-import { git, gitToplevel } from '../core/git';
+import { type Refusable } from '../core/command-result';
+import { git, gitToplevel, runGit, unreadableRepo } from '../core/git';
 import { type ToolNote, toolNoteSchema } from '../schema/tool-note';
 import { type ToolState, toolStateSchema } from '../schema/tool-state';
 import { parseNote } from './note';
@@ -37,13 +38,14 @@ export function readVaultCommit(vault: string): string | null {
  * `git status --porcelain` lists them; null when the vault is not in a git
  * checkout, and git's reason when it cannot read the checkout.
  */
-export function readVaultChanges(vault: string): string[] | null | { problem: string } {
-  const checkout = gitToplevel(vault);
+export function readVaultChanges(vault: string): Refusable<string[] | null> {
+  const what = `the vault at ${vault}`;
+  const checkout = gitToplevel(vault, what);
   if ('problem' in checkout) return checkout;
   if (checkout.toplevel === null) return null;
-  const status = git(vault, ['status', '--porcelain', '--untracked-files=all', '--', '.']);
-  if (status === null) return null;
-  return status
+  const status = runGit(vault, ['status', '--porcelain', '--untracked-files=all', '--', '.']);
+  if ('stderr' in status) return { problem: unreadableRepo(what, status.stderr) };
+  return status.stdout
     .toString('utf8')
     .split('\n')
     .filter((line) => line.length > 0);

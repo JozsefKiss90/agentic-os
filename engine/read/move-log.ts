@@ -4,7 +4,7 @@
 // reads to keep the log append-only and its moves made by partners.
 import fs from 'node:fs';
 import path from 'node:path';
-import { git, gitToplevel } from '../core/git';
+import { git, gitToplevel, runGit, unreadableRepo } from '../core/git';
 import { MOVE_LOG_FILE } from './vault';
 
 /** The move log as text, or null when no move has been made yet. */
@@ -64,12 +64,15 @@ export function parseMoveLog(text: string): MoveLogRead {
  * repo, which leaves nothing known about the move log's history.
  */
 export function moveLogBase(vault: string, ref?: string): { commit: string | null } | { problem: string } | { failed: string } {
-  const checkout = gitToplevel(vault);
-  if ('problem' in checkout) return { failed: `git cannot read the repo that holds the vault at ${vault}: ${checkout.problem}` };
+  const checkout = gitToplevel(vault, `the vault at ${vault}`);
+  if ('problem' in checkout) return { failed: checkout.problem };
   if (checkout.toplevel === null) {
     return ref === undefined ? { commit: null } : { problem: `the vault at ${vault} is not in a git checkout, so --base cannot be used` };
   }
-  const head = git(vault, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}']);
+  // --quiet makes a missing HEAD exit without a message, so a message means git failed.
+  const read = runGit(vault, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}']);
+  if ('stderr' in read && read.stderr.trim() !== '') return { failed: unreadableRepo(`the vault at ${vault}`, read.stderr) };
+  const head = 'stdout' in read ? read.stdout : null;
   if (ref === undefined) return { commit: head === null ? null : head.toString('utf8').trim() };
   const named = git(vault, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
   if (named === null) return { problem: `--base ${ref} does not name a commit` };

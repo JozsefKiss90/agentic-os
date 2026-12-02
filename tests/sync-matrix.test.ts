@@ -142,6 +142,33 @@ describe('sync-matrix', () => {
     expect(readTree(snapshotDir)).toEqual(before);
   });
 
+  test('a file that cannot be put back fails the run instead of saying nothing was copied', () => {
+    const { checkout } = makeRoadmapCheckout();
+    const snapshotDir = newSnapshotDir();
+    expect(syncMatrix(['--from', checkout], snapshotDir).exitCode).toBe(0);
+    writeInput(checkout, 'tool-matrix.csv', 'id,Name\nalpha,Alpha\ngamma,Gamma\n');
+    commitAll(checkout, 'Add gamma');
+    // The record cannot be renamed into place, nor the old tool matrix back.
+    const rename = fs.renameSync;
+    const spy = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      if (String(to) === path.join(snapshotDir, 'snapshot.json')) throw new Error('EIO: the disk failed');
+      if (String(from).endsWith('.bak')) throw new Error('EIO: the disk failed again');
+      rename(from, to);
+    });
+
+    let result;
+    try {
+      result = syncMatrix(['--from', checkout], snapshotDir);
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatch(
+      /^sync-matrix failed: the snapshot could not be written to .*: EIO: the disk failed, and these files were changed and could not be put back: .*tool-matrix\.csv \(its old text is in .*\.bak\)\n$/,
+    );
+  });
+
   test('a second run from the same commit changes no byte and says so', () => {
     const { checkout, commit } = makeRoadmapCheckout();
     const snapshotDir = newSnapshotDir();
