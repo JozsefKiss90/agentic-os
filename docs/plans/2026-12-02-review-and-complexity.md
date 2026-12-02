@@ -185,6 +185,33 @@ delete them.
 - Do not delete anything `knip` flags under `app/` or `engine/routes/` without
   checking for a Next.js file-path consumer.
 
+### Results (done 2026-12-02): nothing to delete
+
+`npx knip` found **no unused files and no unused dependencies**. It flagged 22
+unused exports and 7 unused exported types, and every one of them is still used
+inside its own file (checked with `grep -w` for each symbol). They are exports
+that nothing imports, not dead code. Removing the `export` keyword would change
+no branch, no complexity score and no package edge, so this phase changes no
+code:
+
+- `*_USAGE` in the ten command modules: one convention across all commands;
+  keep it.
+- `parseMatrix` (`engine/read/matrix.ts:181`), `judgePrune`
+  (`engine/commands/prune.ts:131`) and `summarise`
+  (`engine/routes/summary.ts:55`) are pure functions behind file-reading
+  wrappers. Phases 4–5 need them as seams for characterization tests; keep them
+  exported.
+- The types re-exported from `engine/translate/index.ts` are that module's
+  public surface; keep them.
+- The rest (internal constants such as `ROLE_CODES` and `MOVE_LOG_HEADING`,
+  `tests/fixture-git-vault.ts` `TODAY`/`PARTNERS`) are harmless. Un-exporting
+  them is churn with no effect on the primary goal.
+
+knip's one other finding, the unlisted dependency `postcss-load-config`, comes
+from a JSDoc type comment in `postcss.config.mjs`. It is not an engine issue.
+
+The test count stays at 1,400.
+
 ---
 
 ## Phase 3: Break the `engine → engine/commands → engine` cycle
