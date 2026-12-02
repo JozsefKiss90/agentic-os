@@ -583,11 +583,17 @@ commit before this plan, through Phase 6's review fix `b1de1c9`).
 
 1. `npx tsc --noEmit` is clean. `npx vitest run` passes 1,418 tests, with 3
    skipped (31 files passed, 1 skipped). That is 18 more than the baseline, all
-   of them characterization tests, and no existing test was edited.
-   `npm run lint` reports 0 errors.
+   of them characterization tests. No existing assertion was edited; the one
+   changed line in an existing test is the import path in
+   `tests/write-files.test.ts`, which Phase 3's move required.
+   `npm run lint` reports 0 errors and 1 finding: an alias collision in the
+   vault note `tools/agent-reach-2.md`. That finding is about vault data, not
+   engine code, and was there before this plan.
 2. The new archify run is `.archify/code-analysis-20261202-221353`, with the
    same 66 files analyzed. It has 18 findings (0 errors, 2 warnings, 16 info);
-   the baseline had 25 (1 error, 7 warnings, 17 info).
+   the baseline had 25 (1 error, 7 warnings, 17 info). The lists below come
+   from diffing the two runs' `analysis/findings.json`, not from the HTML
+   comparison page; they say the same thing.
    - **No longer detected:**
      - the `coupling/cycle` error `engine → engine/commands → engine`;
      - the `complexity/function` warnings on `presence` (CC 45, now 14) and
@@ -598,13 +604,22 @@ commit before this plan, through Phase 6's review fix `b1de1c9`).
      - the `concentration` warnings on `engine`, `engine/note` and
        `engine/translate`.
    - **New:**
-     - the accepted info `coupling/internal-leak` on `engine/core`;
-     - an info `coupling/concentration` on `engine/core` (7 of 12 modules
-       depend on it), which is the same accepted shared kernel.
+     - the info `coupling/internal-leak` on `engine-core` (the folder
+       `engine/core`), which Phase 3 accepted;
+     - an info `coupling/concentration` on `engine-core` (7 of 12 modules
+       depend on it). **Step 2 did not allow this one, so its expectation is
+       not met to the letter.** The finding first appeared in Phase 3's run
+       (`.archify/code-analysis-20261202-203404`), and Phase 3's results did
+       not record it. It is info-level and is the expected effect of putting
+       the shared kernel in one folder. Accepting it is the owner's decision,
+       and this plan does not take it.
    - **Reworded only:** the `concentration` findings on `engine/read`,
      `engine/schema` and `engine/commands`, and the `internal-leak` on
      `engine/schema`. Their counts moved because there is now one more module;
      the `engine/commands` warning is now about its line count only.
+   - **Lower, still reported:** `exportState` went from CC 17 to 16, and
+     `syncMatrix` from CC 22 to 21, after Phase 6 gave them the shared list
+     and refusal helpers.
    - **No function above CC 25.** The highest are `generate` and
      `rejectedConstruct` at 22, both under "Not now".
 3. An `ecc:code-reviewer` compared every changed `engine/` file against
@@ -631,6 +646,6 @@ Fixing defects D1–D4 found in Phase 1 (they go to `/ecc:orch-fix-defect`) ·
 the lint policy question from Phase 1 · entry files for `engine/schema`,
 `engine/note` and the other folders that are imported directly · a CI
 complexity gate · the `translate/` functions at CC 16–22 · `generate` and
-`syncMatrix` (CC 22) and `exportState` (CC 17), which follow a different
+`syncMatrix` (CC 21 since Phase 6) and `exportState` (CC 16), which follow a different
 pipeline · S6 (throw vs result in `spliceFrontmatter`) and S7 (a stricter
 `CommandResult` type) · Plankton and CodeScene setup.
