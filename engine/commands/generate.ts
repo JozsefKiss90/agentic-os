@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { CommandResult, Env } from '../command-result';
-import { wantedIndex, wantedNotes } from '../note/vault-notes';
+import { wantedVault } from '../note/vault-notes';
 import { type WantedNote, generatorEntries, newNote } from '../note/wanted-note';
 import {
   type MatrixRead,
@@ -62,13 +62,13 @@ function valuesByKey(note: ParsedNote): Map<string, string> {
 function readsBackAsPlanned(next: string, before: ParsedNote, wanted: WantedNote): boolean {
   const parsed = parseNote(next);
   if (!parsed.ok || !parsed.note.keyPerLine || !findGeneratedBlock(parsed.note).ok) return false;
-  const want = new Map(valuesByKey(before));
-  for (const [key, value] of Object.entries(wanted.values)) want.set(key, JSON.stringify(value));
+  const expected = new Map(valuesByKey(before));
+  for (const [key, value] of Object.entries(wanted.values)) expected.set(key, JSON.stringify(value));
   const got = valuesByKey(parsed.note);
   return (
     parsed.note.entries.length === got.size &&
-    got.size === want.size &&
-    [...want].every(([key, value]) => got.get(key) === value)
+    got.size === expected.size &&
+    [...expected].every(([key, value]) => got.get(key) === value)
   );
 }
 
@@ -144,6 +144,13 @@ type Plan = {
   notInSnapshot: string[];
 };
 
+/** Puts what a run would make of a note that exists where the report sorts it. */
+function record(result: Plan, notePath: string, notePlan: NotePlan): void {
+  if (!notePlan.ok) result.skipped.push({ path: notePath, problem: notePlan.problem });
+  else if (notePlan.changed.length === 0) result.unchanged += 1;
+  else result.changed.push({ path: notePath, content: notePlan.next, parts: notePlan.changed });
+}
+
 function plan(wanted: WantedNote[], files: NoteFile[]): Plan {
   // Ids are compared without regard to case, and so are the paths built from them.
   const byPath = new Map<string, NoteFile[]>();
@@ -166,10 +173,7 @@ function plan(wanted: WantedNote[], files: NoteFile[]): Plan {
         result.skipped.push({ path: twin.path, problem: `more than one note is named ${note.path}, apart from case` });
       }
     } else {
-      const notePlan = planExistingNote(file.source, note);
-      if (!notePlan.ok) result.skipped.push({ path: file.path, problem: notePlan.problem });
-      else if (notePlan.changed.length === 0) result.unchanged += 1;
-      else result.changed.push({ path: file.path, content: notePlan.next, parts: notePlan.changed });
+      record(result, file.path, planExistingNote(file.source, note));
     }
   }
   for (const file of files) {
@@ -226,14 +230,11 @@ export function generate(args: string[], env: Env = process.env): CommandResult 
 
   const vault = vaultDir(env);
   const files = Object.values(NOTE_FOLDERS).flatMap((folder) => readNoteFiles(vault, folder));
-  const planned = plan(wantedNotes(matrix), files);
-  const index = wantedIndex(matrix);
+  const { notes, index } = wantedVault(matrix);
+  const planned = plan(notes, files);
   const indexSource = readIndexFile(vault);
-  const indexPlan = indexSource === null ? null : planIndex(indexSource, index.block);
-  if (indexPlan === null) planned.created.push({ path: index.path, content: `${index.block}\n` });
-  else if (!indexPlan.ok) planned.skipped.push({ path: index.path, problem: indexPlan.problem });
-  else if (indexPlan.changed.length === 0) planned.unchanged += 1;
-  else planned.changed.push({ path: index.path, content: indexPlan.next, parts: indexPlan.changed });
+  if (indexSource === null) planned.created.push({ path: index.path, content: `${index.block}\n` });
+  else record(planned, index.path, planIndex(indexSource, index.block));
   if (!check) {
     try {
       writeNotes(vault, [...planned.created, ...planned.changed]);

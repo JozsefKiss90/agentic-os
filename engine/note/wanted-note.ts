@@ -6,7 +6,9 @@ import { type FrontmatterValue, frontmatterEntry } from './text';
 export type WantedNote = {
   /** The note's path inside the vault: `<folder>/<id>.md`. */
   path: string;
-  /** The generator's keys and what the matrix says they hold, in normal-form order. */
+  /** The generator's keys in normal-form order, as the note type's schema declares them. */
+  keys: readonly string[];
+  /** What the matrix says each of the generator's keys holds. */
   values: Readonly<Record<string, FrontmatterValue>>;
   /** The generated block, from the start fence comment to the end one. */
   block: string;
@@ -16,7 +18,11 @@ export type WantedNote = {
 
 /** The generator's entries, in normal-form order, each without a final line break. */
 export function generatorEntries(note: WantedNote): { key: string; text: string }[] {
-  return Object.entries(note.values).map(([key, value]) => ({ key, text: frontmatterEntry(key, value) }));
+  return note.keys.map((key) => {
+    const value = note.values[key];
+    if (value === undefined) throw new Error(`${note.path}: the generator has no value for ${key}`);
+    return { key, text: frontmatterEntry(key, value) };
+  });
 }
 
 /** A generated block of markdown blocks, one blank line between each. */

@@ -15,8 +15,6 @@ export const NOTE_FOLDERS = {
   need: 'needs',
 } as const;
 
-export type GeneratedNoteKind = keyof typeof NOTE_FOLDERS;
-
 /** The folder of the tool notes, one `<id>.md` per tool. */
 export const TOOLS_FOLDER = NOTE_FOLDERS.tool;
 
@@ -50,11 +48,6 @@ export type NoteFile = {
 /** The path of a note inside the vault: `<folder>/<id>.md`. */
 export function notePath(folder: string, id: string): string {
   return `${folder}/${id}${NOTE_EXTENSION}`;
-}
-
-/** The path of a tool note inside the vault. */
-export function toolNotePath(id: string): string {
-  return notePath(TOOLS_FOLDER, id);
 }
 
 /** Every note in one folder of the vault, in the order of their ids. None when the folder is not there. */

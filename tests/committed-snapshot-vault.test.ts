@@ -6,7 +6,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import type { z } from 'zod';
 import { runCli } from '@/engine/cli';
-import { INDEX_FILE, NOTE_FOLDERS, parseNote, readMatrix, readNoteFiles, readToolNoteFiles } from '@/engine/read';
+import { FREE_NOTES_FOLDER, INDEX_FILE, NOTE_FOLDERS, parseNote, readMatrix, readNoteFiles, readToolNoteFiles } from '@/engine/read';
 import {
   CLUSTER_NOTE_KEYS,
   NEED_NOTE_KEYS,
@@ -105,8 +105,10 @@ describe('the committed vault', () => {
       newLinkFormat: 'shortest',
       // A note made in Obsidian is a free note.
       newFileLocation: 'folder',
-      newFileFolderPath: 'notes',
+      newFileFolderPath: FREE_NOTES_FOLDER,
     });
+    // The folder is there on a fresh clone, so Obsidian has somewhere to put a new note.
+    expect(fs.statSync(path.join(committedVault, FREE_NOTES_FOLDER)).isDirectory()).toBe(true);
   });
 
   const notes = [INDEX_FILE, ...Object.values(NOTE_FOLDERS).flatMap((folder) => readNoteFiles(committedVault, folder).map((file) => file.path))];

@@ -1,7 +1,7 @@
 // What the generator writes in a tool note: its ten keys and its block.
-import { type Matrix, type MatrixTool, notePath, NOTE_FOLDERS } from '../read';
-import type { ToolNoteGeneratorValues } from '../schema/tool-note';
-import { type PlaceNames, byId, placeLink } from './place-notes';
+import { type MatrixTool, notePath, NOTE_FOLDERS } from '../read';
+import { TOOL_NOTE_GENERATOR_KEYS, type ToolNoteGeneratorValues } from '../schema/tool-note';
+import { type BlockSource, byId, linkTo, title } from './links';
 import { heading, inlineText, paragraph } from './text';
 import { type WantedNote, generatedBlock } from './wanted-note';
 
@@ -27,18 +27,18 @@ export function toolNoteValues(tool: MatrixTool): ToolNoteGeneratorValues {
  * wikilinks to its tier, its cluster, its needs and the fellow members of each
  * overlap group it is in, and its repository link.
  */
-function toolNoteBlock(tool: MatrixTool, matrix: Matrix, names: PlaceNames): string {
-  const blocks = [heading(tool.name.trim() === '' ? tool.id : tool.name)];
+function toolNoteBlock(tool: MatrixTool, { matrix, names }: BlockSource): string {
+  const blocks = [heading(title(tool.name, tool.id))];
   if (tool.capability.trim() !== '') blocks.push(paragraph(tool.capability));
-  blocks.push(`Tier: ${placeLink(names.tiers, tool.tier)}`, `Cluster: ${placeLink(names.clusters, tool.cluster)}`);
-  if (tool.needs.length > 0) blocks.push(`Needs: ${tool.needs.map((need) => placeLink(names.needs, need)).join(', ')}`);
+  blocks.push(`Tier: ${linkTo(names.tiers, tool.tier)}`, `Cluster: ${linkTo(names.clusters, tool.cluster)}`);
+  if (tool.needs.length > 0) blocks.push(`Needs: ${tool.needs.map((need) => linkTo(names.needs, need)).join(', ')}`);
   const groups = Object.keys(matrix.overlaps)
     .filter((group) => matrix.overlaps[group]?.includes(tool.id))
     .sort();
   for (const group of groups) {
     const fellows = byId((matrix.overlaps[group] ?? []).filter((id) => id !== tool.id).map((id) => ({ id })));
     if (fellows.length === 0) continue;
-    const links = fellows.map(({ id }) => placeLink(names.tools, id)).join(', ');
+    const links = fellows.map(({ id }) => linkTo(names.tools, id)).join(', ');
     blocks.push(`Overlap group ${inlineText(group)}: ${links}`);
   }
   if (tool.repository !== null) {
@@ -50,11 +50,12 @@ function toolNoteBlock(tool: MatrixTool, matrix: Matrix, names: PlaceNames): str
 }
 
 /** The tool note the matrix asks for. The only partner key it starts with is the status. */
-export function wantedToolNote(tool: MatrixTool, matrix: Matrix, names: PlaceNames): WantedNote {
+export function wantedToolNote(tool: MatrixTool, source: BlockSource): WantedNote {
   return {
     path: notePath(NOTE_FOLDERS.tool, tool.id),
+    keys: TOOL_NOTE_GENERATOR_KEYS,
     values: toolNoteValues(tool),
-    block: toolNoteBlock(tool, matrix, names),
+    block: toolNoteBlock(tool, source),
     firstWritten: { status: 'catalogued' },
   };
 }
