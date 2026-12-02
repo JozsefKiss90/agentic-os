@@ -25,3 +25,4 @@ export {
   type NoteWikilink,
   type ShapeNode,
 };
+export { type FrontmatterChange, type SpliceResult, spliceFrontmatter } from './frontmatter-splice';

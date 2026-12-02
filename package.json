@@ -13,6 +13,7 @@
     "test": "vitest run",
     "lint": "tsx engine/bin.ts lint",
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
+    "promote": "tsx engine/bin.ts promote",
     "sync-matrix": "tsx engine/bin.ts sync-matrix",
     "generate": "tsx engine/bin.ts generate"
   },
