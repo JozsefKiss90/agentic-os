@@ -58,6 +58,6 @@ The tool note's frontmatter is declared once, in `engine/schema/tool-note.ts`. T
 
 - `app/`: the Next.js app.
 - `engine/`: the Markdown Engine. `engine/read/` is the read module: every read of the snapshot or the vault goes through it. `engine/schema/` holds the note schemas, `engine/note/` the text the generator writes, `engine/commands/` the commands, and `engine/cli.ts` runs them.
-- `vault/`: the vault. `vault/tools/` holds the tool notes.
+- `vault/`: the vault, there once `generate` has run. `vault/tools/` holds the tool notes.
 - `matrix-snapshot/`: the committed snapshot.
 - `tests/`: all tests. They build their own fixture roadmap checkout, snapshot and vault in a temp folder and never read another repo.

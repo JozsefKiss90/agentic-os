@@ -279,6 +279,40 @@ Does more things
     expect(readNote(vaultDir, 'tools/alpha.md')).toBe(withoutStatus);
   });
 
+  test('gives a note written by hand the keys it lacks, each after the key before it, and moves nothing', () => {
+    const { vaultDir, env } = makeRepo({ rows: [BETA] });
+    const byHand = (frontmatter: string) =>
+      `---\n${frontmatter}---\r\nMine.\r\n<!-- generated:start -->\r\n<!-- generated:end -->\r\nAlso mine.`;
+    writeNote(vaultDir, 'tools/beta.md', byHand('usable_by: jk\ncluster: 0B # moved\nid: beta\n'));
+
+    generate(env);
+
+    expect(readNote(vaultDir, 'tools/beta.md')).toBe(
+      byHand(
+        'type: tool\nusable_by: jk\ncluster: 0B # moved\nneeds: []\nused_by:\n  - A\ndecision_class: Core v1\n' +
+          'id: beta\nname: Beta\naliases:\n  - Beta\nkind: Library\ntier: T0\n',
+      ).replace(
+        '<!-- generated:start -->\r\n<!-- generated:end -->',
+        '<!-- generated:start -->\n\n# Beta\n\nHosts things\n\n<!-- generated:end -->',
+      ),
+    );
+    const settled = readTree(vaultDir);
+    generate(env);
+    expect(readTree(vaultDir)).toEqual(settled);
+  });
+
+  test('fills empty frontmatter with its keys and no status', () => {
+    const { vaultDir, env } = makeRepo({ rows: [BETA] });
+    writeNote(vaultDir, 'tools/beta.md', '---\n---\n<!-- generated:start -->\n<!-- generated:end -->\n');
+
+    generate(env);
+
+    const note = readNote(vaultDir, 'tools/beta.md');
+    expect(note.startsWith('---\ntype: tool\nid: beta\nname: Beta\n')).toBe(true);
+    expect(note).toContain('decision_class: Core v1\n---\n<!-- generated:start -->\n\n# Beta\n');
+    expect(note).not.toContain('status');
+  });
+
   test('a renamed tool changes name and aliases only, and the file does not move', () => {
     const { snapshotDir, vaultDir, env } = makeRepo({ rows: [ALPHA, BETA] });
     generate(env);
