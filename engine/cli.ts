@@ -7,6 +7,7 @@ import { syncMatrix } from './commands/sync-matrix';
 import { promote } from './commands/promote';
 import { retire } from './commands/retire';
 import { presence } from './commands/presence';
+import { normalise } from './commands/normalise';
 
 type Command = (args: string[], env: Env) => CommandResult;
 
@@ -17,6 +18,7 @@ const COMMANDS: Record<string, Command> = {
   promote,
   retire,
   presence,
+  normalise,
 };
 
 export function runCli(argv: string[], env: Env = process.env): CommandResult {

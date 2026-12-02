@@ -16,6 +16,7 @@
     "promote": "tsx engine/bin.ts promote",
     "retire": "tsx engine/bin.ts retire",
     "presence": "tsx engine/bin.ts presence",
+    "normalise": "tsx engine/bin.ts normalise",
     "sync-matrix": "tsx engine/bin.ts sync-matrix",
     "generate": "tsx engine/bin.ts generate"
   },

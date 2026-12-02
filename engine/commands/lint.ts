@@ -28,7 +28,7 @@ import { type FreeNote, freeNoteSchema } from '../schema/free-note';
 import { type ClusterNote, type NeedNote, type TierNote, clusterNoteSchema, needNoteSchema, tierNoteSchema } from '../schema/place-notes';
 import { type ToolNote, toolNoteSchema } from '../schema/tool-note';
 import { missingForStatus } from '../schema/tool-note-status';
-import { checkFeatureList, readWikilinks } from '../translate';
+import { checkFeatureList, normaliseNote, readWikilinks } from '../translate';
 import { planGenerate } from './generate';
 import { parseFlags } from './move';
 import { checkMoves, checkReplacedBy, checkTriggeredActivity } from './lint-moves';
@@ -368,6 +368,24 @@ function checkAdvice(files: VaultFile[], report: LintReport): void {
   }
 }
 
+/**
+ * A note that passes its schema and is not in normal form: a finding, which
+ * `normalise` puts right. A note that fails its schema, or that check mode
+ * skipped, is reported as an error already.
+ */
+function checkNormalForm(files: VaultFile[], skipped: ReadonlySet<string>, report: LintReport): void {
+  for (const file of files) {
+    if (file.parsed === null || skipped.has(file.path)) continue;
+    const normal = normaliseNote(file.source, file.parsed.kind);
+    if (!normal.ok) {
+      report.findings.push({ path: file.path, message: `not in normal form, and normalise cannot put it right: ${normal.problem}` });
+    } else if (normal.problems.length > 0) {
+      const problems = normal.problems.join('; ');
+      report.findings.push({ path: file.path, message: `not in normal form (${problems}); \`normalise ${file.id}\` puts it right` });
+    }
+  }
+}
+
 /** The "Core v1" tools whose notes say catalogued, by id. */
 function coreV1Catalogued(files: VaultFile[]): string[] {
   return validToolNotes(files)
@@ -389,6 +407,7 @@ export function lintVault(matrix: Matrix, vault: string, options: LintOptions = 
   checkMoves(vault, toolNotes, { base: options.moveLogBase ?? null, partnersFile: options.partnersFile ?? null }, report);
   checkReplacedBy(toolNotes, files.filter((file) => file.kind === 'tool').map((file) => file.id), report);
   if (options.kindFamilies) checkTriggeredActivity(toolNotes, options.kindFamilies, report);
+  checkNormalForm(files, plan.skipped, report);
   report.coreV1Catalogued = coreV1Catalogued(files);
   const byPath = (a: LintProblem, b: LintProblem) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
   report.errors.sort(byPath);

@@ -26,3 +26,5 @@ export {
   type ShapeNode,
 };
 export { type FrontmatterChange, type SpliceResult, spliceFrontmatter } from './frontmatter-splice';
+export { type NormalFormResult, normaliseFrontmatter, normaliseNote } from './normal-form';
+export { type BodyEditResult, spliceBodyEdit } from './body-splice';
