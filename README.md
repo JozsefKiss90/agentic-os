@@ -122,6 +122,12 @@ A wikilink resolves on its note part only, as Obsidian resolves it: by file name
 
 A free note is any `.md` file directly in `vault/notes/` with `type: note` and a `title`. It is linted and its links resolved like any other note, and other notes may link to it.
 
+**Against a roadmap checkout.** `npm run lint -- --roadmap ../roadmap` also prints the checkout's commit and reports, as findings, how far the snapshot and the tool state file are behind it. It reads the checkout's HEAD commit with git, not its working files, and writes nothing there.
+
+- The snapshot is behind when a matrix input at that commit is not the file the snapshot took. The finding says how many commits it is behind, how many of them change the matrix inputs, and which files differ. Commits that leave the inputs alone are not reported. A snapshot whose commit is not in the checkout's history is reported as such.
+- The tool state file (`tool-discovery/tool-state.json`) is behind when its entries are not what `export-state` would write from the vault now, or when it is missing while a tool holds state. The finding names each tool that differs. A file that differs only in its vault commit lists the same state and is not reported. A file lint cannot read is reported too.
+- A `--roadmap` that is not a git checkout is a wrong call (exit 2).
+
 Exit code 0 means no error, 1 means at least one error or a snapshot that fails matrix validation, 2 means the command was called wrongly (including a `--base` that names no commit).
 
 **Pre-commit.** `npm install` points git at `.githooks/` (`git config core.hooksPath .githooks`, in the `prepare` script, which does nothing outside a git checkout). Its `pre-commit` runs `npm run lint`: an error stops the commit, a finding does not. Continuous integration runs the same command after the tests.
@@ -219,6 +225,45 @@ npm run prune -- <id> <id>
 - `prune` with no id lists every note that qualifies, with the notes it must go together with, and every other note outside the snapshot with the condition that keeps it. It deletes nothing.
 - It writes nothing to the move log: a prune is not a move. Nothing is committed for you: review the change and commit it.
 - Exit code 0 means the notes were deleted (or the listing was made), 1 that the run refused, 2 that the command was called wrongly.
+
+## The tool state file
+
+The roadmap repo's graph generator refuses a matrix that lacks a tool whose note holds state (`tool-discovery/generate_graph.py`, the check `check_tool_state`). It learns which tools those are from the tool state file, which this repo writes:
+
+```
+npm run export-state -- --out ../roadmap/tool-discovery/tool-state.json
+```
+
+Then commit the file in the roadmap repo. Never edit it by hand.
+
+```json
+{
+  "version": 1,
+  "vault_commit": "<the last commit that changed vault/>",
+  "matrix_commit": "<the roadmap commit of the matrix snapshot>",
+  "tools": {
+    "alpha": { "status": "implemented", "moved_on": "2026-12-02", "presence": "standing" },
+    "beta": { "status": "retired", "moved_on": "2026-12-02", "presence": "triggered", "replaced_by": "alpha" }
+  }
+}
+```
+
+- One entry per tool that is not catalogued, keyed by id, in id order. Each holds `status`, `moved_on`, the effective presence (the note's `presence` override, else derived from the kind family) and `replaced_by` where a retired tool has one. Health and active readings, partner handles, `evidence`, `invoke` and `probe` are left out. Nothing is time-based.
+- `vault_commit` is the last commit that changed `vault/`, so a commit elsewhere in this repo does not change the file.
+- It refuses uncommitted changes in the vault, untracked files included, so the vault commit it records is true. It runs lint first, and on an error it names each one and writes nothing; a finding does not stop it. A tool whose presence is not known is refused until its note says.
+- A second export changes no byte: a file whose bytes would not change is not written.
+- The shape is add-only and declared in `engine/schema/tool-state.ts`. Its `version` is 1; the roadmap repo's guard stops on a version it cannot read and ignores keys it does not know.
+- Exit code 0 means the file is written or was already current, 1 that the run refused, 2 that the command was called wrongly.
+
+## JSON Schema
+
+The note schemas and the tool state file's shape are exported as JSON Schema (draft 2020-12), for tools outside TypeScript, and committed in `engine/schema/json/`: `tool-note`, `cluster-note`, `tier-note`, `need-note`, `free-note` and `tool-state`, each `<name>.schema.json`. The zod schemas stay the single declaration. After changing one, write the export again and commit it:
+
+```
+npm run export-schemas
+```
+
+`tests/json-schema-export.test.ts` fails when the committed export is not what the schemas produce. The export covers what each key may hold; which keys a tool's status requires, and the checks that need the vault, are lint's.
 
 ## Layout
 
