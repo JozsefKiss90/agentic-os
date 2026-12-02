@@ -397,6 +397,49 @@ small-function style of `engine/read/csv.ts`.
   `tests/sync-matrix.test.ts` pass unchanged.
 - Archify shows no `complexity/function` warning.
 
+### Results (done 2026-12-02)
+
+**Characterization first.** The existing tests check most problems with
+`toContain` on one word, so the full wording and the order inside a row were
+not pinned. Two tests were added to `tests/matrix-read.test.ts` before the split:
+- one matrix with every row, need, overlap and tier problem at once, checked
+  with `toEqual` against the exact 15 lines in their order;
+- the exact message for a row with the wrong number of cells, labelled by its
+  tool when it has no ID.
+
+Both passed against the old code. The file now has 29 tests.
+
+**Split.** One function per concern, as the plan named them: inputs, rows,
+cell checks, needs, overlaps, tiers.
+
+| Function | CC |
+|---|---|
+| `parseMatrix` | 29 → **3** |
+| `cellProblems` (ID, cluster, best fit, value stream, repeats, stars) | 10 |
+| `readInputs` | 5 |
+| `overlapProblems` | 5 |
+| `roleCodes` | 4 |
+| `readTools` | 4 |
+| `readNeeds` | 4 |
+| `idProblem` | 3 |
+| `clusterProblem` | 3 |
+| `toolOf` | 2 |
+| `tierProblems` | 1 |
+
+The check helpers return their problems without the `CSV row n (…)` prefix;
+`readTools` adds it, so the prefix is written once. Every message string is the
+same, and the problems come in the same order. The split was done directly,
+not through `/ecc:orch-refine-code`, for the same reason as Phase 3.
+
+**Checks:**
+- `tsc` is clean.
+- `vitest` reports 1,411 passed and 3 skipped: 1,409 plus the two new tests.
+- `npm run lint` reports 0 errors.
+- Archify (`.archify/code-analysis-20261202-214726`) shows no
+  `complexity/function` warning; the highest function is now CC 22 (info).
+  Diagnostics went from 22 after Phase 3 to 20: the `presence` and
+  `parseMatrix` warnings are both gone.
+
 ---
 
 ## Phase 6: Shared rules and plumbing for presence, promote and retire

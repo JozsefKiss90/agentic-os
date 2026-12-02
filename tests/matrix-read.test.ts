@@ -86,6 +86,47 @@ describe('reading the matrix', () => {
     });
   });
 
+  test('reports every problem in its exact words: row by row, each row in column order, then needs, overlaps and tiers', () => {
+    const clusters = { ...CLUSTERS, clusters: [...CLUSTERS.clusters, { ...CLUSTERS.clusters[0], id: '9A', tier: 'T9' }] };
+    const found = problems({
+      rows: [
+        row({
+          ID: 'Bad ID', 'Cluster ID': '9Z', 'Best fit': 'yes', 'Value stream': 'Leisure', Needs: 'N01, N01',
+          'Implements cluster': '1A, 1A', Stars: 'many', 'Operated by': 'Nobody', 'Used by': 'Janitor',
+        }),
+        row(),
+        row({ Cluster: 'Wrong name' }),
+      ],
+      clusters,
+      needs: [{ ...NEEDS[0], phase: 'soon' }],
+      overlaps: { pair: ['alpha', 'ghost', 'alpha'] },
+    });
+
+    expect(found).toEqual([
+      "CSV row 2 ('Bad ID'): ID is 'Bad ID'; it must be lower-case letters, digits, '.', '_' or '-'.",
+      "CSV row 2 ('Bad ID'): Cluster ID '9Z' is not in the clusters file.",
+      "CSV row 2 ('Bad ID'): Best fit is 'yes'; it must be 'Yes' or empty.",
+      "CSV row 2 ('Bad ID'): Value stream 'Leisure' is not a value stream.",
+      "CSV row 2 ('Bad ID'): Needs lists 'N01' more than once.",
+      "CSV row 2 ('Bad ID'): Implements cluster lists '1A' more than once.",
+      "CSV row 2 ('Bad ID'): Stars is 'many'; it must be a whole number or empty.",
+      "CSV row 2 ('Bad ID'): Operated by names 'Nobody', which is not a role.",
+      "CSV row 2 ('Bad ID'): Used by names 'Janitor', which is not a role.",
+      "CSV row 4 ('alpha'): ID 'alpha' is used by an earlier row.",
+      "CSV row 4 ('alpha'): Cluster is 'Wrong name', but the clusters file names 0A 'Models'.",
+      "Need N01: phase 'soon' is not a list of phases P0 to P4.",
+      "Overlap group 'pair': 'ghost' is not a tool ID in the CSV.",
+      "Overlap group 'pair': 'alpha' is listed more than once.",
+      "Cluster 9A: tier 'T9' is not in the clusters file.",
+    ]);
+  });
+
+  test('a row with the wrong number of cells is named by its tool when it has no ID', () => {
+    const found = problems({ raw: { toolMatrix: `${csv([row()])}short,row\n` } });
+
+    expect(found).toEqual(["CSV row 3 ('short'): the row does not have 25 cells, one per column."]);
+  });
+
   test('an overlap member must be a tool, named once', () => {
     expect(problems({ overlaps: { pair: ['alpha', 'ghost'] } })[0]).toContain('ghost');
     expect(problems({ overlaps: { pair: ['alpha', 'alpha'] } })[0]).toContain('more than once');

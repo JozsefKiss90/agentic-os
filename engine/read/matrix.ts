@@ -177,21 +177,98 @@ function readRows(file: string, content: string, problems: string[]): CsvRow[] |
   });
 }
 
-/** Parses and checks the five inputs of a snapshot. Reads no file. */
-export function parseMatrix(snapshot: MatrixSnapshot): MatrixRead {
-  const problems: string[] = [];
-  const failed = (): MatrixRead => ({ ok: false, roadmapCommit: snapshot.roadmapCommit, problems });
+type ClustersFile = z.infer<typeof clustersFileSchema>;
+type NeedsFile = z.infer<typeof needsFileSchema>;
+type OverlapsFile = z.infer<typeof overlapsFileSchema>;
 
+type MatrixInputs = { rows: CsvRow[]; clustersFile: ClustersFile; needsFile: NeedsFile; overlapsFile: OverlapsFile };
+
+type Cells = Record<Column, string>;
+
+/** The four inputs parsed, or null when any of them cannot be; each is read, so every one's problems are kept. */
+function readInputs(snapshot: MatrixSnapshot, problems: string[]): MatrixInputs | null {
   const rows = readRows(MATRIX_INPUTS.toolMatrix, snapshot.inputs.toolMatrix, problems);
   const clustersFile = readJson(MATRIX_INPUTS.clusters, snapshot.inputs.clusters, clustersFileSchema, problems);
   const needsFile = readJson(MATRIX_INPUTS.needs, snapshot.inputs.needs, needsFileSchema, problems);
   const overlapsFile = readJson(MATRIX_INPUTS.overlaps, snapshot.inputs.overlaps, overlapsFileSchema, problems);
-  if (rows === null || clustersFile === null || needsFile === null || overlapsFile === null) return failed();
+  if (rows === null || clustersFile === null || needsFile === null || overlapsFile === null) return null;
+  return { rows, clustersFile, needsFile, overlapsFile };
+}
 
+/** What is wrong with a row's ID: not a slug, or taken by an earlier row. */
+function idProblem(id: string, seen: ReadonlySet<string>): string | null {
+  if (!/^[a-z0-9][a-z0-9._-]*$/.test(id)) {
+    return `ID is ${quote(id)}; it must be lower-case letters, digits, '.', '_' or '-'.`;
+  }
+  if (seen.has(id)) return `ID ${quote(id)} is used by an earlier row.`;
+  return null;
+}
+
+/** What is wrong with a row's cluster: an unknown Cluster ID, or a Cluster name that is not that cluster's. */
+function clusterProblem(cells: Cells, clusterLabels: ReadonlyMap<string, string>): string | null {
+  const cluster = cells['Cluster ID'];
+  const clusterLabel = clusterLabels.get(cluster);
+  if (clusterLabel === undefined) return `Cluster ID ${quote(cluster)} is not in the clusters file.`;
+  if (cells.Cluster !== clusterLabel) {
+    return `Cluster is ${quote(cells.Cluster)}, but the clusters file names ${cluster} ${quote(clusterLabel)}.`;
+  }
+  return null;
+}
+
+/** The problems of a row's cells up to its roles, in column-check order. */
+function cellProblems(cells: Cells, clusterLabels: ReadonlyMap<string, string>, seen: ReadonlySet<string>): string[] {
+  const found: string[] = [];
+  const id = idProblem(cells.ID, seen);
+  if (id !== null) found.push(id);
+  const cluster = clusterProblem(cells, clusterLabels);
+  if (cluster !== null) found.push(cluster);
+  if (cells['Best fit'] !== '' && cells['Best fit'] !== 'Yes') {
+    found.push(`Best fit is ${quote(cells['Best fit'])}; it must be 'Yes' or empty.`);
+  }
+  if (!VALUE_STREAMS.has(cells['Value stream'])) {
+    found.push(`Value stream ${quote(cells['Value stream'])} is not a value stream.`);
+  }
+  for (const column of ['Needs', 'Implements cluster'] as const) {
+    for (const item of repeated(splitList(cells[column]))) found.push(`${column} lists ${quote(item)} more than once.`);
+  }
+  if (cells.Stars !== '' && !/^[0-9]+$/.test(cells.Stars)) {
+    found.push(`Stars is ${quote(cells.Stars)}; it must be a whole number or empty.`);
+  }
+  return found;
+}
+
+/** The role codes a roles column names, with a problem for each name that is not a role. */
+function roleCodes(cells: Cells, column: 'Operated by' | 'Used by'): { codes: string[]; found: string[] } {
+  const codes: string[] = [];
+  const found: string[] = [];
+  for (const name of splitList(cells[column])) {
+    const code = Object.hasOwn(ROLE_CODES, name) ? ROLE_CODES[name] : undefined;
+    if (code === undefined) found.push(`${column} names ${quote(name)}, which is not a role.`);
+    else codes.push(code);
+  }
+  return { codes, found };
+}
+
+function toolOf(cells: Cells, usedBy: string[]): MatrixTool {
+  return {
+    id: cells.ID,
+    name: cells.Tool,
+    tier: cells.Tier,
+    cluster: cells['Cluster ID'],
+    kind: cells.Kind,
+    capability: cells.Capability,
+    decisionClass: cells['Decision class'],
+    needs: splitList(cells.Needs),
+    usedBy,
+    repository: cells.Repository === '' ? null : cells.Repository,
+    bestFit: cells['Best fit'] === 'Yes',
+  };
+}
+
+/** The tools of the CSV rows, each row's problems pushed under its row number. */
+function readTools(rows: CsvRow[], clustersFile: ClustersFile, seen: Set<string>, problems: string[]): MatrixTool[] {
   const clusterLabels = new Map(clustersFile.clusters.map((cluster) => [cluster.id, cluster.label]));
   const tools: MatrixTool[] = [];
-  const seen = new Set<string>();
-
   for (const row of rows) {
     const where = `CSV row ${row.number} (${row.label})`;
     const cells = row.cells;
@@ -199,87 +276,62 @@ export function parseMatrix(snapshot: MatrixSnapshot): MatrixRead {
       problems.push(`${where}: the row does not have ${MATRIX_COLUMNS.length} cells, one per column.`);
       continue;
     }
-    if (!/^[a-z0-9][a-z0-9._-]*$/.test(cells.ID)) {
-      problems.push(`${where}: ID is ${quote(cells.ID)}; it must be lower-case letters, digits, '.', '_' or '-'.`);
-    } else if (seen.has(cells.ID)) {
-      problems.push(`${where}: ID ${quote(cells.ID)} is used by an earlier row.`);
-    }
+    const found = cellProblems(cells, clusterLabels, seen);
     seen.add(cells.ID);
-
-    const cluster = cells['Cluster ID'];
-    const clusterLabel = clusterLabels.get(cluster);
-    if (clusterLabel === undefined) {
-      problems.push(`${where}: Cluster ID ${quote(cluster)} is not in the clusters file.`);
-    } else if (cells.Cluster !== clusterLabel) {
-      problems.push(
-        `${where}: Cluster is ${quote(cells.Cluster)}, but the clusters file names ${cluster} ${quote(clusterLabel)}.`,
-      );
-    }
-    if (cells['Best fit'] !== '' && cells['Best fit'] !== 'Yes') {
-      problems.push(`${where}: Best fit is ${quote(cells['Best fit'])}; it must be 'Yes' or empty.`);
-    }
-    if (!VALUE_STREAMS.has(cells['Value stream'])) {
-      problems.push(`${where}: Value stream ${quote(cells['Value stream'])} is not a value stream.`);
-    }
-    for (const column of ['Needs', 'Implements cluster'] as const) {
-      for (const item of repeated(splitList(cells[column]))) {
-        problems.push(`${where}: ${column} lists ${quote(item)} more than once.`);
-      }
-    }
-    if (cells.Stars !== '' && !/^[0-9]+$/.test(cells.Stars)) {
-      problems.push(`${where}: Stars is ${quote(cells.Stars)}; it must be a whole number or empty.`);
-    }
-    const roles = (column: 'Operated by' | 'Used by'): string[] => {
-      const codes: string[] = [];
-      for (const name of splitList(cells[column])) {
-        const code = Object.hasOwn(ROLE_CODES, name) ? ROLE_CODES[name] : undefined;
-        if (code === undefined) problems.push(`${where}: ${column} names ${quote(name)}, which is not a role.`);
-        else codes.push(code);
-      }
-      return codes;
-    };
-    roles('Operated by');
-
-    tools.push({
-      id: cells.ID,
-      name: cells.Tool,
-      tier: cells.Tier,
-      cluster,
-      kind: cells.Kind,
-      capability: cells.Capability,
-      decisionClass: cells['Decision class'],
-      needs: splitList(cells.Needs),
-      usedBy: roles('Used by'),
-      repository: cells.Repository === '' ? null : cells.Repository,
-      bestFit: cells['Best fit'] === 'Yes',
-    });
+    const operatedBy = roleCodes(cells, 'Operated by');
+    const usedBy = roleCodes(cells, 'Used by');
+    for (const problem of [...found, ...operatedBy.found, ...usedBy.found]) problems.push(`${where}: ${problem}`);
+    tools.push(toolOf(cells, usedBy.codes));
   }
+  return tools;
+}
 
-  const needs = needsFile.needs.map((need) => {
+function readNeeds(needsFile: NeedsFile, problems: string[]): Matrix['needs'] {
+  return needsFile.needs.map((need) => {
     const phases = parsePhases(need.phase);
     if (phases === null) {
       problems.push(`Need ${need.id}: phase ${quote(need.phase)} is not a list of phases P0 to P4.`);
     }
     return { id: need.id, name: need.label ?? need.id, homeCluster: need.home_cluster, phases: phases ?? [] };
   });
+}
 
+/** Each overlap member must be a tool ID in the CSV, and named once in its group. */
+function overlapProblems(overlapsFile: OverlapsFile, toolIds: ReadonlySet<string>): string[] {
+  const found: string[] = [];
   for (const [group, members] of Object.entries(overlapsFile.groups)) {
     for (const member of members) {
-      if (!seen.has(member)) {
-        problems.push(`Overlap group ${quote(group)}: ${quote(member)} is not a tool ID in the CSV.`);
-      }
+      if (!toolIds.has(member)) found.push(`Overlap group ${quote(group)}: ${quote(member)} is not a tool ID in the CSV.`);
     }
     for (const member of repeated(members)) {
-      problems.push(`Overlap group ${quote(group)}: ${quote(member)} is listed more than once.`);
+      found.push(`Overlap group ${quote(group)}: ${quote(member)} is listed more than once.`);
     }
   }
+  return found;
+}
 
+/** Each cluster's tier must be a tier of the clusters file. */
+function tierProblems(clustersFile: ClustersFile): string[] {
   const tierIds = new Set(clustersFile.tiers.map((tier) => tier.id));
-  for (const cluster of clustersFile.clusters) {
-    if (!tierIds.has(cluster.tier)) {
-      problems.push(`Cluster ${cluster.id}: tier ${quote(cluster.tier)} is not in the clusters file.`);
-    }
-  }
+  return clustersFile.clusters
+    .filter((cluster) => !tierIds.has(cluster.tier))
+    .map((cluster) => `Cluster ${cluster.id}: tier ${quote(cluster.tier)} is not in the clusters file.`);
+}
+
+/** Parses and checks the five inputs of a snapshot. Reads no file. */
+export function parseMatrix(snapshot: MatrixSnapshot): MatrixRead {
+  const problems: string[] = [];
+  const failed = (): MatrixRead => ({ ok: false, roadmapCommit: snapshot.roadmapCommit, problems });
+
+  const inputs = readInputs(snapshot, problems);
+  if (inputs === null) return failed();
+  const { rows, clustersFile, needsFile, overlapsFile } = inputs;
+
+  // Every row's ID, the malformed ones included: an overlap that names one is not also reported as unknown.
+  const seen = new Set<string>();
+  const tools = readTools(rows, clustersFile, seen, problems);
+  const needs = readNeeds(needsFile, problems);
+  problems.push(...overlapProblems(overlapsFile, seen), ...tierProblems(clustersFile));
 
   if (problems.length > 0) return failed();
   return {
