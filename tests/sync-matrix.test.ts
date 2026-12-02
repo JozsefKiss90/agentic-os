@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { runCli } from '@/engine/cli';
+import { makeGitVault } from './fixture-git-vault';
+import { csv, readNote, row, writeNote } from './fixture-vault';
 import {
   FIXTURE_INPUTS,
   commitAll,
@@ -21,7 +23,11 @@ function newSnapshotDir(): string {
 }
 
 function syncMatrix(args: string[], snapshotDir: string) {
-  return runCli(['sync-matrix', ...args], { AGENTIC_OS_MATRIX_SNAPSHOT_DIR: snapshotDir });
+  // The vault beside the snapshot is not there, so no note holds state.
+  return runCli(['sync-matrix', ...args], {
+    AGENTIC_OS_MATRIX_SNAPSHOT_DIR: snapshotDir,
+    AGENTIC_OS_VAULT_DIR: path.join(path.dirname(snapshotDir), 'vault'),
+  });
 }
 
 describe('sync-matrix', () => {
@@ -265,5 +271,72 @@ describe('the command line', () => {
     expect(refused.status).toBe(1);
     expect(refused.stdout).toBe('');
     expect(refused.stderr).toContain('uncommitted changes');
+  });
+});
+
+describe('sync-matrix and the notes that hold state', () => {
+  const ALPHA = row();
+  const BETA = row({ ID: 'beta', Tool: 'Beta' });
+  const GAMMA = row({ ID: 'gamma', Tool: 'Gamma' });
+
+  /** A roadmap checkout whose tool matrix has only `rows`. */
+  function checkoutWith(toolMatrix: string) {
+    return makeRoadmapCheckout({ ...FIXTURE_INPUTS, 'tool-matrix.csv': toolMatrix });
+  }
+
+  function holdState(vaultDir: string, id: string, change: (source: string) => string) {
+    writeNote(vaultDir, `tools/${id}.md`, change(readNote(vaultDir, `tools/${id}.md`)));
+  }
+
+  test('refuses a matrix that lacks the id of a tool whose note holds state, names each one and copies nothing', () => {
+    const { repo, vaultDir, env } = makeGitVault({ rows: [ALPHA, BETA, GAMMA] });
+    holdState(vaultDir, 'beta', (source) => source.replace('status: catalogued', 'status: retired'));
+    holdState(vaultDir, 'gamma', (source) => `${source}\nA partner's note.\n`);
+    const { checkout } = checkoutWith(csv([ALPHA]));
+    const snapshotDir = env.AGENTIC_OS_MATRIX_SNAPSHOT_DIR as string;
+    const before = readTree(repo);
+
+    const result = runCli(['sync-matrix', '--from', checkout], env);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toContain('tools/beta.md: the matrix lacks the id beta, and the note holds state: its status is retired, not catalogued');
+    expect(result.stderr).toContain('tools/gamma.md: the matrix lacks the id gamma, and the note holds state: its body outside the generated block is not empty');
+    expect(result.stderr).toContain('Nothing was copied.');
+    expect(readTree(repo)).toEqual(before);
+    expect(fs.existsSync(snapshotDir)).toBe(true);
+  });
+
+  test('takes a matrix that lacks the id of a tool whose note holds nothing', () => {
+    const { env } = makeGitVault({ rows: [ALPHA, BETA] });
+    const { checkout, commit } = checkoutWith(csv([ALPHA]));
+
+    const result = runCli(['sync-matrix', '--from', checkout], env);
+
+    expect(result.stderr).toBe('');
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain(commit);
+  });
+
+  test('takes a matrix that keeps the id of every tool whose note holds state', () => {
+    const { vaultDir, env } = makeGitVault({ rows: [ALPHA, BETA] });
+    holdState(vaultDir, 'beta', (source) => source.replace('status: catalogued', 'status: retired'));
+    const { checkout } = checkoutWith(csv([ALPHA, row({ ID: 'beta', Tool: 'Beta renamed' })]));
+
+    const result = runCli(['sync-matrix', '--from', checkout], env);
+
+    expect(result.stderr).toBe('');
+    expect(result.exitCode).toBe(0);
+  });
+
+  test('refuses a matrix with no ID column when a note holds state', () => {
+    const { vaultDir, env } = makeGitVault({ rows: [ALPHA, BETA] });
+    holdState(vaultDir, 'beta', (source) => source.replace('status: catalogued\n', 'status: catalogued\npresence: standing\n'));
+    const { checkout } = checkoutWith('Tool,Tier\nAlpha,T0\n');
+
+    const result = runCli(['sync-matrix', '--from', checkout], env);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('tools/beta.md: the matrix lacks the id beta, and the note holds state: it has partner keys besides status: presence');
   });
 });

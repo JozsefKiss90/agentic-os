@@ -27,6 +27,7 @@ npm run sync-matrix -- --from ../roadmap
 Then review the change and commit it. The command commits nothing.
 
 - It refuses a checkout with uncommitted changes, including untracked files, and copies nothing. If your checkout is busy, use a clean worktree: `git -C ../roadmap worktree add --detach /tmp/roadmap-clean HEAD`.
+- It refuses an incoming matrix that lacks the id of a tool whose note holds state (see "Pruning a note"), names each such note with what it holds, and copies nothing. A partner's work is never orphaned by a new snapshot.
 - A run that fails writes nothing. A second run from the same commit changes no byte.
 - Exit code 0 means the snapshot is at that commit, 1 means the run refused, 2 means the command was called wrongly.
 
@@ -201,6 +202,23 @@ Sets or clears the `presence` key on the tool note by splice, for a tool its kin
 - `.gitattributes` gives it a union merge, so two branches that each add a move merge without a conflict, both lines kept, in merge order.
 - `lint` compares it with the log at a base commit: HEAD by default, so pre-commit catches a committed line edited in the working tree, or the merge base of HEAD and `--base <ref>`. Continuous integration runs `lint --base origin/<target branch>` on a pull request, and on a push `lint --base <the branch's head before the push>`, so every pushed commit is checked; when there is no such head (a new branch), it lints against HEAD.
 - `lint` reads the commit author of each line with `git blame` and reports a move whose author is not the partner the line names.
+
+## Pruning a note
+
+A note whose tool, cluster, tier or need has left the snapshot is kept by `generate` and reported by lint until a partner prunes it:
+
+```
+npm run prune
+npm run prune -- <id>
+npm run prune -- <id> <id>
+```
+
+- **A note holds state** when it is a tool note whose status is not catalogued, a tool note with any partner key besides `status`, or any note whose body outside the generated block is not empty. A note that cannot be read safely counts as holding state. `engine/note/holds-state.ts` decides this once, for prune and for `sync-matrix`.
+- `prune <id>` deletes the note with that id only when its id is not in the snapshot, it holds no state and no other note, free note, the index or the move log links to it (links resolve as lint resolves them). Otherwise it refuses, names every condition that fails, and deletes nothing.
+- A removed cluster and its removed tool link to each other, so neither can go alone. Name both in one run (`prune beta 0B`): a link from a note pruned in the same run does not count. The run deletes all the notes it names or none.
+- `prune` with no id lists every note that qualifies, with the notes it must go together with, and every other note outside the snapshot with the condition that keeps it. It deletes nothing.
+- It writes nothing to the move log: a prune is not a move. Nothing is committed for you: review the change and commit it.
+- Exit code 0 means the notes were deleted (or the listing was made), 1 that the run refused, 2 that the command was called wrongly.
 
 ## Layout
 
