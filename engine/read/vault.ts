@@ -24,7 +24,15 @@ export const FREE_NOTES_FOLDER = 'notes';
 /** The vault's index, at its root. */
 export const INDEX_FILE = 'index.md';
 
+/** The move log, at the vault's root. */
+export const MOVE_LOG_FILE = 'log.md';
+
 const NOTE_EXTENSION = '.md';
+
+/** A file name or path without its `.md` extension. */
+export function stem(name: string): string {
+  return name.endsWith(NOTE_EXTENSION) ? name.slice(0, -NOTE_EXTENSION.length) : name;
+}
 
 /**
  * Where the vault lives. Commands are run from the repo root, so the default is
@@ -62,6 +70,16 @@ export function readNoteFiles(vault: string, folder: string): NoteFile[] {
     .map((id) => ({ id, path: notePath(folder, id), source: fs.readFileSync(path.join(dir, `${id}${NOTE_EXTENSION}`), 'utf8') }));
 }
 
+/** The names of the markdown files at the vault's root, such as the index and the move log. */
+export function readRootFileNames(vault: string = vaultDir()): string[] {
+  if (!fs.existsSync(vault)) return [];
+  return fs
+    .readdirSync(vault, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(NOTE_EXTENSION))
+    .map((entry) => entry.name)
+    .sort();
+}
+
 /** Every tool note in the vault, in the order of their ids. None when the vault is not there yet. */
 export function readToolNoteFiles(vault: string = vaultDir()): NoteFile[] {
   return readNoteFiles(vault, TOOLS_FOLDER);
@@ -71,4 +89,32 @@ export function readToolNoteFiles(vault: string = vaultDir()): NoteFile[] {
 export function readIndexFile(vault: string = vaultDir()): string | null {
   const file = path.join(vault, INDEX_FILE);
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+}
+
+/**
+ * Every markdown file the vault layout does not have, as a path inside the
+ * vault: a file at the root other than the index and the move log, and a file
+ * in a folder other than the note folders, or below one, since folders are
+ * flat by note type. Folders whose name starts with a dot, such as Obsidian's
+ * `.obsidian` and `.trash`, are not part of the layout and are passed over.
+ */
+export function readStrayMarkdownPaths(vault: string = vaultDir()): string[] {
+  if (!fs.existsSync(vault)) return [];
+  const flatFolders = new Set<string>([...Object.values(NOTE_FOLDERS), FREE_NOTES_FOLDER]);
+  const rootFiles = new Set([INDEX_FILE, MOVE_LOG_FILE]);
+  const stray: string[] = [];
+  const walk = (relative: string): void => {
+    for (const entry of fs.readdirSync(path.join(vault, relative), { withFileTypes: true })) {
+      if (entry.name.startsWith('.')) continue;
+      const child = relative === '' ? entry.name : `${relative}/${entry.name}`;
+      if (entry.isDirectory()) walk(child);
+      else if (entry.isFile() && entry.name.endsWith(NOTE_EXTENSION)) {
+        const parts = child.split('/');
+        const expected = parts.length === 1 ? rootFiles.has(child) : parts.length === 2 && flatFolders.has(parts[0] ?? '');
+        if (!expected) stray.push(child);
+      }
+    }
+  };
+  walk('');
+  return stray.sort();
 }

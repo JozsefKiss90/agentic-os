@@ -11,10 +11,11 @@
 // Everything is read, checked and planned before the first byte is written.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { CommandResult, Env } from '../command-result';
+import { type CommandResult, type Env, count } from '../command-result';
 import { wantedVault } from '../note/vault-notes';
 import { type WantedNote, generatorEntries, newNote } from '../note/wanted-note';
 import {
+  type Matrix,
   type MatrixRead,
   type NoteFile,
   type ParsedNote,
@@ -134,7 +135,7 @@ function planIndex(source: string, block: string): NotePlan {
   return { ok: true, next: splice(source, [{ ...found.block, text: block }]), changed: [BLOCK] };
 }
 
-type Plan = {
+export type Plan = {
   created: { path: string; content: string }[];
   changed: { path: string; content: string; parts: string[] }[];
   unchanged: number;
@@ -151,7 +152,7 @@ function record(result: Plan, notePath: string, notePlan: NotePlan): void {
   else result.changed.push({ path: notePath, content: notePlan.next, parts: notePlan.changed });
 }
 
-function plan(wanted: WantedNote[], files: NoteFile[]): Plan {
+function planNotes(wanted: WantedNote[], files: NoteFile[]): Plan {
   // Ids are compared without regard to case, and so are the paths built from them.
   const byPath = new Map<string, NoteFile[]>();
   for (const file of files) {
@@ -198,8 +199,19 @@ function writeNotes(vault: string, writes: { path: string; content: string }[]):
   }
 }
 
-function count(number: number, noun: string): string {
-  return `${number} ${noun}${number === 1 ? '' : 's'}`;
+/**
+ * What a run would do to the vault: the notes it would create and change, the
+ * notes it would skip and those whose id the snapshot does not have. Check mode
+ * and lint report this; it writes nothing.
+ */
+export function planGenerate(matrix: Matrix, vault: string): Plan {
+  const files = Object.values(NOTE_FOLDERS).flatMap((folder) => readNoteFiles(vault, folder));
+  const { notes, index } = wantedVault(matrix);
+  const planned = planNotes(notes, files);
+  const indexSource = readIndexFile(vault);
+  if (indexSource === null) planned.created.push({ path: index.path, content: `${index.block}\n` });
+  else record(planned, index.path, planIndex(indexSource, index.block));
+  return planned;
 }
 
 function refuse(problem: string): CommandResult {
@@ -229,12 +241,7 @@ export function generate(args: string[], env: Env = process.env): CommandResult 
   const { matrix } = read;
 
   const vault = vaultDir(env);
-  const files = Object.values(NOTE_FOLDERS).flatMap((folder) => readNoteFiles(vault, folder));
-  const { notes, index } = wantedVault(matrix);
-  const planned = plan(notes, files);
-  const indexSource = readIndexFile(vault);
-  if (indexSource === null) planned.created.push({ path: index.path, content: `${index.block}\n` });
-  else record(planned, index.path, planIndex(indexSource, index.block));
+  const planned = planGenerate(matrix, vault);
   if (!check) {
     try {
       writeNotes(vault, [...planned.created, ...planned.changed]);

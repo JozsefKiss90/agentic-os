@@ -2,12 +2,14 @@
 // called by a hook, a watcher or a schedule.
 import type { CommandResult, Env } from './command-result';
 import { generate } from './commands/generate';
+import { lint } from './commands/lint';
 import { syncMatrix } from './commands/sync-matrix';
 
 type Command = (args: string[], env: Env) => CommandResult;
 
 const COMMANDS: Record<string, Command> = {
   generate,
+  lint,
   'sync-matrix': syncMatrix,
 };
 
