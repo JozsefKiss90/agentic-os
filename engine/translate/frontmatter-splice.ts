@@ -20,6 +20,9 @@
 //   Insertions at one place keep normal-form order, and comment lines after the
 //   key they follow stay after them.
 //
+// New text takes the line ending of the note's first line, so a CRLF note
+// stays CRLF throughout.
+//
 // The result is read back before it is returned: the changed keys must hold
 // what was asked and every other key what it held.
 import { type FrontmatterEntry, type ParsedNote, parseNote } from '../read/note';
@@ -53,13 +56,15 @@ export function spliceFrontmatter(note: ParsedNote, order: readonly string[], ch
     present.set(entry.key, entry);
   }
 
+  const eol = note.source.slice(0, note.frontmatter.start).endsWith('\r\n') ? '\r\n' : '\n';
+  const lines = (text: string) => (eol === '\n' ? text : text.replace(/\r?\n/g, eol));
   const edits: Edit[] = [];
   for (const change of [...changes].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))) {
     const position = order.indexOf(change.key);
     if (position === -1) throw new Error(`${change.key} is not a key of this note type`);
     const entry = present.get(change.key);
     if (entry !== undefined && change.entry !== null) {
-      edits.push({ start: entry.start, end: entry.end, text: change.entry.text });
+      edits.push({ start: entry.start, end: entry.end, text: lines(change.entry.text) });
     } else if (entry !== undefined) {
       edits.push({ start: entry.start, end: nextLineStart(note, entry.end), text: '' });
     } else if (change.entry !== null) {
@@ -69,7 +74,7 @@ export function spliceFrontmatter(note: ParsedNote, order: readonly string[], ch
         .filter((found) => found !== undefined)
         .sort((a, b) => b.start - a.start)[0];
       const at = before !== undefined ? nextLineStart(note, before.end) : note.frontmatter.start;
-      edits.push({ start: at, end: at, text: `${change.entry.text}\n` });
+      edits.push({ start: at, end: at, text: `${lines(change.entry.text)}${eol}` });
     }
   }
 

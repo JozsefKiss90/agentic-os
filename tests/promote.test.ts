@@ -241,6 +241,8 @@ describe('promote refuses a missing or malformed value, naming the key, and writ
     [[], 'needs the id'],
     [['alpha', 'beta', ...ARGS], 'does not know "beta"'],
     [['alpha', '--evidence'], '--evidence needs a value'],
+    [['alpha', '--evidence', '--attest', '--', 'alpha'], '--evidence needs a value'],
+    [['alpha', '--probe', '--evidence', 'path:/a', '--attest', '--', 'alpha'], '--probe needs a value'],
     [['alpha', '--evidence', 'path:/a', ...ARGS], '--evidence is given more than once'],
     [['alpha', '--force', ...ARGS], 'does not know "--force"'],
   ])('a wrong call %j exits with 2', (args, message) => {
@@ -348,6 +350,30 @@ describe('what promote leaves alone', () => {
     expect(repoFiles(repo)).toEqual(before);
   });
 
+  test('a retired tool is refused, saying that promoting it again is not supported yet', () => {
+    const { repo, vaultDir, env } = makeGitVault();
+    writeNote(vaultDir, 'tools/alpha.md', ALPHA_BEFORE.replace('status: catalogued\n', 'status: retired\n'));
+    const before = repoFiles(repo);
+
+    const result = promote(env, 'alpha', ...ARGS);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('alpha is retired, and promoting a retired tool again is not supported yet');
+    expect(repoFiles(repo)).toEqual(before);
+  });
+
+  test('a vocabulary whose kind map cannot be read is refused, not thrown', () => {
+    const { repo, env } = makeGitVault({ raw: { vocabulary: '{"kind": {"Library or framework": "Library"}}\n' } });
+    const before = repoFiles(repo);
+
+    const result = promote(env, 'alpha', ...ARGS);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('promote refused: the vocabulary file\'s "kind" map');
+    expect(result.stderr).toContain('Nothing was written.');
+    expect(repoFiles(repo)).toEqual(before);
+  });
+
   test('a tool that is not in the snapshot is refused', () => {
     const { env } = makeGitVault();
 
@@ -410,8 +436,10 @@ describe('the frontmatter splice', () => {
     const before = readNote(vaultDir, 'tools/gamma.md');
     writeNote(vaultDir, 'tools/gamma.md', before.replace('status: catalogued\n', 'status: catalogued\nprobe: "port:1" # old guess\n# keep me\n'));
 
-    expect(promote(env, 'gamma', '--active-declared', 'yes', ...ARGS).exitCode).toBe(0);
+    const result = promote(env, 'gamma', '--active-declared', 'yes', ...ARGS);
 
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain('Removed probe ("port:1") from gamma: a standing tool has exactly one of probe and active_declared.');
     expect(readNote(vaultDir, 'tools/gamma.md')).toBe(
       before.replace(
         'status: catalogued\n',
@@ -429,6 +457,16 @@ describe('the frontmatter splice', () => {
     const after = readNote(vaultDir, 'tools/alpha.md');
     expect(after.startsWith('---\ntype: tool\nevidence: "path:/usr/lib/alpha"\nid: alpha\n')).toBe(true);
     expect(after).toContain('status: implemented\ninvoke:\n');
+  });
+
+  test('writes a note with CRLF line endings in CRLF throughout', () => {
+    const { vaultDir, env } = makeGitVault();
+    const crlf = (text: string) => text.replaceAll('\n', '\r\n');
+    writeNote(vaultDir, 'tools/alpha.md', crlf(ALPHA_BEFORE));
+
+    expect(promote(env, 'alpha', ...ARGS).exitCode).toBe(0);
+
+    expect(readNote(vaultDir, 'tools/alpha.md')).toBe(crlf(alphaWith(partnerKeys())));
   });
 
   test('refuses a note whose frontmatter is not written one key to a line', () => {
@@ -471,6 +509,22 @@ describe('the move log', () => {
         '- 2026-12-02 · [[alpha|Alpha]] · catalogued → implemented · ada · `path:/usr/lib/alpha`\n' +
         '- 2026-12-02 · [[beta|Beta (b)]] · catalogued → implemented · ada · ``` config:`a``b` ```\n',
     );
+  });
+});
+
+describe('a move log in the way', () => {
+  test('is refused, and the note is left as it was', () => {
+    const { repo, vaultDir, env } = makeGitVault();
+    fs.mkdirSync(path.join(vaultDir, 'log.md'));
+    const before = repoFiles(repo);
+
+    const result = promote(env, 'alpha', ...ARGS);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('promote refused: log.md cannot be read');
+    expect(result.stderr).toContain('Nothing was written.');
+    expect(repoFiles(repo)).toEqual(before);
+    expect(fs.readdirSync(path.join(vaultDir, 'tools')).filter((name) => name.startsWith('.'))).toEqual([]);
   });
 });
 

@@ -68,7 +68,8 @@ function parseArgs(args: string[]): Args | { problem: string } {
     } else if (Object.hasOwn(VALUE_FLAGS, arg)) {
       const field = VALUE_FLAGS[arg as keyof typeof VALUE_FLAGS];
       const value = flags[index + 1];
-      if (value === undefined) return { problem: `${arg} needs a value.` };
+      // No value starts with `--`, so a flag there means the value was left out.
+      if (value === undefined || value.startsWith('--')) return { problem: `${arg} needs a value.` };
       if (parsed[field] !== undefined) return { problem: `${arg} is given more than once.` };
       parsed[field] = value;
       index += 1;
@@ -199,6 +200,9 @@ export function promote(args: string[], env: Env = process.env): CommandResult {
   if (!note.ok) return refuse(`${file.path} cannot be read: ${note.problem}.`);
   const value = (key: string) => note.note.entries.find((candidate) => candidate.key === key)?.value;
   const status = value('status');
+  if (status === 'retired') {
+    return refuse(`${tool.id} is retired, and promoting a retired tool again is not supported yet.`);
+  }
   if (status !== 'catalogued') {
     return refuse(`promote moves a catalogued tool to implemented, and ${tool.id} is ${typeof status === 'string' ? status : 'without a status'}.`);
   }
@@ -209,12 +213,19 @@ export function promote(args: string[], env: Env = process.env): CommandResult {
     if (!PRESENCES.includes(override as Presence)) return refuse(`${file.path}: presence must be standing or triggered.`);
     presence = override as Presence;
   } else {
-    presence = derivedPresence(tool.kind, readKindFamilies(snapshotDir).get(tool.kind) ?? null);
+    let families: Map<string, string>;
+    try {
+      families = readKindFamilies(snapshotDir);
+    } catch (error) {
+      return refuse(`${(error as Error).message}.`);
+    }
+    presence = derivedPresence(tool.kind, families.get(tool.kind) ?? null);
     if (presence === null) {
       return refuse(`the kind "${tool.kind}" of ${tool.id} has no family in the vocabulary, so its presence is not known. Set its presence on the note.`);
     }
   }
   const activity: FrontmatterChange[] = [];
+  const removed: string[] = [];
   if (presence === 'standing') {
     if (parsed.probe !== undefined && parsed.activeDeclared !== undefined) {
       return refuse(`${tool.id} is a standing tool, which has exactly one of probe and active_declared: give --probe or --active-declared, not both.`);
@@ -222,10 +233,15 @@ export function promote(args: string[], env: Env = process.env): CommandResult {
     if (parsed.probe === undefined && parsed.activeDeclared === undefined) {
       return refuse(`${tool.id} is a standing tool, which needs a probe or active_declared: give --probe or --active-declared.`);
     }
-    activity.push(
-      parsed.probe !== undefined ? entry('probe', parsed.probe) : { key: 'probe', entry: null },
-      parsed.activeDeclared !== undefined ? entry('active_declared', parsed.activeDeclared) : { key: 'active_declared', entry: null },
-    );
+    const [givenKey, otherKey] = parsed.probe !== undefined ? (['probe', 'active_declared'] as const) : (['active_declared', 'probe'] as const);
+    activity.push(entry(givenKey, (parsed.probe ?? parsed.activeDeclared) as string));
+    const stale = value(otherKey);
+    if (stale !== undefined) {
+      activity.push({ key: otherKey, entry: null });
+      removed.push(
+        `Removed ${otherKey} (${JSON.stringify(stale)}) from ${tool.id}: a standing tool has exactly one of probe and active_declared.\n`,
+      );
+    }
   } else if (parsed.probe !== undefined || parsed.activeDeclared !== undefined) {
     return refuse(`${tool.id} is a triggered tool, which takes neither a probe nor active_declared.`);
   }
@@ -236,7 +252,7 @@ export function promote(args: string[], env: Env = process.env): CommandResult {
     entry('invoke', parsed.invoke),
     entry('usable_by', partner.handle),
     entry('usable_on', date),
-    ...activity.filter((change) => change.entry !== null || value(change.key) !== undefined),
+    ...activity,
     entry('moved_by', partner.handle),
     entry('moved_on', date),
     entry('moved_from', 'catalogued'),
@@ -251,7 +267,12 @@ export function promote(args: string[], env: Env = process.env): CommandResult {
     return refuse(`${file.path} would fail the tool note schema:\n${issues.join('\n')}`);
   }
 
-  const log = readMoveLog(vault);
+  let log: string | null;
+  try {
+    log = readMoveLog(vault);
+  } catch (error) {
+    return refuse(`${MOVE_LOG_FILE} cannot be read: ${(error as Error).message}.`);
+  }
   const line = moveLogLine(date, tool, 'catalogued', 'implemented', partner.handle, evidence);
   const logText = log === null ? `${MOVE_LOG_HEADING}${line}\n` : `${log}${log === '' || log.endsWith('\n') ? '' : '\n'}${line}\n`;
 
@@ -266,6 +287,7 @@ export function promote(args: string[], env: Env = process.env): CommandResult {
     stdout:
       `Promoted ${tool.id} from catalogued to implemented, as ${partner.handle}.\n` +
       `Wrote ${file.path} and ${MOVE_LOG_FILE} in ${vault}.\n` +
+      removed.join('') +
       'Findable, available and invokable were not checked: the tool reads as "not checked" until the health check runs.\n' +
       'Nothing is committed for you: review the change and commit it.\n',
     stderr: '',
