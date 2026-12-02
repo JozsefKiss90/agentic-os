@@ -185,30 +185,51 @@ delete them.
 - Do not delete anything `knip` flags under `app/` or `engine/routes/` without
   checking for a Next.js file-path consumer.
 
-### Results (done 2026-12-02): nothing to delete
+### Results (done 2026-12-02)
 
-`npx knip` found **no unused files and no unused dependencies**. It flagged 22
-unused exports and 7 unused exported types, and every one of them is still used
-inside its own file (checked with `grep -w` for each symbol). They are exports
-that nothing imports, not dead code. Removing the `export` keyword would change
-no branch, no complexity score and no package edge, so this phase changes no
-code:
+Nothing to delete. Of the three tools the `ecc:refactor-cleaner` agent uses,
+`npx knip` and `npx depcheck` were run. `ts-prune` was not, because knip's
+unused-exports check covers the same ground.
 
-- `*_USAGE` in the ten command modules: one convention across all commands;
-  keep it.
-- `parseMatrix` (`engine/read/matrix.ts:181`), `judgePrune`
-  (`engine/commands/prune.ts:131`) and `summarise`
-  (`engine/routes/summary.ts:55`) are pure functions behind file-reading
-  wrappers. Phases 4–5 need them as seams for characterization tests; keep them
-  exported.
-- The types re-exported from `engine/translate/index.ts` are that module's
-  public surface; keep them.
-- The rest (internal constants such as `ROLE_CODES` and `MOVE_LOG_HEADING`,
-  `tests/fixture-git-vault.ts` `TODAY`/`PARTNERS`) are harmless. Un-exporting
-  them is churn with no effect on the primary goal.
+**knip** found no unused files and no unused dependencies. It flagged **30
+unused exports (in 22 files) and 15 unused exported types (in 7 files)**; its
+compact report counts files in its headers, not symbols. Each one is an export
+that nothing imports, not dead code. Checked with `grep -w` per symbol: every
+flagged export is still used inside its own file. The exception is the 7 types
+in `engine/translate/index.ts:23-30`, which that file only re-exports.
+Removing the `export` keyword changes no branch, no complexity score and no
+package edge, so this phase changes no code. Tiers, as `refactor-clean` sorts
+them:
 
-knip's one other finding, the unlisted dependency `postcss-load-config`, comes
-from a JSDoc type comment in `postcss.config.mjs`. It is not an engine issue.
+- **CAUTION, keep:** `summarise` (`engine/routes/summary.ts:55`) and
+  `RouteRefusal` (`engine/routes/answer.ts:5`) are in `engine/routes/`.
+- **SAFE to un-export, kept on purpose:**
+  - `*_USAGE` in the ten `engine/commands/*.ts` modules: one convention
+    across every command.
+  - `parseMatrix` (`engine/read/matrix.ts:181`): the pure function under
+    Phase 5's split, and its seam for characterization tests.
+  - `judgePrune` (`engine/commands/prune.ts:131`): a pure function behind a
+    file-reading wrapper, testable without a vault. No test imports it yet.
+  - The types re-exported from `engine/translate/index.ts:23-30`: that
+    module's public surface.
+- **SAFE, not worth the churn:**
+  - internal constants such as `ROLE_CODES` (`engine/read/matrix.ts:24`) and
+    `MOVE_LOG_HEADING` (`engine/note/move-log.ts:6`)
+  - helpers such as `codeSpan` (`engine/note/move-log.ts:9`) and `vaultStamp`
+    (`engine/read/cache.ts:36`)
+  - the schemas `snapshotRecordSchema` and `toolStateEntrySchema`
+  - `TODAY`/`PARTNERS` (`tests/fixture-git-vault.ts:11,14`)
+
+  Un-exporting them does nothing for the primary goal.
+
+knip's only other finding is the unlisted dependency `postcss-load-config`. It
+comes from the JSDoc type comment at `postcss.config.mjs:1`, not from the
+engine.
+
+**depcheck** reports 3 unused devDependencies: `autoprefixer`, `postcss` and
+`@types/react-dom`. All three are false positives. `autoprefixer` is a plugin
+key in `postcss.config.mjs`, `postcss` is its peer through Next.js, and
+`@types/react-dom` types `react-dom`. Keep them.
 
 The test count stays at 1,400.
 
