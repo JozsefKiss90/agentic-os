@@ -10,7 +10,7 @@
 // A note must pass its schema first: normal form is defined on the keys and
 // values the schema allows, and lint reports a note that fails it as an error.
 import { isDeepStrictEqual } from 'node:util';
-import { type CommandResult, type Env, count } from '../core/command-result';
+import { type CommandResult, type Env, count, problemList, refuse as refuseFor, usage } from '../core/command-result';
 import { type TypedNoteFile, checkFrontmatter, frontmatterOf, parseNote, readTypedNoteFiles, vaultDir } from '../read';
 import { normaliseFrontmatter, readMeaning } from '../translate';
 import { writeFiles } from '../core/write-files';
@@ -29,7 +29,7 @@ function check(file: TypedNoteFile): Checked {
 }
 
 function refuse(problem: string): CommandResult {
-  return { exitCode: 1, stdout: '', stderr: `normalise refused: ${problem}\nNothing was written.\n` };
+  return refuseFor('normalise', problem);
 }
 
 /** Lists the notes that pass their schema and are not in normal form. Writes nothing. */
@@ -56,7 +56,7 @@ function list(notes: TypedNoteFile[]): CommandResult {
 export function normalise(args: string[], env: Env = process.env): CommandResult {
   const [id, unknown] = args;
   if (unknown !== undefined || id?.startsWith('-')) {
-    return { exitCode: 2, stdout: '', stderr: `normalise: it does not know "${unknown ?? id}".\n${NORMALISE_USAGE}\n` };
+    return usage('normalise', NORMALISE_USAGE, `it does not know "${unknown ?? id}".`);
   }
   const vault = vaultDir(env);
   const notes = readTypedNoteFiles(vault);
@@ -88,7 +88,7 @@ export function normalise(args: string[], env: Env = process.env): CommandResult
   return {
     exitCode: 0,
     stdout:
-      `Put ${file.path} into normal form:\n${checked.problems.map((problem) => `  - ${problem}`).join('\n')}\n` +
+      `Put ${file.path} into normal form:\n${problemList(checked.problems)}\n` +
       'Nothing is committed for you: review the change and commit it.\n',
     stderr: '',
   };

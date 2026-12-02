@@ -7,7 +7,7 @@
 // no command returns a tool to catalogued.
 //
 // Everything is read and checked before the first byte is written.
-import type { CommandResult, Env } from '../core/command-result';
+import { type CommandResult, type Env, problemList, type Refusable, refuse as refuseFor, usage } from '../core/command-result';
 import { moveLogLine } from '../note/move-log';
 import { MOVE_LOG_FILE, parseNote } from '../read';
 import type { FrontmatterChange } from '../translate';
@@ -17,11 +17,10 @@ import {
   parseFlags,
   partnerOf,
   readToolNoteAt,
-  refuse as refuseFor,
   removal,
   spliceToolNote,
+  type ToolNoteAt,
   today,
-  usage as usageFor,
   writeToolNote,
 } from './move';
 
@@ -31,8 +30,23 @@ function refuse(problem: string): CommandResult {
   return refuseFor('retire', problem);
 }
 
-/** The replacing tool's id as its note spells it, and its name; or why it cannot replace this one. */
-function replacingTool(vault: string, toolId: string, wanted: string): { id: string; name: string } | { problem: string } {
+/** The tool that replaces a retired one: its id as its note spells it, and its name. */
+type Replacement = { id: string; name: string };
+
+/** What the call asked for, once its shape is checked. */
+type RetireArgs = { id: string; reason: string | undefined; wanted: string | undefined };
+
+function retireArgs(args: string[]): Refusable<RetireArgs> {
+  const flags = parseFlags(args, ['--reason', '--replaced-by'], []);
+  if ('problem' in flags) return flags;
+  const [id, extra] = flags.positionals;
+  if (extra !== undefined) return { problem: `it does not know "${extra}".` };
+  if (id === undefined) return { problem: 'it needs the id of the tool to retire.' };
+  return { id, reason: flags.values.get('--reason')?.trim(), wanted: flags.values.get('--replaced-by') };
+}
+
+/** The replacing tool, or why it cannot replace this one. */
+function replacingTool(vault: string, toolId: string, wanted: string): Refusable<Replacement> {
   if (wanted.toLowerCase() === toolId.toLowerCase()) return { problem: `replaced_by: ${toolId} cannot replace itself` };
   const file = findToolNoteFile(vault, wanted);
   if (file === null) return { problem: `replaced_by: there is no tool ${wanted} in the vault` };
@@ -41,29 +55,34 @@ function replacingTool(vault: string, toolId: string, wanted: string): { id: str
   return { id: file.id, name: typeof name === 'string' ? name : file.id };
 }
 
+/** The reason and the replacing tool given, or every problem with them. */
+function retireValues(at: ToolNoteAt, { reason, wanted }: RetireArgs): { reason: string; replacedBy: Replacement | null } | { problems: string[] } {
+  const problems: string[] = [];
+  if (reason === undefined || reason === '') problems.push('retired_reason is missing: give --reason and why the tool is retired');
+  else if (/[\r\n]/.test(reason)) problems.push('retired_reason: must be on one line');
+  let replacedBy: Replacement | null = null;
+  if (wanted !== undefined) {
+    const found = replacingTool(at.vault, at.tool.id, wanted);
+    if ('problem' in found) problems.push(found.problem);
+    else replacedBy = found;
+  }
+  if (problems.length > 0) return { problems };
+  return { reason: reason as string, replacedBy };
+}
+
 export function retire(args: string[], env: Env = process.env): CommandResult {
-  const flags = parseFlags(args, ['--reason', '--replaced-by'], []);
-  if ('problem' in flags) return usageFor('retire', RETIRE_USAGE, flags.problem);
-  const [id, extra] = flags.positionals;
-  if (extra !== undefined) return usageFor('retire', RETIRE_USAGE, `it does not know "${extra}".`);
-  if (id === undefined) return usageFor('retire', RETIRE_USAGE, 'it needs the id of the tool to retire.');
+  const call = retireArgs(args);
+  if ('problem' in call) return usage('retire', RETIRE_USAGE, call.problem);
   const date = today(env);
   if (typeof date !== 'string') return refuse(date.problem);
 
-  const at = readToolNoteAt(env, id);
+  const at = readToolNoteAt(env, call.id);
   if ('problem' in at) return refuse(at.problem);
   const { tool, file } = at;
 
-  const problems: string[] = [];
-  const reason = flags.values.get('--reason')?.trim();
-  if (reason === undefined || reason === '') problems.push('retired_reason is missing: give --reason and why the tool is retired');
-  else if (/[\r\n]/.test(reason)) problems.push('retired_reason: must be on one line');
-  const wanted = flags.values.get('--replaced-by');
-  const replacement = wanted === undefined ? null : replacingTool(at.vault, tool.id, wanted);
-  if (replacement !== null && 'problem' in replacement) problems.push(replacement.problem);
-  if (problems.length > 0) {
-    return refuse(`${tool.id} cannot be retired with what was given:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`);
-  }
+  const values = retireValues(at, call);
+  if ('problems' in values) return refuse(`${tool.id} cannot be retired with what was given:\n${problemList(values.problems)}`);
+  const { reason, replacedBy } = values;
 
   const partner = partnerOf(at.vault, env);
   if ('problem' in partner) return refuse(partner.problem);
@@ -73,7 +92,6 @@ export function retire(args: string[], env: Env = process.env): CommandResult {
     return refuse(`retire moves an implemented tool to retired, and ${tool.id} is ${typeof status === 'string' ? status : 'without a status'}.`);
   }
 
-  const replacedBy = replacement as { id: string; name: string } | null;
   const replacedByChange: FrontmatterChange[] =
     replacedBy !== null ? [entry('replaced_by', replacedBy.id)] : at.value('replaced_by') !== undefined ? [removal('replaced_by')] : [];
   const spliced = spliceToolNote(at, [
@@ -81,7 +99,7 @@ export function retire(args: string[], env: Env = process.env): CommandResult {
     entry('moved_by', partner.handle),
     entry('moved_on', date),
     entry('moved_from', 'implemented'),
-    entry('retired_reason', reason as string),
+    entry('retired_reason', reason),
     ...replacedByChange,
   ]);
   if ('problem' in spliced) return refuse(spliced.problem);
@@ -92,7 +110,7 @@ export function retire(args: string[], env: Env = process.env): CommandResult {
     from: 'implemented',
     to: 'retired',
     handle: partner.handle,
-    note: reason as string,
+    note: reason,
     ...(replacedBy !== null ? { replacedBy } : {}),
   });
   const failed = writeToolNote('retire', at, spliced.source, line);

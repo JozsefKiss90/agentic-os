@@ -179,6 +179,18 @@ describe('presence', () => {
     expect(repoFiles(repo)).toEqual(before);
   });
 
+  test.each([
+    ['gamma', ['--probe', 'port:8080', '--active-declared', 'yes'], 'gamma is a standing tool, which has exactly one of probe and active_declared: give --probe or --active-declared, not both.'],
+    ['gamma', [], 'gamma is a standing tool, which needs a probe or active_declared: give --probe or --active-declared.'],
+    ['alpha', ['--probe', 'process:alpha'], 'alpha is a triggered tool, which takes neither a probe nor active_declared.'],
+  ])('the activity refusal for %s given %j says why in these words', (id, activity, message) => {
+    const { env } = makeGitVault({ rows: [row(), GAMMA] });
+
+    const result = promote(env, id, ...activity, ...ARGS);
+
+    expect(result.stderr).toBe(`promote refused: ${message}\nNothing was written.\n`);
+  });
+
   test('the presence override on the note wins over the kind family', () => {
     const { repo, vaultDir, env } = makeGitVault();
     writeNote(vaultDir, 'tools/alpha.md', ALPHA_BEFORE.replace('status: catalogued\n', 'status: catalogued\npresence: standing\n'));
@@ -225,6 +237,20 @@ describe('promote refuses a missing or malformed value, naming the key, and writ
     expect(result.stderr).toContain(message);
     expect(result.stderr).toContain('Nothing was written.');
     expect(repoFiles(repo)).toEqual(before);
+  });
+
+  test('the problems are listed one to a line, under the tool they stop', () => {
+    const { env } = makeGitVault();
+
+    const result = promote(env, 'alpha', '--evidence', 'nowhere');
+
+    expect(result.stderr).toBe(
+      'promote refused: alpha cannot be promoted with what was given:\n' +
+        '  - evidence: must start with path:, config: or url:\n' +
+        '  - invoke is missing: give the call after --, one argument per word\n' +
+        '  - usable_by and usable_on are missing: give --attest to attest that you have used the tool for real\n' +
+        'Nothing was written.\n',
+    );
   });
 
   test('every problem is named at once', () => {

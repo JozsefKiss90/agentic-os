@@ -12,7 +12,7 @@
 // It never writes to the move log: a prune is not a move. It commits nothing.
 import fs from 'node:fs';
 import path from 'node:path';
-import { type CommandResult, type Env, count } from '../core/command-result';
+import { type CommandResult, type Env, count, problemList, refuse as refuseFor, usage as usageFor } from '../core/command-result';
 import { type GeneratedNoteKind, stateHeld } from '../note/holds-state';
 import {
   FREE_NOTES_FOLDER,
@@ -154,11 +154,11 @@ export function judgePrune(matrix: Matrix, vault: string): PruneJudgement[] {
 }
 
 function refuse(problem: string): CommandResult {
-  return { exitCode: 1, stdout: '', stderr: `prune refused: ${problem}\nNothing was deleted.\n` };
+  return refuseFor('prune', problem, 'Nothing was deleted.');
 }
 
 function usage(problem: string): CommandResult {
-  return { exitCode: 2, stdout: '', stderr: `prune: ${problem}\n${PRUNE_USAGE}\n` };
+  return usageFor('prune', PRUNE_USAGE, problem);
 }
 
 /** prune with no id: the notes that qualify, and those outside the snapshot that do not. */
@@ -208,7 +208,7 @@ function pruneNamed(matrix: Matrix, vault: string, ids: readonly string[]): Comm
     failed.push(...stateHeld(note.kind, note.source));
     const from = links.linkersOf(note).filter((linker) => !going.has(linker));
     if (from.length > 0) failed.push(linkCondition(from));
-    if (failed.length > 0) problems.push(`${note.path} is kept, because:\n${failed.map((reason) => `  - ${reason}`).join('\n')}`);
+    if (failed.length > 0) problems.push(`${note.path} is kept, because:\n${problemList(failed)}`);
   }
   if (problems.length > 0) return refuse(problems.join('\n'));
 
@@ -243,7 +243,7 @@ export function prune(args: string[], env: Env = process.env): CommandResult {
   if (!read.ok) {
     return refuse(
       `the matrix snapshot of roadmap commit ${read.roadmapCommit} fails matrix validation, ` +
-        `with ${count(read.problems.length, 'problem')}:\n${read.problems.map((problem) => `  - ${problem}`).join('\n')}`,
+        `with ${count(read.problems.length, 'problem')}:\n${problemList(read.problems)}`,
     );
   }
   const vault = vaultDir(env);

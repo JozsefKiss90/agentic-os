@@ -133,6 +133,23 @@ describe('export-state', () => {
     expect(fs.readFileSync(out, 'utf8')).toBe(first);
   });
 
+  test('lists ten uncommitted changes and counts the rest', () => {
+    const { env, out, vaultDir } = vaultWithMoves();
+    const names = Array.from({ length: 11 }, (_, index) => `notes/draft-${String(index + 1).padStart(2, '0')}.md`);
+    for (const name of names) writeNote(vaultDir, name, '---\ntype: note\ntitle: Draft\n---\n');
+
+    const result = run(env, 'export-state', '--out', out);
+
+    expect(result.stderr).toMatch(/^export-state refused: the vault at .* has uncommitted changes, so no commit describes its notes:\n/);
+    expect(result.stderr.split('\n').slice(1)).toEqual([
+      ...names.slice(0, 10).map((name) => expect.stringMatching(new RegExp(`^  \\S.* .*${name}$`))),
+      '  and 1 more',
+      'Commit them first.',
+      'Nothing was written.',
+      '',
+    ]);
+  });
+
   test('refuses uncommitted changes in the vault, and writes nothing', () => {
     const { env, out, vaultDir } = vaultWithMoves();
     writeNote(vaultDir, 'notes/draft.md', '---\ntype: note\ntitle: Draft\n---\n');

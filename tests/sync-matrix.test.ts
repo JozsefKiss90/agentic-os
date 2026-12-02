@@ -85,6 +85,22 @@ describe('sync-matrix', () => {
     expect(fs.existsSync(snapshotDir)).toBe(false);
   });
 
+  test('lists ten uncommitted changes and counts the rest', () => {
+    const { checkout } = makeRoadmapCheckout();
+    const names = Array.from({ length: 12 }, (_, index) => `note-${String(index + 1).padStart(2, '0')}.txt`);
+    for (const name of names) fs.writeFileSync(path.join(checkout, name), 'not committed\n');
+
+    const result = syncMatrix(['--from', checkout], newSnapshotDir());
+
+    expect(result.stderr).toBe(
+      `sync-matrix refused: the roadmap checkout at ${checkout} has uncommitted changes, so no commit describes its files:\n` +
+        names.slice(0, 10).map((name) => `  ?? ${name}\n`).join('') +
+        '  and 2 more\n' +
+        'Commit or stash them, or take the snapshot from a clean worktree of the commit you want.\n' +
+        'Nothing was copied.\n',
+    );
+  });
+
   test('a refused run leaves an earlier snapshot exactly as it was', () => {
     const { checkout } = makeRoadmapCheckout();
     const snapshotDir = newSnapshotDir();

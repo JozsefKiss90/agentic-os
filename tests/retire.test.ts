@@ -116,6 +116,19 @@ describe('retire refuses, and writes nothing', () => {
     expect(repoFiles(repo)).toEqual(before);
   });
 
+  test('the problems are listed one to a line, under the tool they stop', () => {
+    const { env } = promotedAlpha();
+
+    const result = run(env, 'retire', 'alpha', '--replaced-by', 'zeta');
+
+    expect(result.stderr).toBe(
+      'retire refused: alpha cannot be retired with what was given:\n' +
+        '  - retired_reason is missing: give --reason and why the tool is retired\n' +
+        '  - replaced_by: there is no tool zeta in the vault\n' +
+        'Nothing was written.\n',
+    );
+  });
+
   test('a catalogued tool, which only promote moves', () => {
     const { repo, env } = makeGitVault({ rows: [row(), BETA] });
     const before = repoFiles(repo);

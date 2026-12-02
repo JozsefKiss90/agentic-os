@@ -485,6 +485,71 @@ change), not this phase.
   `generate` and `syncMatrix` (CC 22) and `exportState` (CC 17) are out of
   scope here; see "Not now".
 
+### Results (done 2026-12-02)
+
+**Gate decision.** S4 took option (a), chosen by the owner: option (a) on its
+own removes no branch (a shared type does not change the
+`if ('problem' in x) return refuse(…)` lines), and the CC targets were
+reachable without exceptions.
+
+**Characterization first.** Seven tests were added before any code moved,
+each pinning text the existing tests only checked with `toContain`:
+- `tests/promote.test.ts`: the exact refusals for both activities, neither on
+  a standing tool, and one on a triggered tool; and the exact problem list.
+- `tests/retire.test.ts`: the exact problem list.
+- `tests/sync-matrix.test.ts` and `tests/export-state.test.ts`: ten changed
+  paths listed, then "and N more".
+
+All seven passed against the old code.
+
+**S3.** `engine/commands/move.ts` now holds the activity rule that presence
+and promote shared by copy:
+- `Activity`, `ActivityChanges` and `ACTIVITY_KEYS`, moved from presence;
+- `activityProblems`, the shape checks on probe and `active_declared`;
+- `givenStandingActivity`, which takes the given activity, removes the other
+  one and refuses both;
+- `triggeredActivityProblem`.
+
+The two refusal texts differ only in "is" (promote) against "would be"
+(presence), so the helpers take that word as a `Tense`. Promote's own
+`activityChanges` replaced its inline standing/triggered block.
+
+**S4.** `Refusable<T> = T | { problem: string }` is in
+`engine/core/command-result.ts`, and the six `move.ts` helpers and the new
+command helpers return it. No result type in `engine/read/` or `engine/note/`
+changed. Retire's argument checks and value checks moved into `retireArgs` and
+`retireValues`, and the `replacement as …` cast is gone.
+
+**S5.** `refuse(command, problem, nothing = 'Nothing was written.')` and
+`usage(command, usageLine, problem)` moved from `move.ts` to
+`engine/core/command-result.ts`, not left in `move.ts` as written above.
+`generate`, `sync-matrix`, `prune` and `export-schemas` have no other reason to
+import the tool-note module. `sync-matrix` passes "Nothing was copied." and
+`prune` "Nothing was deleted.".
+- **Other commands now calling these helpers:** `export-state`, `generate`,
+  `normalise`, `prune`, `sync-matrix`, `lint`'s usage line, and
+  `export-schemas` (the same copy, not in S5's list).
+- **New helpers in the same file:** `problemList` (the "  - " lines, at every
+  site S5 listed) and `listedChanges`, which holds `LISTED_CHANGES` once.
+
+This also covers the constructor half of S7, for refusals and usage errors.
+
+| Function | CC |
+|---|---|
+| `promote` | 22 → **13** |
+| `retire` | 22 → **14** |
+| `presence` | 14 → **14** |
+| `retireValues` / `checkValues` / `presenceArgs` | 7 / 7 / 8 |
+| `givenStandingActivity` / `activityProblems` | 6 / 6 |
+
+**Checks:**
+- `tsc` is clean.
+- `vitest` reports 1,418 passed and 3 skipped: 1,411 plus the seven new tests.
+- No existing test was changed.
+- `npm run lint` reports 0 errors.
+- Archify (`.archify/code-analysis-20261202-220005`) has 18 diagnostics, down
+  from 20; the promote and retire complexity findings are gone.
+
 ---
 
 ## Phase 7: Verify

@@ -2,7 +2,7 @@
 // state file's shape. Only files whose bytes differ are written, so a second
 // run changes no byte. A test fails when the committed export is stale.
 import path from 'node:path';
-import { type CommandResult, type Env, count } from '../core/command-result';
+import { type CommandResult, type Env, count, usage } from '../core/command-result';
 import { readFileToReplace } from '../read/tool-state';
 import { JSON_SCHEMA_DIR, jsonSchemaFiles } from '../schema/json-schema';
 import { writeFiles } from '../core/write-files';
@@ -18,7 +18,7 @@ function exportDir(env: Env): string {
 }
 
 export function exportSchemas(args: string[], env: Env = process.env): CommandResult {
-  if (args.length > 0) return { exitCode: 2, stdout: '', stderr: `export-schemas: it does not know "${args[0]}".\n${EXPORT_SCHEMAS_USAGE}\n` };
+  if (args.length > 0) return usage('export-schemas', EXPORT_SCHEMAS_USAGE, `it does not know "${args[0]}".`);
   const dir = exportDir(env);
   const files = jsonSchemaFiles();
   const writes = files.filter((file) => readFileToReplace(path.join(dir, file.path)) !== file.content);

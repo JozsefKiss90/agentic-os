@@ -9,28 +9,30 @@
 //
 // The key is written by splice; everything is read and checked before the
 // first byte is written; the commit is left to the partner.
-import type { CommandResult, Env } from '../core/command-result';
+import { type CommandResult, type Env, problemList, type Refusable, refuse as refuseFor, usage as usageFor } from '../core/command-result';
 import type { Presence } from '../schema/presence';
-import type { FrontmatterChange } from '../translate';
 import {
+  ACTIVITY_KEYS,
+  type Activity,
+  type ActivityChanges,
+  activityGiven,
+  activityProblems,
   effectivePresence,
   entry,
+  givenStandingActivity,
   parseFlags,
   partnerOf,
   readToolNoteAt,
-  refuse as refuseFor,
   removal,
   schemaProblem,
   spliceToolNote,
   type ToolNoteAt,
-  usage as usageFor,
+  triggeredActivityProblem,
   writeToolNote,
 } from './move';
 
 export const PRESENCE_USAGE =
   'Usage: presence <id> standing|triggered|--clear [--probe <process:…|port:…|http:…|file:…> | --active-declared yes|no]';
-
-const ACTIVITY_KEYS = ['probe', 'active_declared'] as const;
 
 function refuse(problem: string): CommandResult {
   return refuseFor('presence', problem);
@@ -43,13 +45,7 @@ function usage(problem: string): CommandResult {
 /** What the call asked for, once its shape is checked. */
 type PresenceArgs = { id: string; value: string | undefined; activity: Activity };
 
-/** The activity given with the call: at most one of these is accepted. */
-type Activity = { probe: string | undefined; activeDeclared: string | undefined };
-
-/** The frontmatter changes the activity needs, and a line for each key removed. */
-type ActivityChanges = { changes: FrontmatterChange[]; removed: string[] };
-
-function presenceArgs(args: string[]): PresenceArgs | { problem: string } {
+function presenceArgs(args: string[]): Refusable<PresenceArgs> {
   const flags = parseFlags(args, ['--probe', '--active-declared'], ['--clear']);
   if ('problem' in flags) return flags;
   const [id, value, extra] = flags.positionals;
@@ -62,26 +58,16 @@ function presenceArgs(args: string[]): PresenceArgs | { problem: string } {
 }
 
 /** Every schema problem with the values given, before any file is read. */
-function valueProblems(value: string | undefined, { probe, activeDeclared }: Activity): string[] {
-  const problems: string[] = [];
-  if (value !== undefined && schemaProblem('presence', value) !== null) {
-    problems.push(`presence: must be standing or triggered, and "${value}" is neither`);
-  }
-  if (probe !== undefined) {
-    const problem = /[\r\n]/.test(probe) ? 'probe: must be on one line' : schemaProblem('probe', probe);
-    if (problem !== null) problems.push(problem);
-  }
-  if (activeDeclared !== undefined) {
-    const problem = schemaProblem('active_declared', activeDeclared);
-    if (problem !== null) problems.push(`${problem} (yes or no)`);
-  }
-  return problems;
+function valueProblems(value: string | undefined, activity: Activity): string[] {
+  const presenceProblem =
+    value !== undefined && schemaProblem('presence', value) !== null ? [`presence: must be standing or triggered, and "${value}" is neither`] : [];
+  return [...presenceProblem, ...activityProblems(activity)];
 }
 
 /** A triggered tool takes no activity: refuse one given, remove any the note holds. */
-function triggeredChanges(at: ToolNoteAt, given: boolean): ActivityChanges | { problem: string } {
+function triggeredChanges(at: ToolNoteAt, given: boolean): Refusable<ActivityChanges> {
   const id = at.tool.id;
-  if (given) return { problem: `${id} would be a triggered tool, which takes neither a probe nor active_declared.` };
+  if (given) return { problem: triggeredActivityProblem(id, 'would be') };
   const result: ActivityChanges = { changes: [], removed: [] };
   for (const key of ACTIVITY_KEYS) {
     const stale = at.value(key);
@@ -92,21 +78,12 @@ function triggeredChanges(at: ToolNoteAt, given: boolean): ActivityChanges | { p
   return result;
 }
 
-/** A standing tool given an activity takes it, and drops the other one if the note holds it. */
-function givenStandingChanges(at: ToolNoteAt, implemented: boolean, { probe, activeDeclared }: Activity): ActivityChanges | { problem: string } {
-  const id = at.tool.id;
-  if (!implemented) return { problem: `only an implemented tool takes a probe or active_declared, and ${id} is ${String(at.value('status'))}.` };
-  if (probe !== undefined && activeDeclared !== undefined) {
-    return { problem: `${id} would be a standing tool, which has exactly one of probe and active_declared: give --probe or --active-declared, not both.` };
+/** A standing tool given an activity takes it, if it is implemented. */
+function givenStandingChanges(at: ToolNoteAt, implemented: boolean, activity: Activity): Refusable<ActivityChanges> {
+  if (!implemented) {
+    return { problem: `only an implemented tool takes a probe or active_declared, and ${at.tool.id} is ${String(at.value('status'))}.` };
   }
-  const [givenKey, otherKey] = probe !== undefined ? (['probe', 'active_declared'] as const) : (['active_declared', 'probe'] as const);
-  const result: ActivityChanges = { changes: [entry(givenKey, (probe ?? activeDeclared) as string)], removed: [] };
-  const stale = at.value(otherKey);
-  if (stale !== undefined) {
-    result.changes.push(removal(otherKey));
-    result.removed.push(`Removed ${otherKey} (${JSON.stringify(stale)}) from ${id}: a standing tool has exactly one of probe and active_declared.\n`);
-  }
-  return result;
+  return givenStandingActivity(at, activity, 'would be');
 }
 
 /** An implemented standing tool given no activity must already hold exactly one. */
@@ -125,9 +102,9 @@ function heldStandingProblem(at: ToolNoteAt): { problem: string } | null {
 }
 
 /** The activity changes the tool's presence after the call needs. */
-function activityChanges(at: ToolNoteAt, after: Presence, activity: Activity): ActivityChanges | { problem: string } {
+function activityChanges(at: ToolNoteAt, after: Presence, activity: Activity): Refusable<ActivityChanges> {
   const implemented = at.value('status') === 'implemented';
-  const given = activity.probe !== undefined || activity.activeDeclared !== undefined;
+  const given = activityGiven(activity);
   if (after === 'triggered') return triggeredChanges(at, given);
   if (given) return givenStandingChanges(at, implemented, activity);
   const none: ActivityChanges = { changes: [], removed: [] };
@@ -153,7 +130,7 @@ export function presence(args: string[], env: Env = process.env): CommandResult 
 
   const problems = valueProblems(value, activity);
   if (problems.length > 0) {
-    return refuse(`the presence of ${id} cannot be set with what was given:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`);
+    return refuse(`the presence of ${id} cannot be set with what was given:\n${problemList(problems)}`);
   }
 
   const at = readToolNoteAt(env, id);

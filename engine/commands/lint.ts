@@ -2,7 +2,7 @@
 // grades what it reports: an error fails the run, a finding is advice and a
 // to-do count is the work ahead. It writes nothing, so it can run under
 // pre-commit and in continuous integration.
-import { type CommandResult, type Env, count } from '../core/command-result';
+import { type CommandResult, type Env, count, problemList, usage } from '../core/command-result';
 import {
   INDEX_FILE,
   MOVE_LOG_FILE,
@@ -382,7 +382,7 @@ function section(title: string, problems: LintProblem[]): string[] {
 }
 
 export function lint(args: string[], env: Env = process.env): CommandResult {
-  const wrongCall = (problem: string): CommandResult => ({ exitCode: 2, stdout: '', stderr: `lint: ${problem}\n${LINT_USAGE}\n` });
+  const wrongCall = (problem: string): CommandResult => usage('lint', LINT_USAGE, problem);
   const flags = parseFlags(args, ['--base', '--roadmap'], []);
   if ('problem' in flags) return wrongCall(flags.problem);
   const [unknown] = flags.positionals;
@@ -399,7 +399,7 @@ export function lint(args: string[], env: Env = process.env): CommandResult {
       stdout: '',
       stderr:
         `lint failed: the matrix snapshot of roadmap commit ${read.roadmapCommit} fails matrix validation:\n` +
-        `${read.problems.map((problem) => `  - ${problem}`).join('\n')}\n`,
+        `${problemList(read.problems)}\n`,
     };
   }
 

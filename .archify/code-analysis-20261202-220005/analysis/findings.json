@@ -1,0 +1,1792 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "revision": null,
+    "baseRevision": "ddd7fedba37f65e450f247b9b63ff844b09cf6fc",
+    "sourceKind": "working-tree",
+    "root": ".",
+    "url": null,
+    "language": "ts",
+    "adapter": "typescript@5.9.3",
+    "adapterRevision": 30,
+    "snapshotId": "2b73f8ed182b5fa2d3c2907476dcb8824278d2849fd5b8ae0572f0d4d0c8eb33"
+  },
+  "rules": [
+    "coupling/import-cycle",
+    "coupling/cycle",
+    "coupling/hub",
+    "coupling/concentration",
+    "coupling/internal-leak",
+    "complexity/function"
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 2,
+    "info": 16,
+    "suppressed": 0
+  },
+  "analysis": {
+    "analyzer": {
+      "name": "@archify/code-analysis",
+      "version": "0.1.0-dev.1"
+    },
+    "language": "ts",
+    "adapter": "typescript@5.9.3",
+    "adapterRevision": 30,
+    "configDigest": "ff79b43b843c6f3e0ad30f55b608f4af3230ebf9914d9b06602eab56ee3d06b7",
+    "ruleVersions": {
+      "complexity/function": 1,
+      "coupling/concentration": 1,
+      "coupling/cycle": 2,
+      "coupling/hub": 1,
+      "coupling/import-cycle": 3,
+      "coupling/internal-leak": 1
+    },
+    "tsProjects": [
+      {
+        "config": "tsconfig.json",
+        "optionsDigest": "9ec5534df478ed569851e3a3244e0ed65ecf611e91d1aeeba59bba94891f2521",
+        "selectionDigest": "3efd706d2c7277c7bf4cdd7af80525cf329715d976687f591dbd2c545cf4f240",
+        "files": [
+          "app/api/notes/[id]/route.ts",
+          "app/api/summary/route.ts",
+          "app/layout.tsx",
+          "app/page.tsx",
+          "engine/bin.ts",
+          "engine/cli.ts",
+          "engine/commands/export-schemas.ts",
+          "engine/commands/export-state.ts",
+          "engine/commands/generate.ts",
+          "engine/commands/lint-moves.ts",
+          "engine/commands/lint-roadmap.ts",
+          "engine/commands/lint.ts",
+          "engine/commands/move.ts",
+          "engine/commands/normalise.ts",
+          "engine/commands/presence.ts",
+          "engine/commands/promote.ts",
+          "engine/commands/prune.ts",
+          "engine/commands/retire.ts",
+          "engine/commands/sync-matrix.ts",
+          "engine/core/command-result.ts",
+          "engine/core/git.ts",
+          "engine/core/write-files.ts",
+          "engine/note/holds-state.ts",
+          "engine/note/links.ts",
+          "engine/note/move-log.ts",
+          "engine/note/place-notes.ts",
+          "engine/note/text.ts",
+          "engine/note/tool-note.ts",
+          "engine/note/tool-state.ts",
+          "engine/note/vault-notes.ts",
+          "engine/note/wanted-note.ts",
+          "engine/read/cache.ts",
+          "engine/read/csv.ts",
+          "engine/read/index.ts",
+          "engine/read/kind-families.ts",
+          "engine/read/matrix-snapshot.ts",
+          "engine/read/matrix.ts",
+          "engine/read/move-log.ts",
+          "engine/read/note.ts",
+          "engine/read/partners.ts",
+          "engine/read/tool-state.ts",
+          "engine/read/vault-notes.ts",
+          "engine/read/vault.ts",
+          "engine/routes/answer.ts",
+          "engine/routes/note.ts",
+          "engine/routes/summary.ts",
+          "engine/schema/free-note.ts",
+          "engine/schema/json-schema.ts",
+          "engine/schema/normal-form.ts",
+          "engine/schema/partners.ts",
+          "engine/schema/place-notes.ts",
+          "engine/schema/presence.ts",
+          "engine/schema/tool-note-status.ts",
+          "engine/schema/tool-note.ts",
+          "engine/schema/tool-state.ts",
+          "engine/translate/body-splice.ts",
+          "engine/translate/feature-list.ts",
+          "engine/translate/frontmatter-splice.ts",
+          "engine/translate/index.ts",
+          "engine/translate/meaning.ts",
+          "engine/translate/normal-form.ts",
+          "engine/translate/pipeline.ts",
+          "engine/translate/wikilinks.ts",
+          "tailwind.config.ts",
+          "tests/body-splice.test.ts",
+          "tests/committed-snapshot-vault.test.ts",
+          "tests/committed-snapshot.test.ts",
+          "tests/export-state.test.ts",
+          "tests/feature-list.test.ts",
+          "tests/fixture-git-vault.ts",
+          "tests/fixture-roadmap.ts",
+          "tests/fixture-vault.ts",
+          "tests/frontmatter-splice.property.test.ts",
+          "tests/generate-places.test.ts",
+          "tests/generate.test.ts",
+          "tests/git-environment.test.ts",
+          "tests/json-schema-export.test.ts",
+          "tests/lint-moves.test.ts",
+          "tests/lint-roadmap.test.ts",
+          "tests/lint.test.ts",
+          "tests/matrix-read.test.ts",
+          "tests/matrix-snapshot-read.test.ts",
+          "tests/normal-form.property.test.ts",
+          "tests/normal-form.test.ts",
+          "tests/note-arbitrary.ts",
+          "tests/obsidian-help-corpus.test.ts",
+          "tests/place-note-schema.test.ts",
+          "tests/pre-commit.test.ts",
+          "tests/presence.test.ts",
+          "tests/promote.test.ts",
+          "tests/prune.test.ts",
+          "tests/read-cache.test.ts",
+          "tests/read-module.test.ts",
+          "tests/retire.test.ts",
+          "tests/round-trip.property.test.ts",
+          "tests/routes.test.ts",
+          "tests/sync-matrix.test.ts",
+          "tests/tool-note-schema.test.ts",
+          "tests/translate.test.ts",
+          "tests/write-files.test.ts"
+        ],
+        "members": [
+          "app/api/notes/[id]/route.ts",
+          "app/api/summary/route.ts",
+          "app/layout.tsx",
+          "app/page.tsx",
+          "engine/bin.ts",
+          "engine/cli.ts",
+          "engine/commands/export-schemas.ts",
+          "engine/commands/export-state.ts",
+          "engine/commands/generate.ts",
+          "engine/commands/lint-moves.ts",
+          "engine/commands/lint-roadmap.ts",
+          "engine/commands/lint.ts",
+          "engine/commands/move.ts",
+          "engine/commands/normalise.ts",
+          "engine/commands/presence.ts",
+          "engine/commands/promote.ts",
+          "engine/commands/prune.ts",
+          "engine/commands/retire.ts",
+          "engine/commands/sync-matrix.ts",
+          "engine/core/command-result.ts",
+          "engine/core/git.ts",
+          "engine/core/write-files.ts",
+          "engine/note/holds-state.ts",
+          "engine/note/links.ts",
+          "engine/note/move-log.ts",
+          "engine/note/place-notes.ts",
+          "engine/note/text.ts",
+          "engine/note/tool-note.ts",
+          "engine/note/tool-state.ts",
+          "engine/note/vault-notes.ts",
+          "engine/note/wanted-note.ts",
+          "engine/read/cache.ts",
+          "engine/read/csv.ts",
+          "engine/read/index.ts",
+          "engine/read/kind-families.ts",
+          "engine/read/matrix-snapshot.ts",
+          "engine/read/matrix.ts",
+          "engine/read/move-log.ts",
+          "engine/read/note.ts",
+          "engine/read/partners.ts",
+          "engine/read/tool-state.ts",
+          "engine/read/vault-notes.ts",
+          "engine/read/vault.ts",
+          "engine/routes/answer.ts",
+          "engine/routes/note.ts",
+          "engine/routes/summary.ts",
+          "engine/schema/free-note.ts",
+          "engine/schema/json-schema.ts",
+          "engine/schema/normal-form.ts",
+          "engine/schema/partners.ts",
+          "engine/schema/place-notes.ts",
+          "engine/schema/presence.ts",
+          "engine/schema/tool-note-status.ts",
+          "engine/schema/tool-note.ts",
+          "engine/schema/tool-state.ts",
+          "engine/translate/body-splice.ts",
+          "engine/translate/feature-list.ts",
+          "engine/translate/frontmatter-splice.ts",
+          "engine/translate/index.ts",
+          "engine/translate/meaning.ts",
+          "engine/translate/normal-form.ts",
+          "engine/translate/pipeline.ts",
+          "engine/translate/wikilinks.ts",
+          "tailwind.config.ts",
+          "tests/body-splice.test.ts",
+          "tests/committed-snapshot-vault.test.ts",
+          "tests/committed-snapshot.test.ts",
+          "tests/export-state.test.ts",
+          "tests/feature-list.test.ts",
+          "tests/fixture-git-vault.ts",
+          "tests/fixture-roadmap.ts",
+          "tests/fixture-vault.ts",
+          "tests/frontmatter-splice.property.test.ts",
+          "tests/generate-places.test.ts",
+          "tests/generate.test.ts",
+          "tests/git-environment.test.ts",
+          "tests/json-schema-export.test.ts",
+          "tests/lint-moves.test.ts",
+          "tests/lint-roadmap.test.ts",
+          "tests/lint.test.ts",
+          "tests/matrix-read.test.ts",
+          "tests/matrix-snapshot-read.test.ts",
+          "tests/normal-form.property.test.ts",
+          "tests/normal-form.test.ts",
+          "tests/note-arbitrary.ts",
+          "tests/obsidian-help-corpus.test.ts",
+          "tests/place-note-schema.test.ts",
+          "tests/pre-commit.test.ts",
+          "tests/presence.test.ts",
+          "tests/promote.test.ts",
+          "tests/prune.test.ts",
+          "tests/read-cache.test.ts",
+          "tests/read-module.test.ts",
+          "tests/retire.test.ts",
+          "tests/round-trip.property.test.ts",
+          "tests/routes.test.ts",
+          "tests/sync-matrix.test.ts",
+          "tests/tool-note-schema.test.ts",
+          "tests/translate.test.ts",
+          "tests/write-files.test.ts"
+        ],
+        "sdkIndex": 0,
+        "sdkVersion": "5.9.3"
+      },
+      {
+        "config": null,
+        "optionsDigest": "9167281fd736d5b33fbf5d47ebaf96e43bc05c1e45b269faf80a3020c23a13fd",
+        "files": [
+          "next.config.mjs",
+          "postcss.config.mjs",
+          "vitest.config.mts"
+        ],
+        "members": [
+          "next.config.mjs",
+          "postcss.config.mjs",
+          "vitest.config.mts"
+        ],
+        "sdkIndex": 0,
+        "sdkVersion": "5.9.3"
+      }
+    ],
+    "tsSdks": [
+      {
+        "version": "5.9.3",
+        "source": "bundled",
+        "status": "fallback",
+        "packagePath": null
+      }
+    ],
+    "coverage": {
+      "files": 66,
+      "excludedRoles": [
+        "generated",
+        "test"
+      ],
+      "parseErrors": []
+    }
+  },
+  "diagnostics": [
+    {
+      "id": "COMP-93d7be4de8a9",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "exportState in engine/commands/export-state.ts has cyclomatic complexity 16 (60 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "engine/commands/export-state.ts",
+        "function": "exportState",
+        "line": 34,
+        "endLine": 93
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 16,
+        "nesting": 1,
+        "deepestLine": 36,
+        "length": 60
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "engine/commands/export-state.ts"
+        ],
+        "lines": [
+          34,
+          93
+        ],
+        "sha256": "85f4b83ca040dca4421e0cdf12ee74f1a61f1e3beb54badb38b6d57478e3241a"
+      }
+    },
+    {
+      "id": "COMP-09cb745cde64",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "generate in engine/commands/generate.ts has cyclomatic complexity 22 (70 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "engine/commands/generate.ts",
+        "function": "generate",
+        "line": 221,
+        "endLine": 290
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 22,
+        "nesting": 2,
+        "deepestLine": 246,
+        "length": 70
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "engine/commands/generate.ts"
+        ],
+        "lines": [
+          221,
+          290
+        ],
+        "sha256": "b6ccb91bd5943605a18f48e642d183a2b8de58b494b783e448e5ee7be2c58739"
+      }
+    },
+    {
+      "id": "COMP-007d2268f0f9",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "syncMatrix in engine/commands/sync-matrix.ts has cyclomatic complexity 21 (115 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "engine/commands/sync-matrix.ts",
+        "function": "syncMatrix",
+        "line": 115,
+        "endLine": 229
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 21,
+        "nesting": 2,
+        "deepestLine": 155,
+        "length": 115
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "engine/commands/sync-matrix.ts"
+        ],
+        "lines": [
+          115,
+          229
+        ],
+        "sha256": "bcb93f6fcf99cf63620ad55c97657af5524f62ed59e350e7c4df85ab90728b72"
+      }
+    },
+    {
+      "id": "COMP-8cd77f8df560",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "parseNote in engine/read/note.ts has cyclomatic complexity 17 (47 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "engine/read/note.ts",
+        "function": "parseNote",
+        "line": 71,
+        "endLine": 117
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 17,
+        "nesting": 4,
+        "deepestLine": 103,
+        "length": 47
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "engine/read/note.ts"
+        ],
+        "lines": [
+          71,
+          117
+        ],
+        "sha256": "c1f29614d998965257b29faadbc44d88b6f997acc6d4e682cb71261ce3ac503e"
+      }
+    },
+    {
+      "id": "COMP-b0acc7ebeeb2",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "spliceBodyEdit in engine/translate/body-splice.ts has cyclomatic complexity 16 (27 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "engine/translate/body-splice.ts",
+        "function": "spliceBodyEdit",
+        "line": 41,
+        "endLine": 67
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 16,
+        "nesting": 1,
+        "deepestLine": 43,
+        "length": 27
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "engine/translate/body-splice.ts"
+        ],
+        "lines": [
+          41,
+          67
+        ],
+        "sha256": "f8ba59b135f4285e482e99ec850b6204953d866146dea1ba037cefec94e37905"
+      }
+    },
+    {
+      "id": "COMP-9383ce06c346",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "rejectedConstruct in engine/translate/feature-list.ts has cyclomatic complexity 22 (32 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "engine/translate/feature-list.ts",
+        "function": "rejectedConstruct",
+        "line": 85,
+        "endLine": 116
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 22,
+        "nesting": 2,
+        "deepestLine": 89,
+        "length": 32
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "engine/translate/feature-list.ts"
+        ],
+        "lines": [
+          85,
+          116
+        ],
+        "sha256": "bb01e961ae74069f2ffa0192a33349c80b9b4132a0344f889efc10d32d75f19b"
+      }
+    },
+    {
+      "id": "COMP-1614868d4c66",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "spliceFrontmatter in engine/translate/frontmatter-splice.ts has cyclomatic complexity 21 (56 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "engine/translate/frontmatter-splice.ts",
+        "function": "spliceFrontmatter",
+        "line": 51,
+        "endLine": 106
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 21,
+        "nesting": 2,
+        "deepestLine": 55,
+        "length": 56
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "engine/translate/frontmatter-splice.ts"
+        ],
+        "lines": [
+          51,
+          106
+        ],
+        "sha256": "bae48245ceaba24d1fb1c26b9b1869f5b1e612d3696c4a2f29b3e523c8bee21e"
+      }
+    },
+    {
+      "id": "COMP-cf134c24d98e",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "label in engine/translate/meaning.ts has cyclomatic complexity 19 (23 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "engine/translate/meaning.ts",
+        "function": "label",
+        "line": 39,
+        "endLine": 61
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 19,
+        "nesting": 1,
+        "deepestLine": 40,
+        "length": 23
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "engine/translate/meaning.ts"
+        ],
+        "lines": [
+          39,
+          61
+        ],
+        "sha256": "3de88fc188a4311da177eba33dc2195ec7ce1797a89f3fd9cd56a7e7f1be551b"
+      }
+    },
+    {
+      "id": "COUP-2d6b1af34ff4",
+      "code": "coupling/concentration",
+      "dimension": "coupling",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "engine/commands: it holds 42% of the analyzed source lines (2450 of 5872, in 13 files). This is a static fact about where the project is concentrated, not proof that the module should be split.",
+      "subject": {
+        "module": "engine-commands"
+      },
+      "evidence": {
+        "reasons": [
+          "size"
+        ],
+        "size": {
+          "loc": 2450,
+          "totalLoc": 5872,
+          "files": 13,
+          "share": 0.42
+        },
+        "threshold": {
+          "reachShare": 0.5,
+          "sizeShare": 0.4,
+          "minModules": 6
+        }
+      },
+      "supportedFixes": [
+        "list the reasons this module changes; parts that change for different reasons are candidates to separate",
+        "if this concentration is intended (a shared kernel, one cohesive responsibility), accept the finding with that reason"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "engine/commands/export-schemas.ts",
+          "engine/commands/export-state.ts",
+          "engine/commands/generate.ts",
+          "engine/commands/lint-moves.ts",
+          "engine/commands/lint-roadmap.ts",
+          "engine/commands/lint.ts",
+          "engine/commands/move.ts",
+          "engine/commands/normalise.ts",
+          "engine/commands/presence.ts",
+          "engine/commands/promote.ts",
+          "engine/commands/prune.ts",
+          "engine/commands/retire.ts",
+          "engine/commands/sync-matrix.ts"
+        ],
+        "sha256": "7e7db436bb305ae15a648e23378a19bbd3b42e8fd65d5f1eb8dee88806cb1210"
+      }
+    },
+    {
+      "id": "COUP-dc43365dbf15",
+      "code": "coupling/concentration",
+      "dimension": "coupling",
+      "severity": "info",
+      "confidence": 1,
+      "message": "engine/core: 7 of the other 12 modules depend on it directly or through other modules (58%). It depends on no other module, the usual shape of a shared kernel: keep it small and stable.",
+      "subject": {
+        "module": "engine-core"
+      },
+      "evidence": {
+        "reasons": [
+          "reach"
+        ],
+        "reach": {
+          "dependents": 7,
+          "direct": 4,
+          "dependencies": 0,
+          "modules": 12,
+          "share": 0.58,
+          "sample": [
+            "app-api",
+            "engine",
+            "engine-commands",
+            "engine-note",
+            "engine-read",
+            "engine-routes",
+            "engine-translate"
+          ]
+        },
+        "threshold": {
+          "reachShare": 0.5,
+          "sizeShare": 0.4,
+          "minModules": 6
+        }
+      },
+      "supportedFixes": [
+        "keep what dependents use small and stable: every change to it has to be checked against all of them",
+        "check whether most dependents need everything in it; a part only one or two modules use can live next to them",
+        "if this concentration is intended (a shared kernel, one cohesive responsibility), accept the finding with that reason"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "engine/core/command-result.ts",
+          "engine/core/git.ts",
+          "engine/core/write-files.ts"
+        ],
+        "sha256": "b191f76d5eab38fc159d8850ff56ab0f53f347412078e7e96777adb1412072c6"
+      }
+    },
+    {
+      "id": "COUP-f42a93032b3f",
+      "code": "coupling/concentration",
+      "dimension": "coupling",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "engine/read: 6 of the other 12 modules depend on it directly or through other modules (50%). This is a static fact about where the project is concentrated, not proof that the module should be split.",
+      "subject": {
+        "module": "engine-read"
+      },
+      "evidence": {
+        "reasons": [
+          "reach"
+        ],
+        "reach": {
+          "dependents": 6,
+          "direct": 4,
+          "dependencies": 2,
+          "modules": 12,
+          "share": 0.5,
+          "sample": [
+            "app-api",
+            "engine",
+            "engine-commands",
+            "engine-note",
+            "engine-routes",
+            "engine-translate"
+          ]
+        },
+        "threshold": {
+          "reachShare": 0.5,
+          "sizeShare": 0.4,
+          "minModules": 6
+        }
+      },
+      "supportedFixes": [
+        "keep what dependents use small and stable: every change to it has to be checked against all of them",
+        "check whether most dependents need everything in it; a part only one or two modules use can live next to them",
+        "if this concentration is intended (a shared kernel, one cohesive responsibility), accept the finding with that reason"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "engine/read/cache.ts",
+          "engine/read/csv.ts",
+          "engine/read/index.ts",
+          "engine/read/kind-families.ts",
+          "engine/read/matrix-snapshot.ts",
+          "engine/read/matrix.ts",
+          "engine/read/move-log.ts",
+          "engine/read/note.ts",
+          "engine/read/partners.ts",
+          "engine/read/tool-state.ts",
+          "engine/read/vault-notes.ts",
+          "engine/read/vault.ts"
+        ],
+        "sha256": "1d5761000a98bb3d7cacb8cb34999765f4b2dee5a6cbae40007857a168411ad1"
+      }
+    },
+    {
+      "id": "COUP-913385f309fb",
+      "code": "coupling/concentration",
+      "dimension": "coupling",
+      "severity": "info",
+      "confidence": 1,
+      "message": "engine/schema: 7 of the other 12 modules depend on it directly or through other modules (58%). It depends on no other module, the usual shape of a shared kernel: keep it small and stable.",
+      "subject": {
+        "module": "engine-schema"
+      },
+      "evidence": {
+        "reasons": [
+          "reach"
+        ],
+        "reach": {
+          "dependents": 7,
+          "direct": 5,
+          "dependencies": 0,
+          "modules": 12,
+          "share": 0.58,
+          "sample": [
+            "app-api",
+            "engine",
+            "engine-commands",
+            "engine-note",
+            "engine-read",
+            "engine-routes",
+            "engine-translate"
+          ]
+        },
+        "threshold": {
+          "reachShare": 0.5,
+          "sizeShare": 0.4,
+          "minModules": 6
+        }
+      },
+      "supportedFixes": [
+        "keep what dependents use small and stable: every change to it has to be checked against all of them",
+        "check whether most dependents need everything in it; a part only one or two modules use can live next to them",
+        "if this concentration is intended (a shared kernel, one cohesive responsibility), accept the finding with that reason"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "engine/schema/free-note.ts",
+          "engine/schema/json-schema.ts",
+          "engine/schema/normal-form.ts",
+          "engine/schema/partners.ts",
+          "engine/schema/place-notes.ts",
+          "engine/schema/presence.ts",
+          "engine/schema/tool-note-status.ts",
+          "engine/schema/tool-note.ts",
+          "engine/schema/tool-state.ts"
+        ],
+        "sha256": "b340d40f41a54752e997b26fd217c1878d4d43e8b6282003164a18b196cb19ed"
+      }
+    },
+    {
+      "id": "COUP-c7e6b1294a65",
+      "code": "coupling/internal-leak",
+      "dimension": "coupling",
+      "severity": "info",
+      "confidence": 1,
+      "message": "engine/commands has no entry file: 2 modules import 10 of its 13 files directly (11 imports).",
+      "subject": {
+        "module": "engine-commands"
+      },
+      "evidence": {
+        "entries": [],
+        "entrySource": "none",
+        "internalFiles": [
+          "engine/commands/export-schemas.ts",
+          "engine/commands/export-state.ts",
+          "engine/commands/generate.ts",
+          "engine/commands/lint.ts",
+          "engine/commands/normalise.ts",
+          "engine/commands/presence.ts",
+          "engine/commands/promote.ts",
+          "engine/commands/prune.ts",
+          "engine/commands/retire.ts",
+          "engine/commands/sync-matrix.ts"
+        ],
+        "moduleFiles": 13,
+        "consumers": [
+          "engine",
+          "engine-routes"
+        ],
+        "viaEntry": 0,
+        "totalImports": 11,
+        "files": [
+          "engine/cli.ts",
+          "engine/routes/summary.ts"
+        ],
+        "imports": [
+          {
+            "file": "engine/cli.ts",
+            "line": 4,
+            "to": "engine/commands/generate.ts"
+          },
+          {
+            "file": "engine/cli.ts",
+            "line": 5,
+            "to": "engine/commands/lint.ts"
+          },
+          {
+            "file": "engine/cli.ts",
+            "line": 6,
+            "to": "engine/commands/sync-matrix.ts"
+          },
+          {
+            "file": "engine/cli.ts",
+            "line": 7,
+            "to": "engine/commands/promote.ts"
+          },
+          {
+            "file": "engine/cli.ts",
+            "line": 8,
+            "to": "engine/commands/retire.ts"
+          },
+          {
+            "file": "engine/cli.ts",
+            "line": 9,
+            "to": "engine/commands/presence.ts"
+          },
+          {
+            "file": "engine/cli.ts",
+            "line": 10,
+            "to": "engine/commands/normalise.ts"
+          },
+          {
+            "file": "engine/cli.ts",
+            "line": 11,
+            "to": "engine/commands/prune.ts"
+          },
+          {
+            "file": "engine/cli.ts",
+            "line": 12,
+            "to": "engine/commands/export-state.ts"
+          },
+          {
+            "file": "engine/cli.ts",
+            "line": 13,
+            "to": "engine/commands/export-schemas.ts"
+          },
+          {
+            "file": "engine/routes/summary.ts",
+            "line": 8,
+            "to": "engine/commands/lint.ts"
+          }
+        ],
+        "threshold": {
+          "minFiles": 3
+        }
+      },
+      "supportedFixes": [
+        "add an entry file to engine/commands that re-exports what other modules use, and import from it",
+        "if deep imports are the project convention, set rules.coupling.internalLeak.entries or ignore the rule in the analysis config"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "engine/cli.ts",
+          "engine/commands/export-schemas.ts",
+          "engine/commands/export-state.ts",
+          "engine/commands/generate.ts",
+          "engine/commands/lint.ts",
+          "engine/commands/normalise.ts",
+          "engine/commands/presence.ts",
+          "engine/commands/promote.ts",
+          "engine/commands/prune.ts",
+          "engine/commands/retire.ts",
+          "engine/commands/sync-matrix.ts",
+          "engine/routes/summary.ts"
+        ],
+        "sha256": "0eaba6eaaa05d255ab8db432cfd6d20b7f045146ad6edbfee7c8e98b25ea6b47"
+      }
+    },
+    {
+      "id": "COUP-c09a915fdae6",
+      "code": "coupling/internal-leak",
+      "dimension": "coupling",
+      "severity": "info",
+      "confidence": 1,
+      "message": "engine/core has no entry file: 4 modules import 3 of its 3 files directly (24 imports).",
+      "subject": {
+        "module": "engine-core"
+      },
+      "evidence": {
+        "entries": [],
+        "entrySource": "none",
+        "internalFiles": [
+          "engine/core/command-result.ts",
+          "engine/core/git.ts",
+          "engine/core/write-files.ts"
+        ],
+        "moduleFiles": 3,
+        "consumers": [
+          "engine",
+          "engine-commands",
+          "engine-read",
+          "engine-routes"
+        ],
+        "viaEntry": 0,
+        "totalImports": 24,
+        "files": [
+          "engine/cli.ts",
+          "engine/commands/export-schemas.ts",
+          "engine/commands/export-state.ts",
+          "engine/commands/generate.ts",
+          "engine/commands/lint-roadmap.ts",
+          "engine/commands/lint.ts",
+          "engine/commands/move.ts",
+          "engine/commands/normalise.ts",
+          "engine/commands/presence.ts",
+          "engine/commands/promote.ts",
+          "engine/commands/prune.ts",
+          "engine/commands/retire.ts",
+          "engine/commands/sync-matrix.ts",
+          "engine/read/move-log.ts",
+          "engine/read/tool-state.ts",
+          "engine/routes/note.ts",
+          "engine/routes/summary.ts"
+        ],
+        "imports": [
+          {
+            "file": "engine/cli.ts",
+            "line": 3,
+            "to": "engine/core/command-result.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "engine/commands/export-schemas.ts",
+            "line": 5,
+            "to": "engine/core/command-result.ts"
+          },
+          {
+            "file": "engine/commands/export-schemas.ts",
+            "line": 8,
+            "to": "engine/core/write-files.ts"
+          },
+          {
+            "file": "engine/commands/export-state.ts",
+            "line": 8,
+            "to": "engine/core/command-result.ts"
+          },
+          {
+            "file": "engine/commands/export-state.ts",
+            "line": 20,
+            "to": "engine/core/write-files.ts"
+          },
+          {
+            "file": "engine/commands/generate.ts",
+            "line": 14,
+            "to": "engine/core/command-result.ts"
+          },
+          {
+            "file": "engine/commands/lint-roadmap.ts",
+            "line": 6,
+            "to": "engine/core/command-result.ts"
+          },
+          {
+            "file": "engine/commands/lint-roadmap.ts",
+            "line": 7,
+            "to": "engine/core/git.ts"
+          },
+          {
+            "file": "engine/commands/lint.ts",
+            "line": 5,
+            "to": "engine/core/command-result.ts"
+          },
+          {
+            "file": "engine/commands/move.ts",
+            "line": 6,
+            "to": "engine/core/command-result.ts"
+          },
+          {
+            "file": "engine/commands/move.ts",
+            "line": 7,
+            "to": "engine/core/git.ts"
+          },
+          {
+            "file": "engine/commands/move.ts",
+            "line": 29,
+            "to": "engine/core/write-files.ts"
+          },
+          {
+            "file": "engine/commands/normalise.ts",
+            "line": 13,
+            "to": "engine/core/command-result.ts"
+          },
+          {
+            "file": "engine/commands/normalise.ts",
+            "line": 16,
+            "to": "engine/core/write-files.ts"
+          },
+          {
+            "file": "engine/commands/presence.ts",
+            "line": 12,
+            "to": "engine/core/command-result.ts"
+          },
+          {
+            "file": "engine/commands/promote.ts",
+            "line": 15,
+            "to": "engine/core/command-result.ts"
+          },
+          {
+            "file": "engine/commands/prune.ts",
+            "line": 15,
+            "to": "engine/core/command-result.ts"
+          },
+          {
+            "file": "engine/commands/retire.ts",
+            "line": 10,
+            "to": "engine/core/command-result.ts"
+          },
+          {
+            "file": "engine/commands/sync-matrix.ts",
+            "line": 11,
+            "to": "engine/core/command-result.ts"
+          },
+          {
+            "file": "engine/commands/sync-matrix.ts",
+            "line": 12,
+            "to": "engine/core/git.ts"
+          },
+          {
+            "file": "engine/read/move-log.ts",
+            "line": 7,
+            "to": "engine/core/git.ts"
+          },
+          {
+            "file": "engine/read/tool-state.ts",
+            "line": 5,
+            "to": "engine/core/git.ts"
+          },
+          {
+            "file": "engine/routes/note.ts",
+            "line": 4,
+            "to": "engine/core/command-result.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "engine/routes/summary.ts",
+            "line": 7,
+            "to": "engine/core/command-result.ts",
+            "typeOnly": true
+          }
+        ],
+        "threshold": {
+          "minFiles": 3
+        }
+      },
+      "supportedFixes": [
+        "add an entry file to engine/core that re-exports what other modules use, and import from it",
+        "if deep imports are the project convention, set rules.coupling.internalLeak.entries or ignore the rule in the analysis config"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "engine/cli.ts",
+          "engine/commands/export-schemas.ts",
+          "engine/commands/export-state.ts",
+          "engine/commands/generate.ts",
+          "engine/commands/lint-roadmap.ts",
+          "engine/commands/lint.ts",
+          "engine/commands/move.ts",
+          "engine/commands/normalise.ts",
+          "engine/commands/presence.ts",
+          "engine/commands/promote.ts",
+          "engine/commands/prune.ts",
+          "engine/commands/retire.ts",
+          "engine/commands/sync-matrix.ts",
+          "engine/core/command-result.ts",
+          "engine/core/git.ts",
+          "engine/core/write-files.ts",
+          "engine/read/move-log.ts",
+          "engine/read/tool-state.ts",
+          "engine/routes/note.ts",
+          "engine/routes/summary.ts"
+        ],
+        "sha256": "82fa353c2db8d451369573f657154c2d53d0d1454506bf12d25bf6225c44d3bc"
+      }
+    },
+    {
+      "id": "COUP-7b6a19c80089",
+      "code": "coupling/internal-leak",
+      "dimension": "coupling",
+      "severity": "info",
+      "confidence": 1,
+      "message": "engine/note has no entry file: 2 modules import 6 of its 9 files directly (11 imports).",
+      "subject": {
+        "module": "engine-note"
+      },
+      "evidence": {
+        "entries": [],
+        "entrySource": "none",
+        "internalFiles": [
+          "engine/note/holds-state.ts",
+          "engine/note/move-log.ts",
+          "engine/note/text.ts",
+          "engine/note/tool-state.ts",
+          "engine/note/vault-notes.ts",
+          "engine/note/wanted-note.ts"
+        ],
+        "moduleFiles": 9,
+        "consumers": [
+          "engine-commands",
+          "engine-translate"
+        ],
+        "viaEntry": 0,
+        "totalImports": 11,
+        "files": [
+          "engine/commands/export-state.ts",
+          "engine/commands/generate.ts",
+          "engine/commands/lint-roadmap.ts",
+          "engine/commands/move.ts",
+          "engine/commands/promote.ts",
+          "engine/commands/prune.ts",
+          "engine/commands/retire.ts",
+          "engine/commands/sync-matrix.ts",
+          "engine/translate/normal-form.ts"
+        ],
+        "imports": [
+          {
+            "file": "engine/commands/export-state.ts",
+            "line": 9,
+            "to": "engine/note/tool-state.ts"
+          },
+          {
+            "file": "engine/commands/generate.ts",
+            "line": 15,
+            "to": "engine/note/vault-notes.ts"
+          },
+          {
+            "file": "engine/commands/generate.ts",
+            "line": 16,
+            "to": "engine/note/wanted-note.ts"
+          },
+          {
+            "file": "engine/commands/lint-roadmap.ts",
+            "line": 8,
+            "to": "engine/note/tool-state.ts"
+          },
+          {
+            "file": "engine/commands/move.ts",
+            "line": 8,
+            "to": "engine/note/move-log.ts"
+          },
+          {
+            "file": "engine/commands/move.ts",
+            "line": 9,
+            "to": "engine/note/text.ts"
+          },
+          {
+            "file": "engine/commands/promote.ts",
+            "line": 17,
+            "to": "engine/note/move-log.ts"
+          },
+          {
+            "file": "engine/commands/prune.ts",
+            "line": 16,
+            "to": "engine/note/holds-state.ts"
+          },
+          {
+            "file": "engine/commands/retire.ts",
+            "line": 11,
+            "to": "engine/note/move-log.ts"
+          },
+          {
+            "file": "engine/commands/sync-matrix.ts",
+            "line": 13,
+            "to": "engine/note/holds-state.ts"
+          },
+          {
+            "file": "engine/translate/normal-form.ts",
+            "line": 22,
+            "to": "engine/note/text.ts"
+          }
+        ],
+        "threshold": {
+          "minFiles": 3
+        }
+      },
+      "supportedFixes": [
+        "add an entry file to engine/note that re-exports what other modules use, and import from it",
+        "if deep imports are the project convention, set rules.coupling.internalLeak.entries or ignore the rule in the analysis config"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "engine/commands/export-state.ts",
+          "engine/commands/generate.ts",
+          "engine/commands/lint-roadmap.ts",
+          "engine/commands/move.ts",
+          "engine/commands/promote.ts",
+          "engine/commands/prune.ts",
+          "engine/commands/retire.ts",
+          "engine/commands/sync-matrix.ts",
+          "engine/note/holds-state.ts",
+          "engine/note/move-log.ts",
+          "engine/note/text.ts",
+          "engine/note/tool-state.ts",
+          "engine/note/vault-notes.ts",
+          "engine/note/wanted-note.ts",
+          "engine/translate/normal-form.ts"
+        ],
+        "sha256": "e2e6fcbac307f8b4d08759d24a08c7d0d8784172d9d4104b8445820d90b1a84d"
+      }
+    },
+    {
+      "id": "COUP-24be6c423488",
+      "code": "coupling/internal-leak",
+      "dimension": "coupling",
+      "severity": "info",
+      "confidence": 1,
+      "message": "engine/read has an entry point (engine/read/index.ts), but 9 imports from 2 modules reach 5 of its internal files directly.",
+      "subject": {
+        "module": "engine-read"
+      },
+      "evidence": {
+        "entries": [
+          "engine/read/index.ts"
+        ],
+        "entrySource": "detected",
+        "internalFiles": [
+          "engine/read/csv.ts",
+          "engine/read/matrix-snapshot.ts",
+          "engine/read/note.ts",
+          "engine/read/tool-state.ts",
+          "engine/read/vault.ts"
+        ],
+        "moduleFiles": 12,
+        "consumers": [
+          "engine-commands",
+          "engine-translate"
+        ],
+        "viaEntry": 17,
+        "totalImports": 9,
+        "files": [
+          "engine/commands/export-schemas.ts",
+          "engine/commands/export-state.ts",
+          "engine/commands/lint-roadmap.ts",
+          "engine/commands/sync-matrix.ts",
+          "engine/translate/body-splice.ts",
+          "engine/translate/frontmatter-splice.ts",
+          "engine/translate/normal-form.ts"
+        ],
+        "imports": [
+          {
+            "file": "engine/commands/export-schemas.ts",
+            "line": 6,
+            "to": "engine/read/tool-state.ts"
+          },
+          {
+            "file": "engine/commands/export-state.ts",
+            "line": 19,
+            "to": "engine/read/tool-state.ts"
+          },
+          {
+            "file": "engine/commands/lint-roadmap.ts",
+            "line": 10,
+            "to": "engine/read/tool-state.ts"
+          },
+          {
+            "file": "engine/commands/sync-matrix.ts",
+            "line": 14,
+            "to": "engine/read/matrix-snapshot.ts"
+          },
+          {
+            "file": "engine/commands/sync-matrix.ts",
+            "line": 26,
+            "to": "engine/read/csv.ts"
+          },
+          {
+            "file": "engine/commands/sync-matrix.ts",
+            "line": 27,
+            "to": "engine/read/vault.ts"
+          },
+          {
+            "file": "engine/translate/body-splice.ts",
+            "line": 15,
+            "to": "engine/read/note.ts"
+          },
+          {
+            "file": "engine/translate/frontmatter-splice.ts",
+            "line": 28,
+            "to": "engine/read/note.ts"
+          },
+          {
+            "file": "engine/translate/normal-form.ts",
+            "line": 23,
+            "to": "engine/read/note.ts"
+          }
+        ],
+        "threshold": {
+          "minFiles": 3
+        }
+      },
+      "supportedFixes": [
+        "export what consumers need from engine/read/index.ts and change the cited imports to use it",
+        "if a file is meant to be public, add it to rules.coupling.internalLeak.entries"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "engine/commands/export-schemas.ts",
+          "engine/commands/export-state.ts",
+          "engine/commands/lint-roadmap.ts",
+          "engine/commands/sync-matrix.ts",
+          "engine/read/csv.ts",
+          "engine/read/matrix-snapshot.ts",
+          "engine/read/note.ts",
+          "engine/read/tool-state.ts",
+          "engine/read/vault.ts",
+          "engine/translate/body-splice.ts",
+          "engine/translate/frontmatter-splice.ts",
+          "engine/translate/normal-form.ts"
+        ],
+        "sha256": "fbb2a851dc2ea45c312c903234d587685e671351d46601417091cd3f2f04a32b"
+      }
+    },
+    {
+      "id": "COUP-dbb29f5a01d5",
+      "code": "coupling/internal-leak",
+      "dimension": "coupling",
+      "severity": "info",
+      "confidence": 1,
+      "message": "engine/routes has no entry file: 1 module imports 3 of its 3 files directly (4 imports).",
+      "subject": {
+        "module": "engine-routes"
+      },
+      "evidence": {
+        "entries": [],
+        "entrySource": "none",
+        "internalFiles": [
+          "engine/routes/answer.ts",
+          "engine/routes/note.ts",
+          "engine/routes/summary.ts"
+        ],
+        "moduleFiles": 3,
+        "consumers": [
+          "app-api"
+        ],
+        "viaEntry": 0,
+        "totalImports": 4,
+        "files": [
+          "app/api/notes/[id]/route.ts",
+          "app/api/summary/route.ts"
+        ],
+        "imports": [
+          {
+            "file": "app/api/notes/[id]/route.ts",
+            "line": 3,
+            "to": "engine/routes/answer.ts"
+          },
+          {
+            "file": "app/api/notes/[id]/route.ts",
+            "line": 4,
+            "to": "engine/routes/note.ts"
+          },
+          {
+            "file": "app/api/summary/route.ts",
+            "line": 3,
+            "to": "engine/routes/answer.ts"
+          },
+          {
+            "file": "app/api/summary/route.ts",
+            "line": 4,
+            "to": "engine/routes/summary.ts"
+          }
+        ],
+        "threshold": {
+          "minFiles": 3
+        }
+      },
+      "supportedFixes": [
+        "add an entry file to engine/routes that re-exports what other modules use, and import from it",
+        "if deep imports are the project convention, set rules.coupling.internalLeak.entries or ignore the rule in the analysis config"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "app/api/notes/[id]/route.ts",
+          "app/api/summary/route.ts",
+          "engine/routes/answer.ts",
+          "engine/routes/note.ts",
+          "engine/routes/summary.ts"
+        ],
+        "sha256": "43bcac06bbd73b3b94f4dc45b9eafc47ef11874729e6532ad1b4ccac38e98ab9"
+      }
+    },
+    {
+      "id": "COUP-63803975b246",
+      "code": "coupling/internal-leak",
+      "dimension": "coupling",
+      "severity": "info",
+      "confidence": 1,
+      "message": "engine/schema has no entry file: 5 modules import 9 of its 9 files directly (30 imports).",
+      "subject": {
+        "module": "engine-schema"
+      },
+      "evidence": {
+        "entries": [],
+        "entrySource": "none",
+        "internalFiles": [
+          "engine/schema/free-note.ts",
+          "engine/schema/json-schema.ts",
+          "engine/schema/normal-form.ts",
+          "engine/schema/partners.ts",
+          "engine/schema/place-notes.ts",
+          "engine/schema/presence.ts",
+          "engine/schema/tool-note-status.ts",
+          "engine/schema/tool-note.ts",
+          "engine/schema/tool-state.ts"
+        ],
+        "moduleFiles": 9,
+        "consumers": [
+          "engine-commands",
+          "engine-note",
+          "engine-read",
+          "engine-routes",
+          "engine-translate"
+        ],
+        "viaEntry": 0,
+        "totalImports": 30,
+        "files": [
+          "engine/commands/export-schemas.ts",
+          "engine/commands/lint-moves.ts",
+          "engine/commands/lint-roadmap.ts",
+          "engine/commands/lint.ts",
+          "engine/commands/move.ts",
+          "engine/commands/presence.ts",
+          "engine/commands/promote.ts",
+          "engine/note/holds-state.ts",
+          "engine/note/place-notes.ts",
+          "engine/note/tool-note.ts",
+          "engine/note/tool-state.ts",
+          "engine/note/wanted-note.ts",
+          "engine/read/note.ts",
+          "engine/read/partners.ts",
+          "engine/read/tool-state.ts",
+          "engine/read/vault-notes.ts",
+          "engine/routes/summary.ts",
+          "engine/translate/normal-form.ts"
+        ],
+        "imports": [
+          {
+            "file": "engine/commands/export-schemas.ts",
+            "line": 7,
+            "to": "engine/schema/json-schema.ts"
+          },
+          {
+            "file": "engine/commands/lint-moves.ts",
+            "line": 17,
+            "to": "engine/schema/partners.ts"
+          },
+          {
+            "file": "engine/commands/lint-moves.ts",
+            "line": 18,
+            "to": "engine/schema/presence.ts"
+          },
+          {
+            "file": "engine/commands/lint-moves.ts",
+            "line": 19,
+            "to": "engine/schema/tool-note.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "engine/commands/lint-roadmap.ts",
+            "line": 11,
+            "to": "engine/schema/tool-state.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "engine/commands/lint.ts",
+            "line": 28,
+            "to": "engine/schema/normal-form.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "engine/commands/lint.ts",
+            "line": 29,
+            "to": "engine/schema/tool-note.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "engine/commands/move.ts",
+            "line": 25,
+            "to": "engine/schema/partners.ts"
+          },
+          {
+            "file": "engine/commands/move.ts",
+            "line": 26,
+            "to": "engine/schema/presence.ts"
+          },
+          {
+            "file": "engine/commands/move.ts",
+            "line": 27,
+            "to": "engine/schema/tool-note.ts"
+          },
+          {
+            "file": "engine/commands/presence.ts",
+            "line": 13,
+            "to": "engine/schema/presence.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "engine/commands/promote.ts",
+            "line": 18,
+            "to": "engine/schema/presence.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "engine/note/holds-state.ts",
+            "line": 5,
+            "to": "engine/schema/tool-note.ts"
+          },
+          {
+            "file": "engine/note/place-notes.ts",
+            "line": 6,
+            "to": "engine/schema/place-notes.ts"
+          },
+          {
+            "file": "engine/note/tool-note.ts",
+            "line": 3,
+            "to": "engine/schema/tool-note.ts"
+          },
+          {
+            "file": "engine/note/tool-state.ts",
+            "line": 4,
+            "to": "engine/schema/presence.ts"
+          },
+          {
+            "file": "engine/note/tool-state.ts",
+            "line": 5,
+            "to": "engine/schema/tool-note.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "engine/note/tool-state.ts",
+            "line": 6,
+            "to": "engine/schema/tool-state.ts"
+          },
+          {
+            "file": "engine/note/wanted-note.ts",
+            "line": 3,
+            "to": "engine/schema/tool-note.ts"
+          },
+          {
+            "file": "engine/read/note.ts",
+            "line": 6,
+            "to": "engine/schema/tool-note.ts"
+          },
+          {
+            "file": "engine/read/partners.ts",
+            "line": 4,
+            "to": "engine/schema/partners.ts"
+          },
+          {
+            "file": "engine/read/tool-state.ts",
+            "line": 6,
+            "to": "engine/schema/tool-note.ts"
+          },
+          {
+            "file": "engine/read/tool-state.ts",
+            "line": 7,
+            "to": "engine/schema/tool-state.ts"
+          },
+          {
+            "file": "engine/read/vault-notes.ts",
+            "line": 7,
+            "to": "engine/schema/free-note.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "engine/read/vault-notes.ts",
+            "line": 8,
+            "to": "engine/schema/normal-form.ts"
+          },
+          {
+            "file": "engine/read/vault-notes.ts",
+            "line": 9,
+            "to": "engine/schema/place-notes.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "engine/read/vault-notes.ts",
+            "line": 10,
+            "to": "engine/schema/tool-note.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "engine/read/vault-notes.ts",
+            "line": 11,
+            "to": "engine/schema/tool-note-status.ts"
+          },
+          {
+            "file": "engine/routes/summary.ts",
+            "line": 19,
+            "to": "engine/schema/tool-note.ts"
+          },
+          {
+            "file": "engine/translate/normal-form.ts",
+            "line": 24,
+            "to": "engine/schema/normal-form.ts"
+          }
+        ],
+        "threshold": {
+          "minFiles": 3
+        }
+      },
+      "supportedFixes": [
+        "add an entry file to engine/schema that re-exports what other modules use, and import from it",
+        "if deep imports are the project convention, set rules.coupling.internalLeak.entries or ignore the rule in the analysis config"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "engine/commands/export-schemas.ts",
+          "engine/commands/lint-moves.ts",
+          "engine/commands/lint-roadmap.ts",
+          "engine/commands/lint.ts",
+          "engine/commands/move.ts",
+          "engine/commands/presence.ts",
+          "engine/commands/promote.ts",
+          "engine/note/holds-state.ts",
+          "engine/note/place-notes.ts",
+          "engine/note/tool-note.ts",
+          "engine/note/tool-state.ts",
+          "engine/note/wanted-note.ts",
+          "engine/read/note.ts",
+          "engine/read/partners.ts",
+          "engine/read/tool-state.ts",
+          "engine/read/vault-notes.ts",
+          "engine/routes/summary.ts",
+          "engine/schema/free-note.ts",
+          "engine/schema/json-schema.ts",
+          "engine/schema/normal-form.ts",
+          "engine/schema/partners.ts",
+          "engine/schema/place-notes.ts",
+          "engine/schema/presence.ts",
+          "engine/schema/tool-note-status.ts",
+          "engine/schema/tool-note.ts",
+          "engine/schema/tool-state.ts",
+          "engine/translate/normal-form.ts"
+        ],
+        "sha256": "4eb707d955203f452c38af70cba0ce3300a079155886f2c861cf3f32bc6f0449"
+      }
+    }
+  ]
+}

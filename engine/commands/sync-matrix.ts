@@ -8,7 +8,7 @@
 // Everything is read and checked before the first byte is written.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { CommandResult, Env } from '../core/command-result';
+import { type CommandResult, type Env, listedChanges, refuse as refuseFor, usage as usageFor } from '../core/command-result';
 import { git } from '../core/git';
 import { stateHeld } from '../note/holds-state';
 import {
@@ -30,9 +30,6 @@ export const SYNC_MATRIX_USAGE = 'Usage: sync-matrix --from <roadmap checkout>';
 
 /** The folder of a roadmap checkout that holds the matrix inputs. */
 export const ROADMAP_INPUT_DIR = 'tool-discovery';
-
-/** How many changed paths a refusal lists before it only counts the rest. */
-const LISTED_CHANGES = 10;
 
 /** The matrix a run is about to take, before anything is written. */
 export type IncomingMatrix = {
@@ -77,11 +74,11 @@ const keepsToolsThatHoldState: IncomingCheck = (incoming, env) => {
 const INCOMING_CHECKS: IncomingCheck[] = [keepsToolsThatHoldState];
 
 function refuse(problem: string): CommandResult {
-  return { exitCode: 1, stdout: '', stderr: `sync-matrix refused: ${problem}\nNothing was copied.\n` };
+  return refuseFor('sync-matrix', problem, 'Nothing was copied.');
 }
 
 function usage(problem: string): CommandResult {
-  return { exitCode: 2, stdout: '', stderr: `sync-matrix: ${problem}\n${SYNC_MATRIX_USAGE}\n` };
+  return usageFor('sync-matrix', SYNC_MATRIX_USAGE, problem);
 }
 
 function parseArgs(args: string[]): { from: string } | { problem: string } {
@@ -140,11 +137,9 @@ export function syncMatrix(args: string[], env: Env = process.env): CommandResul
     .split('\n')
     .filter((line) => line.length > 0);
   if (changes.length > 0) {
-    const listed = changes.slice(0, LISTED_CHANGES).map((line) => `  ${line}`);
-    if (changes.length > LISTED_CHANGES) listed.push(`  and ${changes.length - LISTED_CHANGES} more`);
     return refuse(
       `the roadmap checkout at ${checkout} has uncommitted changes, so no commit describes its files:\n` +
-        `${listed.join('\n')}\n` +
+        `${listedChanges(changes)}\n` +
         'Commit or stash them, or take the snapshot from a clean worktree of the commit you want.',
     );
   }

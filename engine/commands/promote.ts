@@ -12,22 +12,27 @@
 // tool can be found, reached and called is the health check's to say.
 //
 // Everything is read and checked before the first byte is written.
-import type { CommandResult, Env } from '../core/command-result';
+import { type CommandResult, type Env, problemList, type Refusable, refuse as refuseFor, usage as usageFor } from '../core/command-result';
 import { MOVE_LOG_FILE } from '../read';
 import { moveLogLine } from '../note/move-log';
-import type { FrontmatterChange } from '../translate';
+import type { Presence } from '../schema/presence';
 import {
+  type Activity,
+  type ActivityChanges,
+  activityGiven,
+  activityProblems,
   effectivePresence,
   entry,
+  givenStandingActivity,
   parseFlags,
   partnerOf,
   readToolNoteAt,
-  refuse as refuseFor,
   removal,
   schemaProblem,
   spliceToolNote,
+  type ToolNoteAt,
   today,
-  usage as usageFor,
+  triggeredActivityProblem,
   writeToolNote,
 } from './move';
 
@@ -40,13 +45,12 @@ const PROMOTABLE: readonly string[] = ['catalogued', 'retired'];
 type Args = {
   id: string;
   evidence?: string;
-  probe?: string;
-  activeDeclared?: string;
+  activity: Activity;
   attest: boolean;
   invoke: string[];
 };
 
-function parseArgs(args: string[]): Args | { problem: string } {
+function parseArgs(args: string[]): Refusable<Args> {
   const split = args.indexOf('--');
   const flags = parseFlags(split === -1 ? args : args.slice(0, split), ['--evidence', '--probe', '--active-declared'], ['--attest']);
   if ('problem' in flags) return flags;
@@ -56,8 +60,7 @@ function parseArgs(args: string[]): Args | { problem: string } {
   return {
     id,
     evidence: flags.values.get('--evidence'),
-    probe: flags.values.get('--probe'),
-    activeDeclared: flags.values.get('--active-declared'),
+    activity: { probe: flags.values.get('--probe'), activeDeclared: flags.values.get('--active-declared') },
     attest: flags.switches.has('--attest'),
     invoke: split === -1 ? [] : args.slice(split + 1),
   };
@@ -83,15 +86,16 @@ function checkValues(args: Args): string[] {
   if (args.invoke.length === 0) problems.push('invoke is missing: give the call after --, one argument per word');
   else if (args.invoke.some((arg) => arg === '')) problems.push('invoke: an argument is empty');
   if (!args.attest) problems.push('usable_by and usable_on are missing: give --attest to attest that you have used the tool for real');
-  if (args.probe !== undefined) {
-    const problem = /[\r\n]/.test(args.probe) ? 'probe: must be on one line' : schemaProblem('probe', args.probe);
-    if (problem !== null) problems.push(problem);
-  }
-  if (args.activeDeclared !== undefined) {
-    const problem = schemaProblem('active_declared', args.activeDeclared);
-    if (problem !== null) problems.push(`${problem} (yes or no)`);
-  }
-  return problems;
+  return [...problems, ...activityProblems(args.activity)];
+}
+
+/** The activity changes the tool's presence needs: a standing tool takes exactly one activity, a triggered one none. */
+function activityChanges(at: ToolNoteAt, presence: Presence, activity: Activity): Refusable<ActivityChanges> {
+  const id = at.tool.id;
+  const given = activityGiven(activity);
+  if (presence === 'triggered') return given ? { problem: triggeredActivityProblem(id, 'is') } : { changes: [], removed: [] };
+  if (!given) return { problem: `${id} is a standing tool, which needs a probe or active_declared: give --probe or --active-declared.` };
+  return givenStandingActivity(at, activity, 'is');
 }
 
 export function promote(args: string[], env: Env = process.env): CommandResult {
@@ -102,7 +106,7 @@ export function promote(args: string[], env: Env = process.env): CommandResult {
 
   const problems = checkValues(parsed);
   if (problems.length > 0) {
-    return refuse(`${parsed.id} cannot be promoted with what was given:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`);
+    return refuse(`${parsed.id} cannot be promoted with what was given:\n${problemList(problems)}`);
   }
   const evidence = parsed.evidence as string;
 
@@ -121,27 +125,8 @@ export function promote(args: string[], env: Env = process.env): CommandResult {
 
   const presence = effectivePresence(at, at.value('presence'));
   if ('problem' in presence) return refuse(presence.problem);
-  const activity: FrontmatterChange[] = [];
-  const removed: string[] = [];
-  if (presence.presence === 'standing') {
-    if (parsed.probe !== undefined && parsed.activeDeclared !== undefined) {
-      return refuse(`${tool.id} is a standing tool, which has exactly one of probe and active_declared: give --probe or --active-declared, not both.`);
-    }
-    if (parsed.probe === undefined && parsed.activeDeclared === undefined) {
-      return refuse(`${tool.id} is a standing tool, which needs a probe or active_declared: give --probe or --active-declared.`);
-    }
-    const [givenKey, otherKey] = parsed.probe !== undefined ? (['probe', 'active_declared'] as const) : (['active_declared', 'probe'] as const);
-    activity.push(entry(givenKey, (parsed.probe ?? parsed.activeDeclared) as string));
-    const stale = at.value(otherKey);
-    if (stale !== undefined) {
-      activity.push(removal(otherKey));
-      removed.push(
-        `Removed ${otherKey} (${JSON.stringify(stale)}) from ${tool.id}: a standing tool has exactly one of probe and active_declared.\n`,
-      );
-    }
-  } else if (parsed.probe !== undefined || parsed.activeDeclared !== undefined) {
-    return refuse(`${tool.id} is a triggered tool, which takes neither a probe nor active_declared.`);
-  }
+  const activity = activityChanges(at, presence.presence, parsed.activity);
+  if ('problem' in activity) return refuse(activity.problem);
 
   // A retirement's keys say why the tool left; the move log keeps them once it is back.
   const retirement = (['retired_reason', 'replaced_by'] as const).filter((key) => at.value(key) !== undefined).map(removal);
@@ -152,7 +137,7 @@ export function promote(args: string[], env: Env = process.env): CommandResult {
     entry('invoke', parsed.invoke),
     entry('usable_by', partner.handle),
     entry('usable_on', date),
-    ...activity,
+    ...activity.changes,
     entry('moved_by', partner.handle),
     entry('moved_on', date),
     entry('moved_from', status),
@@ -169,7 +154,7 @@ export function promote(args: string[], env: Env = process.env): CommandResult {
     stdout:
       `Promoted ${tool.id} from ${status} to implemented, as ${partner.handle}.\n` +
       `Wrote ${file.path} and ${MOVE_LOG_FILE} in ${at.vault}.\n` +
-      removed.join('') +
+      activity.removed.join('') +
       'Findable, available and invokable were not checked: the tool reads as "not checked" until the health check runs.\n' +
       'Nothing is committed for you: review the change and commit it.\n',
     stderr: '',

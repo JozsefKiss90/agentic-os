@@ -11,7 +11,7 @@
 // Everything is read, checked and planned before the first byte is written.
 import fs from 'node:fs';
 import path from 'node:path';
-import { type CommandResult, type Env, count } from '../core/command-result';
+import { type CommandResult, type Env, count, problemList, refuse as refuseFor, usage } from '../core/command-result';
 import { wantedVault } from '../note/vault-notes';
 import { type WantedNote, generatorEntries, newNote } from '../note/wanted-note';
 import {
@@ -215,14 +215,14 @@ export function planGenerate(matrix: Matrix, vault: string): Plan {
 }
 
 function refuse(problem: string): CommandResult {
-  return { exitCode: 1, stdout: '', stderr: `generate refused: ${problem}\nNothing was written.\n` };
+  return refuseFor('generate', problem);
 }
 
 export function generate(args: string[], env: Env = process.env): CommandResult {
   const unknown = args.find((arg) => arg !== '--check');
   if (unknown !== undefined || args.length > 1) {
     const problem = unknown !== undefined ? `it does not know "${unknown}".` : '--check is given once.';
-    return { exitCode: 2, stdout: '', stderr: `generate: ${problem}\n${GENERATE_USAGE}\n` };
+    return usage('generate', GENERATE_USAGE, problem);
   }
   const check = args.length === 1;
 
@@ -235,7 +235,7 @@ export function generate(args: string[], env: Env = process.env): CommandResult 
   if (!read.ok) {
     return refuse(
       `the matrix snapshot of roadmap commit ${read.roadmapCommit} fails matrix validation, ` +
-        `with ${count(read.problems.length, 'problem')}:\n${read.problems.map((problem) => `  - ${problem}`).join('\n')}`,
+        `with ${count(read.problems.length, 'problem')}:\n${problemList(read.problems)}`,
     );
   }
   const { matrix } = read;

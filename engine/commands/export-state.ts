@@ -5,7 +5,7 @@
 // error, so a broken vault is never exported. A file whose bytes would not
 // change is left alone, so a second export changes no byte.
 import path from 'node:path';
-import { type CommandResult, type Env, count } from '../core/command-result';
+import { type CommandResult, type Env, count, listedChanges, refuse as refuseFor, usage as usageFor } from '../core/command-result';
 import { serialiseToolState, toolState, toolStateEntries } from '../note/tool-state';
 import {
   type MatrixRead,
@@ -23,15 +23,12 @@ import { parseFlags } from './move';
 
 export const EXPORT_STATE_USAGE = 'Usage: export-state --out <path>';
 
-/** How many changed paths a refusal lists before it only counts the rest. */
-const LISTED_CHANGES = 10;
-
 function refuse(problem: string): CommandResult {
-  return { exitCode: 1, stdout: '', stderr: `export-state refused: ${problem}\nNothing was written.\n` };
+  return refuseFor('export-state', problem);
 }
 
 function usage(problem: string): CommandResult {
-  return { exitCode: 2, stdout: '', stderr: `export-state: ${problem}\n${EXPORT_STATE_USAGE}\n` };
+  return usageFor('export-state', EXPORT_STATE_USAGE, problem);
 }
 
 export function exportState(args: string[], env: Env = process.env): CommandResult {
@@ -47,9 +44,7 @@ export function exportState(args: string[], env: Env = process.env): CommandResu
   const changes = readVaultChanges(vault);
   if (changes === null) return refuse(`the vault at ${vault} is not in a git checkout, so no commit describes it.`);
   if (changes.length > 0) {
-    const listed = changes.slice(0, LISTED_CHANGES).map((line) => `  ${line}`);
-    if (changes.length > LISTED_CHANGES) listed.push(`  and ${changes.length - LISTED_CHANGES} more`);
-    return refuse(`the vault at ${vault} has uncommitted changes, so no commit describes its notes:\n${listed.join('\n')}\nCommit them first.`);
+    return refuse(`the vault at ${vault} has uncommitted changes, so no commit describes its notes:\n${listedChanges(changes)}\nCommit them first.`);
   }
   const vaultCommit = readVaultCommit(vault);
   if (vaultCommit === null) return refuse(`the vault at ${vault} has no commit yet.`);
