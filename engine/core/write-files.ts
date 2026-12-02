@@ -62,5 +62,14 @@ export function writeFiles(root: string, writes: readonly FileWrite[], label: st
     }
     throw error;
   }
-  removeAll(backups());
+  // Every file is in place, so the write has happened: a copy aside that cannot
+  // be removed is left behind, holding only the replaced text, rather than
+  // reported as a failed write.
+  for (const backup of backups()) {
+    try {
+      fs.rmSync(backup, { force: true });
+    } catch {
+      // Left behind; see above.
+    }
+  }
 }

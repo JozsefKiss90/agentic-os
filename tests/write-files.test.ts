@@ -61,4 +61,18 @@ describe('writeFiles', () => {
 
     expect(tree(root)).toEqual(before);
   });
+
+  test('a copy aside that cannot be removed once every file is in place does not fail the write', () => {
+    const root = tempDir();
+    fs.writeFileSync(path.join(root, 'a.md'), 'old a\n');
+    const rm = fs.rmSync;
+    vi.spyOn(fs, 'rmSync').mockImplementation((file, options) => {
+      if (String(file).endsWith('.bak')) throw new Error('EACCES: permission denied');
+      rm(file, options);
+    });
+
+    expect(() => writeFiles(root, [{ path: 'a.md', content: 'new a\n' }], 'test')).not.toThrow();
+
+    expect(fs.readFileSync(path.join(root, 'a.md'), 'utf8')).toBe('new a\n');
+  });
 });
