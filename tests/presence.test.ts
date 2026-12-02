@@ -128,7 +128,7 @@ describe('presence reports what it did', () => {
     expect(note).not.toContain('probe:');
   });
 
-  test('making a triggered tool triggered again with stale activity removes the declared activity too', () => {
+  test('making a standing tool with a declared activity triggered removes the declared activity, and says so', () => {
     const { vaultDir, env } = makeGitVault({ rows: [row(), GAMMA] });
     expect(run(env, 'promote', 'gamma', '--active-declared', 'no', ...ARGS).exitCode).toBe(0);
 

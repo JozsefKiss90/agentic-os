@@ -130,8 +130,9 @@ function activityChanges(at: ToolNoteAt, after: Presence, activity: Activity): A
   const given = activity.probe !== undefined || activity.activeDeclared !== undefined;
   if (after === 'triggered') return triggeredChanges(at, given);
   if (given) return givenStandingChanges(at, implemented, activity);
-  if (implemented) return heldStandingProblem(at) ?? { changes: [], removed: [] };
-  return { changes: [], removed: [] };
+  const none: ActivityChanges = { changes: [], removed: [] };
+  if (implemented) return heldStandingProblem(at) ?? none;
+  return none;
 }
 
 /** The first line of the report: what was set or cleared. */

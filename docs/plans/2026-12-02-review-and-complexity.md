@@ -373,8 +373,9 @@ for the same reason as Phase 3.
 - `tsc` is clean.
 - `vitest` reports 1,409 passed and 3 skipped: 1,400 plus the nine new tests.
 - `npm run lint` reports 0 errors.
-- `git diff --stat` touches only `engine/commands/presence.ts` and
-  `tests/presence.test.ts`.
+- Among code and tests, `git diff --stat` touches only
+  `engine/commands/presence.ts` and `tests/presence.test.ts`; the commit's
+  only other file is this plan.
 
 ---
 
