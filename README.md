@@ -4,12 +4,13 @@ Home of the Markdown Engine. Next.js 14, React 18, TypeScript, Tailwind 3, zod a
 
 ## Commands
 
-Every command is run by hand. Nothing in this repo acts on its own: there are no hooks, watchers or scheduled runs.
+Every command is run by hand. Nothing in this repo acts on its own: there are no watchers or scheduled runs, and the one hook, pre-commit, runs `lint`, which writes nothing.
 
 ```
 npm install
 npm run typecheck
 npm test
+npm run lint
 npm run build
 ```
 
@@ -84,6 +85,37 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-help /tmp/obsidian-he
 AGENTIC_OS_OBSIDIAN_HELP_DIR=/tmp/obsidian-help npx vitest run tests/obsidian-help-corpus.test.ts
 ```
 
+## Lint
+
+```
+npm run lint
+```
+
+`lint` answers "is the vault sound?" against the committed snapshot, for a partner and for continuous integration. It prints the snapshot's roadmap commit and grades what it reports. It writes nothing.
+
+- **Errors** fail the run (exit 1):
+  - a matrix row with no note, and a vault without its index;
+  - a note the generator cannot read safely (see "A note it cannot read safely is skipped" above);
+  - a note that fails its schema, including a status without the keys it requires: an implemented tool needs `evidence`, `invoke`, `usable_by`, `usable_on` and the last-move keys (`moved_by`, `moved_on`, `moved_from`); a retired tool needs the last-move keys and `retired_reason`;
+  - an unknown frontmatter key;
+  - an id that two notes claim, by file name or by the `id` in their frontmatter, compared without regard to case;
+  - a free note named like an id, the index or the move log (`log`);
+  - a construct outside the closed feature list, with its line and column;
+  - a wikilink that resolves to nothing, with its line and column.
+- **Findings** are advice (exit 0):
+  - everything `generate --check` reports: an edit to a generated key or inside the generated block, and a note whose id is not in the snapshot, awaiting prune;
+  - a tool that is implemented while its decision class says out of scope, unverified, reference or guarded (matched as words in the class, so "Reference / concept" and "Delay / guarded" count);
+  - an alias that equals another note's id, apart from case.
+- **To do**: the number of "Core v1" tools still catalogued.
+
+A wikilink resolves on its note part only, by file name and without regard to case, to any note, free note, the index or another file at the vault's root. A link to a heading is not checked past the note, and the alias is not checked, so a hand-written link that shows an old name is not reported.
+
+A free note is any `.md` file in `vault/notes/` with `type: note` and a `title`. It is linted and its links resolved like any other note, and other notes may link to it.
+
+Exit code 0 means no error, 1 means at least one error or a snapshot that fails matrix validation, 2 means the command was called wrongly.
+
+**Pre-commit.** `npm install` points git at `.githooks/` (`git config core.hooksPath .githooks`, in the `prepare` script). Its `pre-commit` runs `npm run lint`: an error stops the commit, a finding does not. Continuous integration runs the same command after the tests.
+
 ## Layout
 
 - `app/`: the Next.js app.
@@ -91,4 +123,5 @@ AGENTIC_OS_OBSIDIAN_HELP_DIR=/tmp/obsidian-help npx vitest run tests/obsidian-he
 - `vault/`: the generated vault, committed.
 - `docs/adr/`: decisions that are hard to reverse.
 - `matrix-snapshot/`: the committed snapshot.
+- `.githooks/`: the pre-commit hook, which runs lint.
 - `tests/`: all tests. They build their own fixture roadmap checkout, snapshot and vault in a temp folder and never read another repo.

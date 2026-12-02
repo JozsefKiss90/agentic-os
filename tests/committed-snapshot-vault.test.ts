@@ -6,7 +6,16 @@ import path from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import type { z } from 'zod';
 import { runCli } from '@/engine/cli';
-import { FREE_NOTES_FOLDER, INDEX_FILE, NOTE_FOLDERS, parseNote, readMatrix, readNoteFiles, readToolNoteFiles } from '@/engine/read';
+import {
+  FREE_NOTES_FOLDER,
+  INDEX_FILE,
+  NOTE_FOLDERS,
+  parseNote,
+  readMatrix,
+  readNoteFiles,
+  readRootFileNames,
+  readToolNoteFiles,
+} from '@/engine/read';
 import {
   CLUSTER_NOTE_KEYS,
   NEED_NOTE_KEYS,
@@ -111,9 +120,24 @@ describe('the committed vault', () => {
     expect(fs.statSync(path.join(committedVault, FREE_NOTES_FOLDER)).isDirectory()).toBe(true);
   });
 
-  const notes = [INDEX_FILE, ...Object.values(NOTE_FOLDERS).flatMap((folder) => readNoteFiles(committedVault, folder).map((file) => file.path))];
+  // Every markdown file of the vault: the index and any other file at its root, every generated note and every free note.
+  const notes = [
+    ...readRootFileNames(committedVault),
+    ...[...Object.values(NOTE_FOLDERS), FREE_NOTES_FOLDER].flatMap((folder) => readNoteFiles(committedVault, folder).map((file) => file.path)),
+  ];
 
-  test('has notes to check', () => {
+  test('passes lint with no error', () => {
+    const env = { AGENTIC_OS_MATRIX_SNAPSHOT_DIR: snapshotDir, AGENTIC_OS_VAULT_DIR: committedVault };
+
+    const result = runCli(['lint'], env);
+
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toMatch(/^0 errors, /m);
+    expect(result.exitCode).toBe(0);
+  });
+
+  test('has notes to check, the index among them', () => {
+    expect(notes).toContain(INDEX_FILE);
     expect(notes.length).toBeGreaterThan(1);
   });
 

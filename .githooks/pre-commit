@@ -1,0 +1,6 @@
+#!/bin/sh
+# The repo's one hook: lint before a commit. Lint writes nothing; an error stops
+# the commit and a finding or a to-do count does not. Installed by `npm install`
+# (the prepare script points git at this folder).
+cd "$(dirname "$0")/.." || exit 1
+exec npm run --silent lint

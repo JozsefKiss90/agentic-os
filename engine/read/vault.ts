@@ -62,6 +62,16 @@ export function readNoteFiles(vault: string, folder: string): NoteFile[] {
     .map((id) => ({ id, path: notePath(folder, id), source: fs.readFileSync(path.join(dir, `${id}${NOTE_EXTENSION}`), 'utf8') }));
 }
 
+/** The names of the markdown files at the vault's root, such as the index and the move log. */
+export function readRootFileNames(vault: string = vaultDir()): string[] {
+  if (!fs.existsSync(vault)) return [];
+  return fs
+    .readdirSync(vault, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(NOTE_EXTENSION))
+    .map((entry) => entry.name)
+    .sort();
+}
+
 /** Every tool note in the vault, in the order of their ids. None when the vault is not there yet. */
 export function readToolNoteFiles(vault: string = vaultDir()): NoteFile[] {
   return readNoteFiles(vault, TOOLS_FOLDER);

@@ -3,6 +3,7 @@
 import { checkFeatureList, type FeatureListFinding } from './feature-list';
 import { readMeaning, type NoteMeaning, type ShapeNode } from './meaning';
 import { DATA_ATTRIBUTES, renderHtml, serialiseHtml } from './pipeline';
+import { readWikilinks, type NoteWikilink } from './wikilinks';
 
 /** A note as HTML, with wikilinks, frontmatter and the fence comments carried as data attributes. */
 export function markdownToHtml(markdown: string): string {
@@ -14,4 +15,13 @@ export function htmlToMarkdown(html: string): string {
   return serialiseHtml(html);
 }
 
-export { DATA_ATTRIBUTES, checkFeatureList, readMeaning, type FeatureListFinding, type NoteMeaning, type ShapeNode };
+export {
+  DATA_ATTRIBUTES,
+  checkFeatureList,
+  readMeaning,
+  readWikilinks,
+  type FeatureListFinding,
+  type NoteMeaning,
+  type NoteWikilink,
+  type ShapeNode,
+};
