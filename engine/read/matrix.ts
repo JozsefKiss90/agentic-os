@@ -181,12 +181,12 @@ type ClustersFile = z.infer<typeof clustersFileSchema>;
 type NeedsFile = z.infer<typeof needsFileSchema>;
 type OverlapsFile = z.infer<typeof overlapsFileSchema>;
 
-type MatrixInputs = { rows: CsvRow[]; clustersFile: ClustersFile; needsFile: NeedsFile; overlapsFile: OverlapsFile };
+type ParsedInputs = { rows: CsvRow[]; clustersFile: ClustersFile; needsFile: NeedsFile; overlapsFile: OverlapsFile };
 
 type Cells = Record<Column, string>;
 
 /** The four inputs parsed, or null when any of them cannot be; each is read, so every one's problems are kept. */
-function readInputs(snapshot: MatrixSnapshot, problems: string[]): MatrixInputs | null {
+function readInputs(snapshot: MatrixSnapshot, problems: string[]): ParsedInputs | null {
   const rows = readRows(MATRIX_INPUTS.toolMatrix, snapshot.inputs.toolMatrix, problems);
   const clustersFile = readJson(MATRIX_INPUTS.clusters, snapshot.inputs.clusters, clustersFileSchema, problems);
   const needsFile = readJson(MATRIX_INPUTS.needs, snapshot.inputs.needs, needsFileSchema, problems);
@@ -249,6 +249,7 @@ function roleCodes(cells: Cells, column: 'Operated by' | 'Used by'): { codes: st
   return { codes, found };
 }
 
+/** The tool a checked row describes. */
 function toolOf(cells: Cells, usedBy: string[]): MatrixTool {
   return {
     id: cells.ID,
@@ -265,10 +266,18 @@ function toolOf(cells: Cells, usedBy: string[]): MatrixTool {
   };
 }
 
-/** The tools of the CSV rows, each row's problems pushed under its row number. */
-function readTools(rows: CsvRow[], clustersFile: ClustersFile, seen: Set<string>, problems: string[]): MatrixTool[] {
+/**
+ * The tools of the CSV rows; the ID of every row with all its cells, a malformed
+ * one included; and each row's problems under its row number.
+ */
+function readTools(
+  rows: CsvRow[],
+  clustersFile: ClustersFile,
+): { tools: MatrixTool[]; ids: Set<string>; found: string[] } {
   const clusterLabels = new Map(clustersFile.clusters.map((cluster) => [cluster.id, cluster.label]));
   const tools: MatrixTool[] = [];
+  const seen = new Set<string>();
+  const problems: string[] = [];
   for (const row of rows) {
     const where = `CSV row ${row.number} (${row.label})`;
     const cells = row.cells;
@@ -283,17 +292,20 @@ function readTools(rows: CsvRow[], clustersFile: ClustersFile, seen: Set<string>
     for (const problem of [...found, ...operatedBy.found, ...usedBy.found]) problems.push(`${where}: ${problem}`);
     tools.push(toolOf(cells, usedBy.codes));
   }
-  return tools;
+  return { tools, ids: seen, found: problems };
 }
 
-function readNeeds(needsFile: NeedsFile, problems: string[]): Matrix['needs'] {
-  return needsFile.needs.map((need) => {
+/** The needs, each with its phases, and a problem for each phase that does not parse. */
+function readNeeds(needsFile: NeedsFile): { needs: Matrix['needs']; found: string[] } {
+  const problems: string[] = [];
+  const needs = needsFile.needs.map((need) => {
     const phases = parsePhases(need.phase);
     if (phases === null) {
       problems.push(`Need ${need.id}: phase ${quote(need.phase)} is not a list of phases P0 to P4.`);
     }
     return { id: need.id, name: need.label ?? need.id, homeCluster: need.home_cluster, phases: phases ?? [] };
   });
+  return { needs, found: problems };
 }
 
 /** Each overlap member must be a tool ID in the CSV, and named once in its group. */
@@ -327,11 +339,9 @@ export function parseMatrix(snapshot: MatrixSnapshot): MatrixRead {
   if (inputs === null) return failed();
   const { rows, clustersFile, needsFile, overlapsFile } = inputs;
 
-  // Every row's ID, the malformed ones included: an overlap that names one is not also reported as unknown.
-  const seen = new Set<string>();
-  const tools = readTools(rows, clustersFile, seen, problems);
-  const needs = readNeeds(needsFile, problems);
-  problems.push(...overlapProblems(overlapsFile, seen), ...tierProblems(clustersFile));
+  const { tools, ids, found: rowProblems } = readTools(rows, clustersFile);
+  const { needs, found: needProblems } = readNeeds(needsFile);
+  problems.push(...rowProblems, ...needProblems, ...overlapProblems(overlapsFile, ids), ...tierProblems(clustersFile));
 
   if (problems.length > 0) return failed();
   return {

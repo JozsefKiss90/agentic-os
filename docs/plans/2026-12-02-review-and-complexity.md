@@ -427,7 +427,10 @@ cell checks, needs, overlaps, tiers.
 | `tierProblems` | 1 |
 
 The check helpers return their problems without the `CSV row n (…)` prefix;
-`readTools` adds it, so the prefix is written once. Every message string is the
+`readTools` adds it, so the prefix is written once. After review, `readTools` and `readNeeds`
+return their problems (and `readTools` the row IDs the overlap check needs)
+instead of filling the caller's lists, like the other check helpers; only
+`readInputs` still pushes, because `readRows` and `readJson` do. Every message string is the
 same, and the problems come in the same order. The split was done directly,
 not through `/ecc:orch-refine-code`, for the same reason as Phase 3.
 
