@@ -84,6 +84,11 @@ moved_from: catalogued
 ---
 ${ALPHA_BODY}`;
 
+/** The move log line that ALPHA_EDITED's last-move keys agree with, so lint reports no move error. */
+function logAlphaMove(vaultDir: string): void {
+  writeNote(vaultDir, 'log.md', '# Move log\n\n- 2026-12-02 · [[alpha|Alpha]] · catalogued → implemented · ada · `path:/usr/lib/alpha`\n');
+}
+
 describe('lint and normal form', () => {
   test('a vault the generator has just written is in normal form', () => {
     const { env } = makeGitVault();
@@ -97,6 +102,7 @@ describe('lint and normal form', () => {
   test('reports a note whose keys are out of order, whose list is not in block style or whose date is quoted, as a finding', () => {
     const { vaultDir, env } = makeGitVault();
     writeNote(vaultDir, 'tools/alpha.md', ALPHA_EDITED);
+    logAlphaMove(vaultDir);
 
     const result = run(env, 'lint');
 
@@ -137,6 +143,7 @@ describe('normalise <id>', () => {
   test('puts one note into normal form by splice, and a second run changes no byte', () => {
     const { vaultDir, env } = makeGitVault();
     writeNote(vaultDir, 'tools/alpha.md', ALPHA_EDITED);
+    logAlphaMove(vaultDir);
     writeNote(vaultDir, 'notes/idea.md', '---\ntitle: An idea\ntype: note\n---\n\nText.\n');
     const before = readTree(vaultDir);
 
@@ -159,6 +166,7 @@ describe('normalise <id>', () => {
   test('leaves the note\'s meaning unchanged, and lint no longer reports it', () => {
     const { vaultDir, env } = makeGitVault();
     writeNote(vaultDir, 'tools/alpha.md', ALPHA_EDITED);
+    logAlphaMove(vaultDir);
     writeNote(vaultDir, 'notes/idea.md', '---\r\ntitle: An idea # mine\r\ntype: note\r\n---\r\n\r\nText.\r\n');
 
     expect(run(env, 'normalise', 'alpha').exitCode).toBe(0);
@@ -231,6 +239,7 @@ describe('normalise with no id', () => {
   test('lists the notes that are not in normal form and writes nothing', () => {
     const { vaultDir, env } = makeGitVault();
     writeNote(vaultDir, 'tools/alpha.md', ALPHA_EDITED);
+    logAlphaMove(vaultDir);
     writeNote(vaultDir, 'notes/idea.md', '---\ntitle: An idea\ntype: note\n---\n\nText.\n');
     const before = readTree(vaultDir);
 
