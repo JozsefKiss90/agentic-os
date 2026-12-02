@@ -1,0 +1,848 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "revision": null,
+    "baseRevision": "3f7d3936a53bebb8000bc11c19f3c265a5b1aed2",
+    "sourceKind": "working-tree",
+    "root": ".",
+    "url": null,
+    "language": "ts",
+    "adapter": "typescript@5.9.3",
+    "adapterRevision": 30,
+    "snapshotId": "4e0b0bb2786377638b619b80bea4858178aa7f088b9aeaa1759d1b0150155944"
+  },
+  "grouping": {
+    "depth": 2,
+    "packageBoundaries": true,
+    "groups": []
+  },
+  "excluded": {
+    "roles": [
+      "generated",
+      "test"
+    ],
+    "files": 37
+  },
+  "modules": [
+    {
+      "id": "app",
+      "label": "app",
+      "path": "app",
+      "files": 2,
+      "loc": 23,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "app/layout.tsx",
+        "app/page.tsx"
+      ]
+    },
+    {
+      "id": "app-api",
+      "label": "app/api",
+      "path": "app/api",
+      "files": 2,
+      "loc": 20,
+      "fanIn": 0,
+      "fanOut": 1,
+      "instability": 1,
+      "entry": [
+        "app/api/notes/[id]/route.ts",
+        "app/api/summary/route.ts"
+      ]
+    },
+    {
+      "id": "engine",
+      "label": "engine",
+      "path": "engine",
+      "files": 2,
+      "loc": 49,
+      "fanIn": 0,
+      "fanOut": 2,
+      "instability": 1,
+      "entry": [
+        "engine/cli.ts",
+        "engine/bin.ts"
+      ]
+    },
+    {
+      "id": "engine-commands",
+      "label": "engine/commands",
+      "path": "engine/commands",
+      "files": 13,
+      "loc": 2384,
+      "fanIn": 2,
+      "fanOut": 5,
+      "instability": 0.714,
+      "entry": [
+        "engine/commands/lint.ts",
+        "engine/commands/export-schemas.ts",
+        "engine/commands/export-state.ts"
+      ]
+    },
+    {
+      "id": "engine-core",
+      "label": "engine/core",
+      "path": "engine/core",
+      "files": 3,
+      "loc": 133,
+      "fanIn": 4,
+      "fanOut": 0,
+      "instability": 0,
+      "entry": [
+        "engine/core/command-result.ts",
+        "engine/core/git.ts",
+        "engine/core/write-files.ts"
+      ]
+    },
+    {
+      "id": "engine-note",
+      "label": "engine/note",
+      "path": "engine/note",
+      "files": 9,
+      "loc": 525,
+      "fanIn": 2,
+      "fanOut": 2,
+      "instability": 0.5,
+      "entry": [
+        "engine/note/move-log.ts",
+        "engine/note/holds-state.ts",
+        "engine/note/text.ts"
+      ]
+    },
+    {
+      "id": "engine-read",
+      "label": "engine/read",
+      "path": "engine/read",
+      "files": 12,
+      "loc": 1152,
+      "fanIn": 4,
+      "fanOut": 2,
+      "instability": 0.333,
+      "entry": [
+        "engine/read/index.ts",
+        "engine/read/note.ts",
+        "engine/read/tool-state.ts"
+      ]
+    },
+    {
+      "id": "engine-routes",
+      "label": "engine/routes",
+      "path": "engine/routes",
+      "files": 3,
+      "loc": 195,
+      "fanIn": 1,
+      "fanOut": 5,
+      "instability": 0.833,
+      "entry": [
+        "engine/routes/answer.ts",
+        "engine/routes/note.ts",
+        "engine/routes/summary.ts"
+      ]
+    },
+    {
+      "id": "engine-schema",
+      "label": "engine/schema",
+      "path": "engine/schema",
+      "files": 9,
+      "loc": 286,
+      "fanIn": 5,
+      "fanOut": 0,
+      "instability": 0,
+      "entry": [
+        "engine/schema/tool-note.ts",
+        "engine/schema/normal-form.ts",
+        "engine/schema/partners.ts"
+      ]
+    },
+    {
+      "id": "engine-translate",
+      "label": "engine/translate",
+      "path": "engine/translate",
+      "files": 8,
+      "loc": 925,
+      "fanIn": 2,
+      "fanOut": 3,
+      "instability": 0.6,
+      "entry": [
+        "engine/translate/index.ts",
+        "engine/translate/body-splice.ts",
+        "engine/translate/feature-list.ts"
+      ]
+    },
+    {
+      "id": "next-config",
+      "label": "next.config.mjs",
+      "path": "",
+      "files": 1,
+      "loc": 4,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "next.config.mjs"
+      ]
+    },
+    {
+      "id": "postcss-config",
+      "label": "postcss.config.mjs",
+      "path": "",
+      "files": 1,
+      "loc": 9,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "postcss.config.mjs"
+      ]
+    },
+    {
+      "id": "tailwind-config",
+      "label": "tailwind.config.ts",
+      "path": "",
+      "files": 1,
+      "loc": 11,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "tailwind.config.ts"
+      ]
+    }
+  ],
+  "fileModules": {
+    "app/api/notes/[id]/route.ts": "app-api",
+    "app/api/summary/route.ts": "app-api",
+    "app/layout.tsx": "app",
+    "app/page.tsx": "app",
+    "engine/bin.ts": "engine",
+    "engine/cli.ts": "engine",
+    "engine/commands/export-schemas.ts": "engine-commands",
+    "engine/commands/export-state.ts": "engine-commands",
+    "engine/commands/generate.ts": "engine-commands",
+    "engine/commands/lint-moves.ts": "engine-commands",
+    "engine/commands/lint-roadmap.ts": "engine-commands",
+    "engine/commands/lint.ts": "engine-commands",
+    "engine/commands/move.ts": "engine-commands",
+    "engine/commands/normalise.ts": "engine-commands",
+    "engine/commands/presence.ts": "engine-commands",
+    "engine/commands/promote.ts": "engine-commands",
+    "engine/commands/prune.ts": "engine-commands",
+    "engine/commands/retire.ts": "engine-commands",
+    "engine/commands/sync-matrix.ts": "engine-commands",
+    "engine/core/command-result.ts": "engine-core",
+    "engine/core/git.ts": "engine-core",
+    "engine/core/write-files.ts": "engine-core",
+    "engine/note/holds-state.ts": "engine-note",
+    "engine/note/links.ts": "engine-note",
+    "engine/note/move-log.ts": "engine-note",
+    "engine/note/place-notes.ts": "engine-note",
+    "engine/note/text.ts": "engine-note",
+    "engine/note/tool-note.ts": "engine-note",
+    "engine/note/tool-state.ts": "engine-note",
+    "engine/note/vault-notes.ts": "engine-note",
+    "engine/note/wanted-note.ts": "engine-note",
+    "engine/read/cache.ts": "engine-read",
+    "engine/read/csv.ts": "engine-read",
+    "engine/read/index.ts": "engine-read",
+    "engine/read/kind-families.ts": "engine-read",
+    "engine/read/matrix-snapshot.ts": "engine-read",
+    "engine/read/matrix.ts": "engine-read",
+    "engine/read/move-log.ts": "engine-read",
+    "engine/read/note.ts": "engine-read",
+    "engine/read/partners.ts": "engine-read",
+    "engine/read/tool-state.ts": "engine-read",
+    "engine/read/vault-notes.ts": "engine-read",
+    "engine/read/vault.ts": "engine-read",
+    "engine/routes/answer.ts": "engine-routes",
+    "engine/routes/note.ts": "engine-routes",
+    "engine/routes/summary.ts": "engine-routes",
+    "engine/schema/free-note.ts": "engine-schema",
+    "engine/schema/json-schema.ts": "engine-schema",
+    "engine/schema/normal-form.ts": "engine-schema",
+    "engine/schema/partners.ts": "engine-schema",
+    "engine/schema/place-notes.ts": "engine-schema",
+    "engine/schema/presence.ts": "engine-schema",
+    "engine/schema/tool-note-status.ts": "engine-schema",
+    "engine/schema/tool-note.ts": "engine-schema",
+    "engine/schema/tool-state.ts": "engine-schema",
+    "engine/translate/body-splice.ts": "engine-translate",
+    "engine/translate/feature-list.ts": "engine-translate",
+    "engine/translate/frontmatter-splice.ts": "engine-translate",
+    "engine/translate/index.ts": "engine-translate",
+    "engine/translate/meaning.ts": "engine-translate",
+    "engine/translate/normal-form.ts": "engine-translate",
+    "engine/translate/pipeline.ts": "engine-translate",
+    "engine/translate/wikilinks.ts": "engine-translate",
+    "next.config.mjs": "next-config",
+    "postcss.config.mjs": "postcss-config",
+    "tailwind.config.ts": "tailwind-config"
+  },
+  "edges": [
+    {
+      "from": "app-api",
+      "to": "engine-routes",
+      "weight": 4,
+      "kinds": {
+        "eager": 4,
+        "static": 4
+      },
+      "evidence": [
+        {
+          "file": "app/api/notes/[id]/route.ts",
+          "line": 3,
+          "to": "engine/routes/answer.ts"
+        },
+        {
+          "file": "app/api/notes/[id]/route.ts",
+          "line": 4,
+          "to": "engine/routes/note.ts"
+        },
+        {
+          "file": "app/api/summary/route.ts",
+          "line": 3,
+          "to": "engine/routes/answer.ts"
+        },
+        {
+          "file": "app/api/summary/route.ts",
+          "line": 4,
+          "to": "engine/routes/summary.ts"
+        }
+      ]
+    },
+    {
+      "from": "engine",
+      "to": "engine-commands",
+      "weight": 10,
+      "kinds": {
+        "eager": 10,
+        "static": 10
+      },
+      "evidence": [
+        {
+          "file": "engine/cli.ts",
+          "line": 4,
+          "to": "engine/commands/generate.ts"
+        },
+        {
+          "file": "engine/cli.ts",
+          "line": 5,
+          "to": "engine/commands/lint.ts"
+        },
+        {
+          "file": "engine/cli.ts",
+          "line": 6,
+          "to": "engine/commands/sync-matrix.ts"
+        },
+        {
+          "file": "engine/cli.ts",
+          "line": 7,
+          "to": "engine/commands/promote.ts"
+        },
+        {
+          "file": "engine/cli.ts",
+          "line": 8,
+          "to": "engine/commands/retire.ts"
+        }
+      ]
+    },
+    {
+      "from": "engine",
+      "to": "engine-core",
+      "weight": 1,
+      "kinds": {
+        "eager": 0,
+        "static": 1,
+        "typeOnly": 1
+      },
+      "evidence": [
+        {
+          "file": "engine/cli.ts",
+          "line": 3,
+          "to": "engine/core/command-result.ts",
+          "typeOnly": true
+        }
+      ]
+    },
+    {
+      "from": "engine-commands",
+      "to": "engine-core",
+      "weight": 19,
+      "kinds": {
+        "eager": 14,
+        "static": 19,
+        "typeOnly": 5
+      },
+      "evidence": [
+        {
+          "file": "engine/commands/export-schemas.ts",
+          "line": 5,
+          "to": "engine/core/command-result.ts"
+        },
+        {
+          "file": "engine/commands/export-schemas.ts",
+          "line": 8,
+          "to": "engine/core/write-files.ts"
+        },
+        {
+          "file": "engine/commands/export-state.ts",
+          "line": 8,
+          "to": "engine/core/command-result.ts"
+        },
+        {
+          "file": "engine/commands/export-state.ts",
+          "line": 20,
+          "to": "engine/core/write-files.ts"
+        },
+        {
+          "file": "engine/commands/generate.ts",
+          "line": 14,
+          "to": "engine/core/command-result.ts"
+        }
+      ]
+    },
+    {
+      "from": "engine-commands",
+      "to": "engine-note",
+      "weight": 10,
+      "kinds": {
+        "eager": 10,
+        "static": 10
+      },
+      "evidence": [
+        {
+          "file": "engine/commands/export-state.ts",
+          "line": 9,
+          "to": "engine/note/tool-state.ts"
+        },
+        {
+          "file": "engine/commands/generate.ts",
+          "line": 15,
+          "to": "engine/note/vault-notes.ts"
+        },
+        {
+          "file": "engine/commands/generate.ts",
+          "line": 16,
+          "to": "engine/note/wanted-note.ts"
+        },
+        {
+          "file": "engine/commands/lint-roadmap.ts",
+          "line": 8,
+          "to": "engine/note/tool-state.ts"
+        },
+        {
+          "file": "engine/commands/move.ts",
+          "line": 8,
+          "to": "engine/note/move-log.ts"
+        }
+      ]
+    },
+    {
+      "from": "engine-commands",
+      "to": "engine-read",
+      "weight": 16,
+      "kinds": {
+        "eager": 16,
+        "static": 16
+      },
+      "evidence": [
+        {
+          "file": "engine/commands/export-schemas.ts",
+          "line": 6,
+          "to": "engine/read/tool-state.ts"
+        },
+        {
+          "file": "engine/commands/export-state.ts",
+          "line": 10,
+          "to": "engine/read/index.ts"
+        },
+        {
+          "file": "engine/commands/export-state.ts",
+          "line": 19,
+          "to": "engine/read/tool-state.ts"
+        },
+        {
+          "file": "engine/commands/generate.ts",
+          "line": 17,
+          "to": "engine/read/index.ts"
+        },
+        {
+          "file": "engine/commands/lint-moves.ts",
+          "line": 6,
+          "to": "engine/read/index.ts"
+        }
+      ]
+    },
+    {
+      "from": "engine-commands",
+      "to": "engine-schema",
+      "weight": 10,
+      "kinds": {
+        "eager": 6,
+        "static": 10,
+        "typeOnly": 4
+      },
+      "evidence": [
+        {
+          "file": "engine/commands/export-schemas.ts",
+          "line": 7,
+          "to": "engine/schema/json-schema.ts"
+        },
+        {
+          "file": "engine/commands/lint-moves.ts",
+          "line": 17,
+          "to": "engine/schema/partners.ts"
+        },
+        {
+          "file": "engine/commands/lint-moves.ts",
+          "line": 18,
+          "to": "engine/schema/presence.ts"
+        },
+        {
+          "file": "engine/commands/lint-moves.ts",
+          "line": 19,
+          "to": "engine/schema/tool-note.ts",
+          "typeOnly": true
+        },
+        {
+          "file": "engine/commands/lint-roadmap.ts",
+          "line": 11,
+          "to": "engine/schema/tool-state.ts",
+          "typeOnly": true
+        }
+      ]
+    },
+    {
+      "from": "engine-commands",
+      "to": "engine-translate",
+      "weight": 7,
+      "kinds": {
+        "eager": 4,
+        "static": 7,
+        "typeOnly": 3
+      },
+      "evidence": [
+        {
+          "file": "engine/commands/lint.ts",
+          "line": 30,
+          "to": "engine/translate/index.ts"
+        },
+        {
+          "file": "engine/commands/move.ts",
+          "line": 28,
+          "to": "engine/translate/index.ts"
+        },
+        {
+          "file": "engine/commands/normalise.ts",
+          "line": 15,
+          "to": "engine/translate/index.ts"
+        },
+        {
+          "file": "engine/commands/presence.ts",
+          "line": 13,
+          "to": "engine/translate/index.ts",
+          "typeOnly": true
+        },
+        {
+          "file": "engine/commands/promote.ts",
+          "line": 18,
+          "to": "engine/translate/index.ts",
+          "typeOnly": true
+        }
+      ]
+    },
+    {
+      "from": "engine-note",
+      "to": "engine-read",
+      "weight": 5,
+      "kinds": {
+        "eager": 4,
+        "static": 5,
+        "typeOnly": 1
+      },
+      "evidence": [
+        {
+          "file": "engine/note/holds-state.ts",
+          "line": 4,
+          "to": "engine/read/index.ts"
+        },
+        {
+          "file": "engine/note/links.ts",
+          "line": 3,
+          "to": "engine/read/index.ts",
+          "typeOnly": true
+        },
+        {
+          "file": "engine/note/place-notes.ts",
+          "line": 5,
+          "to": "engine/read/index.ts"
+        },
+        {
+          "file": "engine/note/tool-note.ts",
+          "line": 2,
+          "to": "engine/read/index.ts"
+        },
+        {
+          "file": "engine/note/vault-notes.ts",
+          "line": 2,
+          "to": "engine/read/index.ts"
+        }
+      ]
+    },
+    {
+      "from": "engine-note",
+      "to": "engine-schema",
+      "weight": 7,
+      "kinds": {
+        "eager": 6,
+        "static": 7,
+        "typeOnly": 1
+      },
+      "evidence": [
+        {
+          "file": "engine/note/holds-state.ts",
+          "line": 5,
+          "to": "engine/schema/tool-note.ts"
+        },
+        {
+          "file": "engine/note/place-notes.ts",
+          "line": 6,
+          "to": "engine/schema/place-notes.ts"
+        },
+        {
+          "file": "engine/note/tool-note.ts",
+          "line": 3,
+          "to": "engine/schema/tool-note.ts"
+        },
+        {
+          "file": "engine/note/tool-state.ts",
+          "line": 4,
+          "to": "engine/schema/presence.ts"
+        },
+        {
+          "file": "engine/note/tool-state.ts",
+          "line": 5,
+          "to": "engine/schema/tool-note.ts",
+          "typeOnly": true
+        }
+      ]
+    },
+    {
+      "from": "engine-read",
+      "to": "engine-core",
+      "weight": 2,
+      "kinds": {
+        "eager": 2,
+        "static": 2
+      },
+      "evidence": [
+        {
+          "file": "engine/read/move-log.ts",
+          "line": 7,
+          "to": "engine/core/git.ts"
+        },
+        {
+          "file": "engine/read/tool-state.ts",
+          "line": 5,
+          "to": "engine/core/git.ts"
+        }
+      ]
+    },
+    {
+      "from": "engine-read",
+      "to": "engine-schema",
+      "weight": 9,
+      "kinds": {
+        "eager": 6,
+        "static": 9,
+        "typeOnly": 3
+      },
+      "evidence": [
+        {
+          "file": "engine/read/note.ts",
+          "line": 6,
+          "to": "engine/schema/tool-note.ts"
+        },
+        {
+          "file": "engine/read/partners.ts",
+          "line": 4,
+          "to": "engine/schema/partners.ts"
+        },
+        {
+          "file": "engine/read/tool-state.ts",
+          "line": 6,
+          "to": "engine/schema/tool-note.ts"
+        },
+        {
+          "file": "engine/read/tool-state.ts",
+          "line": 7,
+          "to": "engine/schema/tool-state.ts"
+        },
+        {
+          "file": "engine/read/vault-notes.ts",
+          "line": 7,
+          "to": "engine/schema/free-note.ts",
+          "typeOnly": true
+        }
+      ]
+    },
+    {
+      "from": "engine-routes",
+      "to": "engine-commands",
+      "weight": 1,
+      "kinds": {
+        "eager": 1,
+        "static": 1
+      },
+      "evidence": [
+        {
+          "file": "engine/routes/summary.ts",
+          "line": 8,
+          "to": "engine/commands/lint.ts"
+        }
+      ]
+    },
+    {
+      "from": "engine-routes",
+      "to": "engine-core",
+      "weight": 2,
+      "kinds": {
+        "eager": 0,
+        "static": 2,
+        "typeOnly": 2
+      },
+      "evidence": [
+        {
+          "file": "engine/routes/note.ts",
+          "line": 4,
+          "to": "engine/core/command-result.ts",
+          "typeOnly": true
+        },
+        {
+          "file": "engine/routes/summary.ts",
+          "line": 7,
+          "to": "engine/core/command-result.ts",
+          "typeOnly": true
+        }
+      ]
+    },
+    {
+      "from": "engine-routes",
+      "to": "engine-read",
+      "weight": 2,
+      "kinds": {
+        "eager": 2,
+        "static": 2
+      },
+      "evidence": [
+        {
+          "file": "engine/routes/note.ts",
+          "line": 5,
+          "to": "engine/read/index.ts"
+        },
+        {
+          "file": "engine/routes/summary.ts",
+          "line": 9,
+          "to": "engine/read/index.ts"
+        }
+      ]
+    },
+    {
+      "from": "engine-routes",
+      "to": "engine-schema",
+      "weight": 1,
+      "kinds": {
+        "eager": 1,
+        "static": 1
+      },
+      "evidence": [
+        {
+          "file": "engine/routes/summary.ts",
+          "line": 19,
+          "to": "engine/schema/tool-note.ts"
+        }
+      ]
+    },
+    {
+      "from": "engine-routes",
+      "to": "engine-translate",
+      "weight": 1,
+      "kinds": {
+        "eager": 1,
+        "static": 1
+      },
+      "evidence": [
+        {
+          "file": "engine/routes/note.ts",
+          "line": 6,
+          "to": "engine/translate/index.ts"
+        }
+      ]
+    },
+    {
+      "from": "engine-translate",
+      "to": "engine-note",
+      "weight": 1,
+      "kinds": {
+        "eager": 1,
+        "static": 1
+      },
+      "evidence": [
+        {
+          "file": "engine/translate/normal-form.ts",
+          "line": 22,
+          "to": "engine/note/text.ts"
+        }
+      ]
+    },
+    {
+      "from": "engine-translate",
+      "to": "engine-read",
+      "weight": 3,
+      "kinds": {
+        "eager": 3,
+        "static": 3
+      },
+      "evidence": [
+        {
+          "file": "engine/translate/body-splice.ts",
+          "line": 15,
+          "to": "engine/read/note.ts"
+        },
+        {
+          "file": "engine/translate/frontmatter-splice.ts",
+          "line": 28,
+          "to": "engine/read/note.ts"
+        },
+        {
+          "file": "engine/translate/normal-form.ts",
+          "line": 23,
+          "to": "engine/read/note.ts"
+        }
+      ]
+    },
+    {
+      "from": "engine-translate",
+      "to": "engine-schema",
+      "weight": 1,
+      "kinds": {
+        "eager": 1,
+        "static": 1
+      },
+      "evidence": [
+        {
+          "file": "engine/translate/normal-form.ts",
+          "line": 24,
+          "to": "engine/schema/normal-form.ts"
+        }
+      ]
+    }
+  ],
+  "unresolved": {
+    "external": 153,
+    "outside": 0,
+    "unknown": 1,
+    "opaque": 0
+  }
+}
