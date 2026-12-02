@@ -1,0 +1,24 @@
+// The engine's command line. Every command is run by hand: nothing here is
+// called by a hook, a watcher or a schedule.
+import type { CommandResult, Env } from './command-result';
+import { syncMatrix } from './commands/sync-matrix';
+
+type Command = (args: string[], env: Env) => CommandResult;
+
+const COMMANDS: Record<string, Command> = {
+  'sync-matrix': syncMatrix,
+};
+
+export function runCli(argv: string[], env: Env = process.env): CommandResult {
+  const [name, ...args] = argv;
+  const command = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
+  if (command === undefined) {
+    const problem = name === undefined ? 'No command given.' : `There is no command "${name}".`;
+    return { exitCode: 2, stdout: '', stderr: `${problem}\nCommands: ${Object.keys(COMMANDS).join(', ')}\n` };
+  }
+  try {
+    return command(args, env);
+  } catch (error) {
+    return { exitCode: 1, stdout: '', stderr: `${name} failed: ${(error as Error).message}\n` };
+  }
+}
