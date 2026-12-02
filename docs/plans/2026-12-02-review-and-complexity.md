@@ -263,10 +263,10 @@ It is a pure move: no code inside a moved file changes except import paths.
 
 ### Results (done 2026-12-02)
 
-**Chose A.** Measured with `grep -rn` first. A rewrites 24 import lines in 18
+**Chose A.** Measured with `grep -rn` first. A rewrites 25 import lines in 18
 files (`engine/commands/`, `engine/read/`, `engine/routes/`, `engine/cli.ts`
 and `tests/write-files.test.ts`). B rewrites about the same number: ten
-`package.json` scripts, the twelve imports inside `engine/cli.ts`, and either
+`package.json` scripts, the eleven imports inside `engine/cli.ts`, and either
 19 test imports of `@/engine/cli` or a rename to `engine/cli/index.ts`. It's a
 tie on count, so the choice goes to A, because:
 
@@ -286,7 +286,7 @@ moved file changed. The README's layout paragraph now names `engine/core/`.
 |---|---|---|
 | `coupling/cycle` | 1 (error) | **0** |
 | All diagnostics | 25 | 22 |
-| Modules | 11 | 12 (`engine-core` added) |
+| Modules | 12 | 13 (`engine-core` added) |
 
 **What changed in the other findings:**
 - The `coupling/internal-leak` finding that named the `engine` root (its files
@@ -295,8 +295,9 @@ moved file changed. The README's layout paragraph now names `engine/core/`.
   `engine-read` and `engine-routes` all import. It has no entry file. That is
   what a shared kernel looks like, and it is info level. Adding an `index.ts`
   to hide it is not in scope.
-- The `coupling/concentration` findings moved with the module count. None is
-  error level.
+- `coupling/concentration` findings fell from 6 to 4: the warnings on `engine`,
+  `engine/note` and `engine/translate` are gone, and `engine/commands` and
+  `engine/read` stay at warning. None is error level.
 
 **Checks:** `tsc` is clean. `vitest` reports 1,400 passed and 3 skipped.
 `npm run lint` reports 0 errors. `npm run presence -- --help` still prints its
@@ -373,7 +374,7 @@ runner. Instead, each in its own `/ecc:orch-refine-code` run:
    `promote` and `retire` only. Choose the mechanism at orch-refine-code's
    Gate 1, between two options the reviewers proposed (type-design finding 1,
    pathfinder verdict):
-   - (a) a shared `Result<T>` type in `engine/command-result.ts`; or
+   - (a) a shared `Result<T>` type in `engine/core/command-result.ts`; or
    - (b) the `move.ts` helpers throw a `Refusal` that each command catches
      once.
 
@@ -407,7 +408,9 @@ cycle, no behavior change.
 2. Re-run the archify measure command into a new folder and compare with the
    baseline (open the new `repo.analysis.html`: its comparison lists findings
    **no longer detected** and **new**). Expected: no `coupling/cycle`, no
-   `complexity/function` warning, and no new findings.
+   `complexity/function` warning, and no new findings apart from the
+   info-level `coupling/internal-leak` on `engine-core` that Phase 3 accepted
+   (a shared kernel with no entry file).
 3. `/ecc:review-pr` (or `ecc:code-reviewer`) over the whole branch diff,
    asking specifically whether any user-visible message text or exit code
    changed. Every `stdout`/`stderr` string must be byte-identical.
