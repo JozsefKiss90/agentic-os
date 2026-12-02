@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "mode": "standalone",
+  "ir": null,
+  "map": null,
+  "run": {
+    "locale": "en",
+    "openAnalysis": true,
+    "resume": {
+      "command": "node /home/jozsef/.agents/skills/archify/bin/archify.mjs start /home/jozsef/Code/agentic-os --out /home/jozsef/Code/agentic-os/.archify/code-analysis-20261202-221353 --locale en --language ts --config /home/jozsef/Code/agentic-os/.archify/code-analysis.config.json --baseline /home/jozsef/Code/agentic-os/.archify/code-analysis-20261202-221353/baseline.json --quality standard",
+      "shell": "POSIX sh"
+    },
+    "suppressed": [],
+    "exclude": [
+      "**/node_modules/**",
+      "**/dist/**",
+      "**/build/**",
+      "**/target/**/*.java",
+      "**/coverage/**",
+      "**/*.d.ts",
+      "**/venv/**",
+      "**/venv-*/**",
+      "**/.venv/**",
+      "**/site-packages/**",
+      "**/__pycache__/**",
+      "**/.pytest_cache/**",
+      "**/.git/**",
+      "**/_archive/**",
+      "**/.next/**",
+      "**/.archify/**",
+      "**/graphify-out/**"
+    ],
+    "otherLanguages": [],
+    "boundaries": null
+  }
+}

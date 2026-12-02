@@ -576,6 +576,55 @@ cycle, no behavior change.
    changed. Every `stdout`/`stderr` string must be byte-identical.
 4. `git log --format=%s main..` shows no `refactor:` prefixes, per repo style.
 
+### Results (done 2026-12-02)
+
+The work went straight onto `main`, so "the branch" is `516dac9..HEAD` (the
+commit before this plan, through Phase 6's review fix `b1de1c9`).
+
+1. `npx tsc --noEmit` is clean. `npx vitest run` passes 1,418 tests, with 3
+   skipped (31 files passed, 1 skipped). That is 18 more than the baseline, all
+   of them characterization tests, and no existing test was edited.
+   `npm run lint` reports 0 errors.
+2. The new archify run is `.archify/code-analysis-20261202-221353`, with the
+   same 66 files analyzed. It has 18 findings (0 errors, 2 warnings, 16 info);
+   the baseline had 25 (1 error, 7 warnings, 17 info).
+   - **No longer detected:**
+     - the `coupling/cycle` error `engine → engine/commands → engine`;
+     - the `complexity/function` warnings on `presence` (CC 45, now 14) and
+       `parseMatrix` (CC 29, now 3);
+     - the info findings on `promote` (now 13) and `retire` (now 14);
+     - the `internal-leak` on `engine` root, whose files moved to
+       `engine/core`;
+     - the `concentration` warnings on `engine`, `engine/note` and
+       `engine/translate`.
+   - **New:**
+     - the accepted info `coupling/internal-leak` on `engine/core`;
+     - an info `coupling/concentration` on `engine/core` (7 of 12 modules
+       depend on it), which is the same accepted shared kernel.
+   - **Reworded only:** the `concentration` findings on `engine/read`,
+     `engine/schema` and `engine/commands`, and the `internal-leak` on
+     `engine/schema`. Their counts moved because there is now one more module;
+     the `engine/commands` warning is now about its line count only.
+   - **No function above CC 25.** The highest are `generate` and
+     `rejectedConstruct` at 22, both under "Not now".
+3. An `ecc:code-reviewer` compared every changed `engine/` file against
+   `516dac9`, expanding the shared helpers at each call site.
+   - It found no difference in any `stdout`/`stderr` string or exit code.
+   - Also unchanged:
+     - the order of checks;
+     - the order of the problems in a list;
+     - the order of the changes written to a note;
+     - the "Nothing was written/copied/deleted." endings;
+     - the 10-item "and N more" list.
+   - One reordering cannot be observed: promote now checks "no activity given"
+     before "both given", and no input can be both.
+   - The review read the code; the tests are the run in item 1.
+4. `git log --format=%s 516dac9..HEAD` has no `refactor:` prefix.
+
+The primary goal is met. No engine function is above CC 25, there is no
+package-level cycle, all of the original 1,400 tests still pass, and the
+review found no change to anything a user sees.
+
 ## Not now
 
 Fixing defects D1–D4 found in Phase 1 (they go to `/ecc:orch-fix-defect`) ·
