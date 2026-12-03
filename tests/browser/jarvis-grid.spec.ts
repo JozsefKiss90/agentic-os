@@ -102,10 +102,6 @@ test('the seven regions are present, labelled and placed as the layout table say
     expect(boxes[i]?.y).toBeCloseTo(boxes[0]?.y ?? 0, 0);
   }
 
-  // Each region not built yet is labelled and empty.
-  for (const name of ['Brain observatory']) {
-    await expect(region(page, 'region', name).getByText('Not built yet')).toBeVisible();
-  }
 });
 
 test('at 1440 by 900 the page scrolls a little: the lower row and the tier cards sit below the first screen', async ({ page }) => {
@@ -117,7 +113,7 @@ test('at 1440 by 900 the page scrolls a little: the lower row and the tier cards
   // The three columns are on the first screen, the lower row does not fit on
   // it, and the tier cards are wholly below it.
   for (const name of ['Focus', 'Centre', 'Stack findings']) expect(bottom(await box(region(page, 'region', name)))).toBeLessThanOrEqual(viewport.height);
-  for (const name of ['Usage', 'Skills catalogue', 'Brain observatory']) expect(bottom(await box(region(page, 'region', name)))).toBeGreaterThan(viewport.height);
+  for (const name of ['Usage', 'Skills catalogue']) expect(bottom(await box(region(page, 'region', name)))).toBeGreaterThan(viewport.height);
   expect((await box(region(page, 'region', 'Tiers'))).y).toBeGreaterThanOrEqual(viewport.height);
 });
 

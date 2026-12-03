@@ -4,12 +4,15 @@
 // uncovered. Each is built in a temp folder; the caller removes it. The
 // fixture vault also serves fixture agent transcripts to the Usage panel; day
 // one points it at folders that do not exist.
+// The fixture vault's server also reads a fixture brain store (fixture-brain.ts);
+// the day-one server sets none.
 import path from 'node:path';
 import { runCli } from '@/engine/cli';
 import { makeTempDir } from '../fixture-roadmap';
 import { writeUsageFixture } from '../fixture-usage';
 import { makeGitVault } from '../fixture-git-vault';
 import { CLUSTERS, NEEDS, makeRepo, readNote, row, writeNote, type FixtureMatrix } from '../fixture-vault';
+import { makeBrainStore } from './fixture-brain';
 import { FIXTURE_SETTINGS, addFixtureNotes } from './fixture-notes';
 import { fixtureSkillsEnv, missingSkillsEnv } from './fixture-skills';
 
@@ -68,7 +71,8 @@ export function buildFixture(name: FixtureName): Record<string, string> {
     const { env } = makeRepo(MATRIX);
     run(env, 'generate');
     // No skills folder on day one, so the catalogue says it is missing (tests/browser/fixture-skills.ts).
-    return { ...env, ...usageEnv(name), ...missingSkillsEnv() };
+    // No brain store: the observatory says it is not configured, whatever the shell running the checks sets.
+    return { ...env, ...usageEnv(name), ...missingSkillsEnv(), AGENTIC_OS_BRAIN_STORE: '' };
   }
   const { env, vaultDir } = makeGitVault(MATRIX);
   // beta's promotion is dated two months back, so the Timeline has moves in two months (October and December)
@@ -82,6 +86,6 @@ export function buildFixture(name: FixtureName): Record<string, string> {
   writeNote(vaultDir, 'tools/alpha.md', readNote(vaultDir, 'tools/alpha.md').replace('# Alpha', '# Alpha\n\nSee [[Idea]].'));
   // The opened note's checks (tests/browser/fixture-notes.ts).
   addFixtureNotes(vaultDir);
-  // The skills catalogue's fixture folder (tests/browser/fixture-skills.ts).
-  return { ...env, ...FIXTURE_SETTINGS, ...usageEnv(name), ...fixtureSkillsEnv() };
+  // The skills catalogue's fixture folder (tests/browser/fixture-skills.ts) and a fixture brain store.
+  return { ...env, ...FIXTURE_SETTINGS, ...usageEnv(name), ...fixtureSkillsEnv(), AGENTIC_OS_BRAIN_STORE: makeBrainStore() };
 }
