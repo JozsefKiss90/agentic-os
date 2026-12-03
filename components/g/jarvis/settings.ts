@@ -16,11 +16,17 @@ const OBSIDIAN_VAULT_ENV = 'AGENTIC_OS_OBSIDIAN_VAULT';
 const DEFAULT_FRAMEWORK_MAP_URL = 'https://jozsefkiss90.github.io/roadmap/framework-map.html';
 const FRAMEWORK_MAP_URL_ENV = 'AGENTIC_OS_FRAMEWORK_MAP_URL';
 
+/** How many of the most connected clusters the Matrix section shows inline; the full-screen view shows them all. */
+const DEFAULT_MATRIX_INLINE_CLUSTERS = 12;
+const MATRIX_INLINE_CLUSTERS_ENV = 'AGENTIC_OS_MATRIX_INLINE_CLUSTERS';
+
 export type JarvisSettings = {
   /** The vault name in `obsidian://open?vault=<vault>`. */
   obsidianVault: string;
   /** The published framework map's address, without a fragment. */
   frameworkMapUrl: string;
+  /** The Matrix section's inline count: a whole number above 0. */
+  matrixInlineClusters: number;
 };
 
 function setting(env: Readonly<Record<string, string | undefined>>, name: string, fallback: string): string {
@@ -28,10 +34,17 @@ function setting(env: Readonly<Record<string, string | undefined>>, name: string
   return value && value.length > 0 ? value : fallback;
 }
 
+/** A whole number above 0 from the environment, or the fallback for anything else. */
+function countSetting(env: Readonly<Record<string, string | undefined>>, name: string, fallback: number): number {
+  const value = env[name]?.trim() ?? '';
+  return /^[1-9][0-9]*$/.test(value) ? Number(value) : fallback;
+}
+
 export function jarvisSettings(env: Readonly<Record<string, string | undefined>> = process.env): JarvisSettings {
   if (typeof window !== 'undefined') throw new Error("Jarvis's settings are read on the server; pass them to client components as props.");
   return {
     obsidianVault: setting(env, OBSIDIAN_VAULT_ENV, DEFAULT_OBSIDIAN_VAULT),
     frameworkMapUrl: setting(env, FRAMEWORK_MAP_URL_ENV, DEFAULT_FRAMEWORK_MAP_URL),
+    matrixInlineClusters: countSetting(env, MATRIX_INLINE_CLUSTERS_ENV, DEFAULT_MATRIX_INLINE_CLUSTERS),
   };
 }
