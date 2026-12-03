@@ -1,0 +1,152 @@
+{
+  "source": {
+    "repo": "roadmap",
+    "file": "DESIGN.md",
+    "part": "front matter",
+    "roadmapCommit": "4ac66c016c2774b5edb6a3edf73570865fff8c09"
+  },
+  "tokens": {
+    "name": "Agentic OS tool framework map",
+    "description": "The Obsidian Obelisk, the look the 3D framework map is being rebuilt to. Written on 2026-11-28.",
+    "colors": {
+      "accent": "#4DF0B4",
+      "count": "#F5C842",
+      "mark-committed": "rgba(0, 238, 27, 0.9)",
+      "mark-planned": "rgba(51, 202, 255, 0.9)",
+      "mark-optional": "#A49BC4",
+      "mark-guarded": "rgba(255, 83, 124, 1)",
+      "stage": "#0D0D0E",
+      "plate-top": "#1A1B20",
+      "plate-top-lit": "#282A31",
+      "plate-side": "#101116",
+      "plate-side-lit": "#242630",
+      "cell-floor": "#16171B",
+      "rim": "#414550",
+      "rim-lit": "#777E8B",
+      "ink": "#E6E2DA",
+      "ink-strong": "#0B0B0C",
+      "muted": "#9C9890",
+      "rule": "#26262A",
+      "rule-solid": "#3C3C44",
+      "faded": "rgba(255, 255, 255, 0.12)"
+    },
+    "typography": {
+      "display": {
+        "fontFamily": "Instrument Serif, serif",
+        "fontSize": "32px",
+        "fontWeight": 400,
+        "lineHeight": 1.05
+      },
+      "tier-title": {
+        "fontFamily": "Instrument Serif, serif",
+        "fontSize": "26px",
+        "fontWeight": 400
+      },
+      "tier-numeral": {
+        "fontFamily": "Marcellus, Instrument Serif, serif",
+        "fontSize": "13px",
+        "fontWeight": 400,
+        "letterSpacing": "0.06em"
+      },
+      "title": {
+        "fontFamily": "Geist, system-ui, sans-serif",
+        "fontSize": "20px",
+        "fontWeight": 600
+      },
+      "body": {
+        "fontFamily": "Geist, system-ui, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": 400,
+        "lineHeight": "20px"
+      },
+      "label": {
+        "fontFamily": "Geist Mono, ui-monospace, monospace",
+        "fontSize": "11px",
+        "fontWeight": 400,
+        "lineHeight": "16px",
+        "letterSpacing": "0.10em"
+      }
+    },
+    "rounded": {
+      "none": "0px"
+    },
+    "spacing": {
+      "rail-side": "20px",
+      "rail-gap": "22px",
+      "panel-inset": "32px",
+      "row-pad": "6px 8px"
+    },
+    "components": {
+      "search-field": {
+        "backgroundColor": "{colors.stage}",
+        "textColor": "{colors.ink}",
+        "rounded": "{rounded.none}",
+        "height": "40px",
+        "padding": "0 10px 0 12px"
+      },
+      "segment": {
+        "backgroundColor": "{colors.stage}",
+        "textColor": "{colors.ink}",
+        "typography": "{typography.body}",
+        "rounded": "{rounded.none}",
+        "height": "32px"
+      },
+      "segment-hover": {
+        "backgroundColor": "{colors.plate-top}"
+      },
+      "segment-chosen": {
+        "backgroundColor": "{colors.ink}",
+        "textColor": "{colors.ink-strong}"
+      },
+      "checkbox": {
+        "backgroundColor": "{colors.stage}",
+        "rounded": "{rounded.none}",
+        "size": "16px"
+      },
+      "checkbox-checked": {
+        "backgroundColor": "{colors.ink}",
+        "textColor": "{colors.ink-strong}"
+      },
+      "outline-row": {
+        "textColor": "{colors.ink}",
+        "typography": "{typography.body}",
+        "padding": "6px 8px"
+      },
+      "outline-row-selected": {
+        "backgroundColor": "{colors.plate-top}",
+        "textColor": "{colors.accent}"
+      },
+      "pill-decided": {
+        "backgroundColor": "{colors.ink}",
+        "textColor": "{colors.ink-strong}",
+        "typography": "{typography.label}",
+        "rounded": "{rounded.none}",
+        "padding": "0 8px"
+      },
+      "pill-proposed": {
+        "textColor": "{colors.ink}",
+        "typography": "{typography.label}",
+        "rounded": "{rounded.none}",
+        "padding": "0 8px"
+      },
+      "legend-tag": {
+        "backgroundColor": "{colors.ink}",
+        "textColor": "{colors.ink-strong}",
+        "typography": "{typography.label}",
+        "padding": "8px 10px"
+      },
+      "hover-label": {
+        "backgroundColor": "{colors.stage}",
+        "textColor": "{colors.ink}",
+        "rounded": "{rounded.none}",
+        "padding": "8px 10px"
+      },
+      "key-cap": {
+        "textColor": "{colors.muted}",
+        "typography": "{typography.label}",
+        "rounded": "{rounded.none}",
+        "padding": "1px 6px"
+      }
+    }
+  }
+}

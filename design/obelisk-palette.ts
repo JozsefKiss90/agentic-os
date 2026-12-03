@@ -1,0 +1,141 @@
+// The G kit wears the Obelisk: this file maps each palette, shape and type
+// slot of the kit (the --g-* custom properties in app/g-kit.css) to an Obelisk
+// token, and is the one place to change Jarvis's look (ADR 0005 in the
+// roadmap repo). The root layout puts its CSS on the page.
+//
+// Slots built from other slots in the kit (the soft fills, cat-1 to cat-6, the
+// item states, the viz ink and HUD, the diff fills) follow from these and are
+// not set here.
+import { OBELISK_TOKENS, type ObeliskColour } from './obelisk-tokens';
+
+/** Jarvis sets data-accent="obelisk" on <html>, beside data-ui="glados". */
+export const OBELISK_ACCENT = 'obelisk';
+
+/**
+ * Two attributes and :root, so it outranks the kit's own palettes, the
+ * strongest of which is :root[data-ui='glados']:not([data-accent]).
+ */
+export const OBELISK_SCOPE = `:root[data-ui='glados'][data-accent='${OBELISK_ACCENT}']`;
+
+type Slot =
+  | { colour: ObeliskColour }
+  | { channels: ObeliskColour }
+  | { rounded: keyof typeof OBELISK_TOKENS.tokens.rounded }
+  | { fontSize: keyof typeof OBELISK_TOKENS.tokens.typography }
+  /** A value the Obelisk has no token for, with the reason. */
+  | { value: string; why: string };
+
+const FLAT = 'DESIGN.md: the panels stay flat, no shadow, no glow, no gradient';
+
+/**
+ * The kit slot, then the Obelisk token it wears. The series and the
+ * categorical colours 7 to 11 are placeholders until the design loop's
+ * direction stage chooses the chart and kind colours.
+ */
+export const OBELISK_PALETTE: Readonly<Record<string, Slot>> = {
+  // Ground and surfaces.
+  '--g-bg': { colour: 'stage' },
+  '--g-bg-lift': { value: 'transparent', why: FLAT },
+  '--g-card': { colour: 'plate-top' },
+  '--g-card-2': { colour: 'plate-top-lit' },
+  '--g-well': { colour: 'cell-floor' },
+  '--g-viz-stage': { colour: 'stage' },
+  '--g-scrim': { value: 'rgba(0, 0, 0, 0.6)', why: 'the Obelisk has no scrim; a plain dark veil under an overlay' },
+  '--g-shadow': { value: 'none', why: FLAT },
+  '--g-shadow-sm': { value: 'none', why: FLAT },
+  '--g-hero-a': { colour: 'plate-top-lit' },
+  '--g-hero-b': { colour: 'plate-top-lit' },
+  '--g-hero-c': { colour: 'plate-top-lit' },
+
+  // Ink and lines.
+  '--g-ink': { colour: 'ink' },
+  '--g-ink-inverse': { colour: 'ink-strong' },
+  '--g-muted': { colour: 'muted' },
+  '--g-dim': { colour: 'rim-lit' },
+  '--g-line': { colour: 'rule' },
+  '--g-ring': { colour: 'accent' }, // keyboard focus is Signal Mint
+  '--g-track': { colour: 'rule-solid' },
+  '--g-track-soft': { colour: 'rim' },
+  '--g-hero-a-ink': { colour: 'ink' },
+  '--g-hero-b-ink': { colour: 'ink' },
+  '--g-hero-c-ink': { colour: 'ink' },
+  '--g-on-hero': { colour: 'ink' },
+  '--g-on-hero-dim': { colour: 'muted' },
+  '--g-on-hero-faint': { colour: 'faded' },
+
+  // Accent, counts and states.
+  '--g-accent': { colour: 'accent' },
+  '--g-accent-rgb': { channels: 'accent' },
+  '--g-accent-2': { colour: 'rim-lit' },
+  '--g-badge': { colour: 'count' }, // Tally Yellow is for counts
+  '--g-badge-ink': { colour: 'ink-strong' },
+  '--g-ok': { colour: 'mark-committed' },
+  '--g-warn': { colour: 'count' },
+  '--g-err': { colour: 'mark-guarded' },
+  '--g-diff-add-fg': { colour: 'mark-committed' },
+  '--g-diff-del-fg': { colour: 'mark-guarded' },
+
+  // Chart series and categories: placeholders (see above).
+  '--g-series-1': { colour: 'accent' },
+  '--g-series-2': { colour: 'mark-planned' },
+  '--g-series-3': { colour: 'mark-optional' },
+  '--g-series-4': { colour: 'count' },
+  '--g-series-5': { colour: 'ink' },
+  '--g-series-6': { colour: 'muted' },
+  '--g-cat-7': { colour: 'rim-lit' },
+  '--g-cat-8': { colour: 'mark-committed' },
+  '--g-cat-9': { colour: 'mark-guarded' },
+  '--g-cat-10': { colour: 'rim' },
+  '--g-cat-11': { colour: 'plate-side-lit' },
+
+  // Shape: square corners everywhere.
+  '--g-r-card': { rounded: 'none' },
+  '--g-r-well': { rounded: 'none' },
+  '--g-r-input': { rounded: 'none' },
+  '--g-r-pill': { rounded: 'none' },
+
+  // The three slots outside --g-* that the kit's CSS reads: the glass pack's
+  // well radius and opaque surface, and the gutter FounderOS keeps for its
+  // launcher, which Jarvis does not have.
+  '--gl-r-well': { rounded: 'none' },
+  '--solid-bg': { colour: 'plate-top' },
+  '--launcher-clear': { value: '0px', why: 'Jarvis has no launcher to keep clear of' },
+
+  // Type sizes, in rem.
+  '--g-fs-display': { fontSize: 'display' },
+  '--g-fs-section': { fontSize: 'tier-title' },
+  '--g-fs-title': { fontSize: 'title' },
+  '--g-fs-card': { fontSize: 'title' },
+  '--g-fs-body': { fontSize: 'body' },
+  '--g-fs-cap': { fontSize: 'label' },
+  '--g-fs-faint': { fontSize: 'label' },
+};
+
+/** "#4DF0B4" as "77, 240, 180", the form the kit's --g-accent-rgb takes. */
+function channels(hex: string): string {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (m === null) throw new Error(`${hex} is not a #rrggbb colour`);
+  return [m[1], m[2], m[3]].map((part) => parseInt(part ?? '', 16)).join(', ');
+}
+
+/** "13px" as "0.8125rem": the same size at the default root font size, but relative (Alfa's SIA-R74). */
+function rem(px: string): string {
+  const m = /^(\d+(?:\.\d+)?)px$/.exec(px);
+  if (m === null) throw new Error(`${px} is not a size in px`);
+  return `${Number(m[1]) / 16}rem`;
+}
+
+function resolve(slot: Slot): string {
+  const { colors, rounded, typography } = OBELISK_TOKENS.tokens;
+  if ('colour' in slot) return colors[slot.colour];
+  if ('channels' in slot) return channels(colors[slot.channels]);
+  if ('rounded' in slot) return rounded[slot.rounded];
+  if ('fontSize' in slot) return rem(typography[slot.fontSize].fontSize);
+  return slot.value;
+}
+
+/** The palette as one CSS rule under OBELISK_SCOPE. */
+export function obeliskPaletteCss(): string {
+  const lines = Object.entries(OBELISK_PALETTE).map(([name, slot]) => `  ${name}: ${resolve(slot)};`);
+  return `${OBELISK_SCOPE} {\n${lines.join('\n')}\n}\n`;
+}
