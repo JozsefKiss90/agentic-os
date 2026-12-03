@@ -1,6 +1,6 @@
 # Agentic OS
 
-Home of the Markdown Engine. Next.js 14, React 18, TypeScript, Tailwind 3, zod and Vitest, on Linux and Node 22. There is no database.
+Home of the Markdown Engine and of Jarvis, its read-only page. Next.js 14, React 18, TypeScript, Tailwind 3, zod and Vitest, on Linux and Node 22. There is no database.
 
 ## Commands
 
@@ -12,6 +12,8 @@ npm run typecheck
 npm test
 npm run lint
 npm run build
+npm run test:browser
+npm run check-tokens
 ```
 
 ## The matrix snapshot
@@ -276,12 +278,30 @@ Two GET routes give Jarvis the vault. They report and never change anything: no 
 
 Both are built in memory on request through the read module and kept by its cache (`engine/read/cache.ts`) until the snapshot's matrix commit, the vault's file count or the newest modification time of its files moves. Folders whose name starts with a dot are passed over. A file renamed inside the vault with no other change is not seen until something else changes. The handlers in `app/api/` are thin wrappers over `engine/routes/`.
 
+## Jarvis
+
+Jarvis is the repo's root page. It is built from the G kit alone and wears the Obelisk tokens (ADR 0005 in the roadmap repo). Today it lays out the seven regions of the reference grid at 1440 px, empty and labelled: the top strip, the section tabs, the focus panel, the centre, the stack findings, the lower row (Usage, the skills catalogue, the brain observatory) and the eight tier cards.
+
+- **The G kit** is copied from FounderOS commit `e26392c` (MIT): `components/g/`, `components/ui/` and `lib/`, the kit's CSS cut from FounderOS's global stylesheet into `app/g-kit.css` and `app/g-kit-base.css`, `tailwind.config.ts` and the Geist fonts in `app/fonts/`. Each copied file says so in its header, and `THIRD-PARTY-NOTICES.md` holds the licences. The copies are kept as copied, so a FounderOS G page fits in without rework; a part the kit lacks is added to the kit. Nothing in `app/` outside `app/api/` imports a component from anywhere else, and there is no three.js (`tests/jarvis-imports.test.ts`).
+- **The kit's CSS applies only under `data-ui="glados"` on `<html>`**, which `app/layout.tsx` sets, with `data-accent="obelisk"` and `data-mode="dark"`.
+- **The look is changed in one file**, `design/obelisk-palette.ts`: it maps each of the kit's palette, shape and type slots to an Obelisk token, and the layout puts the result on the page. The series and categorical chart colours there are placeholders until the design loop's direction stage chooses them.
+- **The tokens** are a copy of the front matter of the roadmap repo's `DESIGN.md`, in `design/obelisk-tokens.json`, with the roadmap commit it came from. `npm run check-tokens` compares the copy with `../roadmap/DESIGN.md` (or the file `AGENTIC_OS_DESIGN_MD` names) and fails on any difference. `npm test` runs the same test but skips that comparison, saying so in the test's title, because the roadmap repo is not part of this checkout or of CI. Take a new copy when `DESIGN.md` changes; never edit it by hand.
+- **Type checking.** The copied kit was written without `noUncheckedIndexedAccess`, so `tsconfig.json` leaves it off and `tsconfig.strict.json` turns it on for `engine/`, `tests/`, `app/api/` and `design/`. `npm run typecheck` runs both.
+
+### Browser checks
+
+`npm run test:browser` builds the app, serves it with `next start` against a fixture vault (`tests/browser/serve-fixture.ts`: a small snapshot and the vault `generate` writes from it, in a temp folder), and runs the Playwright specs in `tests/browser/` at 1440 by 900. They check that the seven regions are present and placed as the Jarvis spec's layout table says, that every control is reachable by keyboard with focus visible, and that Siteimprove Alfa finds nothing on the page. Vitest does not run them. Install the browser once with `npx playwright install chromium`.
+
+Alfa's DOM reader cannot read CSS `@container` rules and drops the whole stylesheet when it meets one. The Alfa test deletes the kit's six container rules from the live page first (none applies to the page at 1440 px) and checks that it found exactly those six.
+
 ## Layout
 
-- `app/`: the Next.js app.
+- `app/`: the Next.js app: Jarvis's page and the read-only routes in `app/api/`.
+- `components/g/`, `components/ui/`, `lib/`: the G kit, copied from FounderOS.
+- `design/`: the Obelisk tokens and the palette that maps the kit to them.
 - `engine/`: the Markdown Engine. `engine/read/` is the read module: every read of the snapshot or the vault goes through it. `engine/schema/` holds the note schemas, `engine/note/` the text the generator writes, `engine/translate/` the translate functions, `engine/commands/` the commands, `engine/routes/` the answers of the read-only routes, and `engine/cli.ts` runs the commands. `engine/core/` is what commands, reads and routes share: `engine/core/git.ts` runs git for a command, `engine/core/write-files.ts` writes a command's files all or none, and `engine/core/command-result.ts` holds the command result and environment types, the `Refusable` result of a step that can refuse, the `refuse` and `usage` results every command gives, and the `count`, `problemList` and `listedChanges` helpers for their messages.
 - `vault/`: the generated vault, committed.
 - `docs/adr/`: decisions that are hard to reverse.
 - `matrix-snapshot/`: the committed snapshot.
 - `.githooks/`: the pre-commit hook, which runs lint.
-- `tests/`: all tests. They build their own fixture roadmap checkout, snapshot and vault in a temp folder and never read another repo.
+- `tests/`: all tests. They build their own fixture roadmap checkout, snapshot and vault in a temp folder and never read another repo, except `npm run check-tokens`, which reads the roadmap repo's `DESIGN.md` when asked to. The browser specs are in `tests/browser/`.
