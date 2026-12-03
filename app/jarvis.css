@@ -62,6 +62,38 @@ body {
   display: grid;
   gap: 8px;
   grid-template-columns: var(--jarvis-columns);
+  grid-template-areas: 'usage skills brain';
+}
+.jarvis-lower > [data-region='usage'] { grid-area: usage; }
+.jarvis-lower > [data-region='skills'] { grid-area: skills; }
+.jarvis-lower > [data-region='brain'] { grid-area: brain; }
+
+/* The two-column layout, from 1024 px up to the wide layout (ticket 38, as
+   docs/design/jarvis-direction.md decided): focus above stack findings on the
+   left, sharing the centre's height, the centre on the right. The lower row
+   has Usage and the skills catalogue side by side, then the brain observatory
+   the width of both, above the tier cards; the DOM order, and so the reading
+   and tab order, is the same as at 1440 px. No phone layout below 1024 px. */
+@media (max-width: 1279px) {
+  .jarvis-grid {
+    --jarvis-columns: 300px minmax(0, 1fr);
+    /* Focus and stack findings split the centre's 640 px, less the gap between them. */
+    grid-template-rows: auto auto 316px 316px auto auto;
+    grid-template-areas:
+      'strip strip'
+      'tabs tabs'
+      'focus centre'
+      'findings centre'
+      'lower lower'
+      'tiers tiers';
+  }
+  .jarvis-lower {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: 230px 230px;
+    grid-template-areas:
+      'usage skills'
+      'brain brain';
+  }
 }
 
 .jarvis-tier-cards {

@@ -184,6 +184,19 @@ test('from the keyboard, a wikilink opens its note and a heading link scrolls to
   await expect(frontmatter(page, 'id')).toHaveText('alpha');
 });
 
+test('a wikilink stays a link the keyboard can reach when the page reads its routes again', async ({ page }) => {
+  await page.goto('/?note=Reading');
+  const link = note(page).getByRole('link', { name: 'the alpha tool', exact: true });
+  await expect(link).toHaveAttribute('href', /note=alpha/);
+  // The window regaining focus makes the page read its routes again, and so draw itself again.
+  const reread = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/graph');
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await reread;
+  await expect(page.getByText(/^Reading the /)).toHaveCount(0);
+  await expect(link).toHaveAttribute('href', /note=alpha/);
+  await tabTo(page, 'the alpha tool');
+});
+
 for (const id of ['Reading', 'Broken']) {
   test(`Siteimprove Alfa passes with the note ${id} open`, async ({ page }) => {
     await page.goto(`/?note=${id}`);
