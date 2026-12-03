@@ -1,7 +1,10 @@
 #!/bin/sh
-# The repo's one hook: lint before a commit. Lint writes nothing; an error stops
-# the commit and a finding or a to-do count does not. Installed by `npm install`
+# The repo's one hook: type-check, then lint, before a commit. Neither writes
+# anything; a type error or a lint error stops the commit, and a lint finding or
+# a to-do count does not. The type check runs both projects (tsconfig.json and
+# tsconfig.strict.json, see "Jarvis" in the README). Installed by `npm install`
 # (the prepare script points git at this folder, inside a git checkout only).
-# It lints the working tree, not what is staged: see "Pre-commit" in the README.
+# It checks the working tree, not what is staged: see "Pre-commit" in the README.
 cd "$(dirname "$0")/.." || exit 1
+npm run --silent typecheck || exit 1
 exec npm run --silent lint

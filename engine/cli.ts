@@ -11,6 +11,7 @@ import { normalise } from './commands/normalise';
 import { prune } from './commands/prune';
 import { exportState } from './commands/export-state';
 import { exportSchemas } from './commands/export-schemas';
+import { checkTokens, syncTokens } from './commands/tokens';
 
 type Command = (args: string[], env: Env) => CommandResult;
 
@@ -25,6 +26,8 @@ const COMMANDS: Record<string, Command> = {
   prune,
   'export-state': exportState,
   'export-schemas': exportSchemas,
+  'sync-tokens': syncTokens,
+  'check-tokens': checkTokens,
 };
 
 export function runCli(argv: string[], env: Env = process.env): CommandResult {

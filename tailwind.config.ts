@@ -1,6 +1,12 @@
 // Copied from FounderOS (https://github.com/Bennettxai/FounderOS), commit e26392c,
-// tailwind.config.ts, with `content` set to this repo's tree. MIT licence,
-// Copyright (c) 2026 FounderOS: see THIRD-PARTY-NOTICES.md.
+// tailwind.config.ts. MIT licence, Copyright (c) 2026 FounderOS: see
+// THIRD-PARTY-NOTICES.md.
+//
+// Adapted from the copy in two ways: `content` is set to this repo's tree, and
+// the `os.*` colours are left out. They read the Console variables (--bg,
+// --surface, --text and the rest) that stayed behind with FounderOS's global
+// stylesheet, so every os-* class would have resolved to nothing. Jarvis's
+// colours are the kit's --g-* slots, set in design/obelisk-palette.ts.
 import type { Config } from 'tailwindcss';
 
 // Terminal direction tokens — source of truth mirrored as CSS vars in globals.css
@@ -13,34 +19,6 @@ const config: Config = {
         // `wide` ≈ large desktop monitor, `ultra` ≈ 32" / ultrawide.
         wide: '1800px',
         ultra: '2200px',
-      },
-      colors: {
-        // Tokens read CSS vars (defined in globals.css) so a single
-        // data-theme flip on <html> re-themes every os.* class at once.
-        os: {
-          bg: 'var(--bg)',
-          bg2: 'var(--bg-2)',
-          surface: 'var(--surface)',
-          // `raised` predates the revamp (= surface-2); /org still uses it
-          raised: 'var(--surface-2)',
-          surface2: 'var(--surface-2)',
-          surface3: 'var(--surface-3)',
-          border: 'var(--border)',
-          // hairline row dividers inside lists/tables (Monolith handoff)
-          hairline: 'var(--hairline)',
-          // `border-bright` predates the revamp (= border-strong)
-          'border-bright': 'var(--border-strong)',
-          'border-strong': 'var(--border-strong)',
-          text: 'var(--text)',
-          muted: 'var(--text-2)',
-          dim: 'var(--text-3)',
-          accent: 'var(--accent)',
-          accent2: 'var(--accent-2)',
-          ink: 'var(--accent-ink)',
-          ok: 'var(--ok)',
-          warn: 'var(--warn)',
-          err: 'var(--err)',
-        },
       },
       fontFamily: {
         // Console two-voice lettering (2026-08-20): Geist leads everywhere —
