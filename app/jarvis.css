@@ -1,0 +1,87 @@
+/* Jarvis's reference grid (ticket 08, variant A; the Jarvis spec's layout
+   table): positions only. The G kit paints every panel, with the Obelisk
+   palette from design/obelisk-palette.ts. */
+
+body {
+  margin: 0;
+  color: var(--g-ink);
+  font-family: var(--font-sans), Geist, system-ui, sans-serif;
+  font-size: var(--g-fs-body);
+}
+
+/* Paragraphs at 1.5 line height, as Alfa's SIA-R73 asks. */
+.jarvis-grid p {
+  line-height: 1.5;
+}
+
+/* The skip link: the first control, out of sight until it has focus. */
+.jarvis-skip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  padding: 8px 12px;
+  background: var(--g-card-2);
+  color: var(--g-ink);
+  transform: translateY(-200%);
+}
+.jarvis-skip:focus {
+  transform: none;
+  outline: 2px solid var(--g-ring);
+  outline-offset: 2px;
+}
+.jarvis-grid:focus {
+  outline: none;
+}
+
+.jarvis-grid {
+  /* The three columns: focus, centre, stack findings. The lower row keeps them. */
+  --jarvis-columns: 300px minmax(0, 1fr) 300px;
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  grid-template-columns: var(--jarvis-columns);
+  grid-template-rows: auto auto 640px 230px auto;
+  grid-template-areas:
+    'strip strip strip'
+    'tabs tabs tabs'
+    'focus centre findings'
+    'lower lower lower'
+    'tiers tiers tiers';
+}
+.jarvis-grid > [data-region='strip'] { grid-area: strip; }
+.jarvis-grid > [data-region='tabs'] { grid-area: tabs; }
+.jarvis-grid > [data-region='focus'] { grid-area: focus; }
+.jarvis-grid > [data-region='centre'] { grid-area: centre; }
+.jarvis-grid > [data-region='findings'] { grid-area: findings; }
+.jarvis-grid > [data-region='lower'] { grid-area: lower; }
+.jarvis-grid > [data-region='tiers'] { grid-area: tiers; }
+
+/* The lower row keeps the three columns above it. */
+.jarvis-lower {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: var(--jarvis-columns);
+}
+
+.jarvis-tier-cards {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jarvis-grid .g-page-body,
+.jarvis-panel {
+  min-height: 0;
+}
+.jarvis-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.jarvis-panel > .g-empty {
+  flex: 1;
+}

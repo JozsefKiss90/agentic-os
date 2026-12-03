@@ -1,0 +1,41 @@
+/* Copied from FounderOS (https://github.com/Bennettxai/FounderOS), commit e26392c,
+   app/globals.css: the theme-independent easing constant (lines 13-16) and the
+   S06 page ground that GPage paints on (lines 7036-7065, trimmed: the html
+   ground is --g-bg instead of the Console --bg, and the --os-bg and
+   light-theme rules of the other trees are left out), and the .font-mono rule
+   (lines 292-296). The rest of the global stylesheet
+   serves FounderOS's other UI trees and stays behind.
+   MIT licence, Copyright (c) 2026 FounderOS: see THIRD-PARTY-NOTICES.md. */
+
+/* Theme-independent design constants. */
+:root {
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* ── S06 page ground ─────────────────────────────────────────────────────
+   SPEC S06 FR-c, C1: a page ground is painted by html/body or by a fixed,
+   full-viewport .page-ground layer, never by a box sized to the content, so
+   no ground ever stops short of the scroll end ("the grey cuts off").
+   - html paints the theme ground too (overscroll, area outside body).
+   - body isolates a stacking context so a z-index:-1 .page-ground paints
+     above body's own background (with html painted, body no longer hands
+     its background to the canvas; without isolation the layer would hide
+     under it). */
+html {
+  background: var(--g-bg);
+}
+body {
+  isolation: isolate;
+}
+.page-ground {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Geist Mono does the system voice (ids, timestamps, code); force tabular
+   figures so number columns stay aligned in either face. */
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}

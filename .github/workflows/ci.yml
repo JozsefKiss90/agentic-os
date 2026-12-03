@@ -24,8 +24,13 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Both projects: tsconfig.json and tsconfig.strict.json (see "Jarvis" in the README).
       - run: npm run typecheck
       - run: npm test
+      # The browser checks: Jarvis's layout, the keyboard and Siteimprove Alfa,
+      # against the built app and a fixture vault.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
       # On a pull request the move log is checked against the merge base with
       # the target branch; on a push, against the branch's head before the push,
       # so every pushed commit is covered. A new branch has no such head (its

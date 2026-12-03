@@ -1,10 +1,10 @@
 # Agentic OS
 
-Home of the Markdown Engine. Next.js 14, React 18, TypeScript, Tailwind 3, zod and Vitest, on Linux and Node 22. There is no database.
+Home of the Markdown Engine and of Jarvis, its read-only page. Next.js 14, React 18, TypeScript, Tailwind 3, zod and Vitest, on Linux and Node 22. There is no database.
 
 ## Commands
 
-Every command is run by hand. Nothing in this repo acts on its own: there are no watchers or scheduled runs, and the one hook, pre-commit, runs `lint`, which writes nothing.
+Every command is run by hand. Nothing in this repo acts on its own: there are no watchers or scheduled runs, and the one hook, pre-commit, runs `typecheck` and `lint`, which write nothing.
 
 ```
 npm install
@@ -12,6 +12,9 @@ npm run typecheck
 npm test
 npm run lint
 npm run build
+npm run test:browser
+npm run check-tokens
+npm run sync-tokens -- --from ../roadmap/DESIGN.md
 ```
 
 ## The matrix snapshot
@@ -132,7 +135,7 @@ When git cannot read the vault's repo (a broken config, or a repo git refuses as
 
 Exit code 0 means no error, 1 means at least one error or a snapshot that fails matrix validation, 2 means the command was called wrongly (including a `--base` that names no commit).
 
-**Pre-commit.** `npm install` points git at `.githooks/` (`git config core.hooksPath .githooks`, in the `prepare` script, which does nothing outside a git checkout). Its `pre-commit` runs `npm run lint`: an error stops the commit, a finding does not. Continuous integration runs the same command after the tests.
+**Pre-commit.** `npm install` points git at `.githooks/` (`git config core.hooksPath .githooks`, in the `prepare` script, which does nothing outside a git checkout). Its `pre-commit` runs `npm run typecheck` and then `npm run lint`: a type error or a lint error stops the commit, a finding does not. Continuous integration runs the same commands, with the tests and the browser checks.
 
 The hook lints the working tree, not what is staged. A broken edit that is staged and then fixed in the working tree without `git add` is committed broken, and a broken file that is not staged stops an unrelated commit. Stage what you mean to commit, or run `git stash --keep-index` before committing; continuous integration lints the commit itself.
 
@@ -289,12 +292,30 @@ Three GET routes give Jarvis the vault. They report and never change anything: n
 
 All three are built in memory on request through the read module and kept by its cache (`engine/read/cache.ts`) until the snapshot's matrix commit, the vault's file count or the newest modification time of its files moves. Folders whose name starts with a dot are passed over. A file renamed inside the vault with no other change is not seen until something else changes. The handlers in `app/api/` are thin wrappers over `engine/routes/`.
 
+## Jarvis
+
+Jarvis is the repo's root page. It is built from the G kit alone and wears the Obelisk tokens (ADR 0005 in the roadmap repo). Today it lays out the seven regions of the reference grid at 1440 px, empty and labelled: the top strip, the section tabs, the focus panel, the centre, the stack findings, the lower row (Usage, the skills catalogue, the brain observatory) and the eight tier cards.
+
+- **The G kit** is copied from FounderOS commit `e26392c` (MIT): `components/g/`, `components/ui/` and `lib/`, the kit's CSS cut from FounderOS's global stylesheet into `app/g-kit.css` and `app/g-kit-base.css`, `tailwind.config.ts` and the Geist fonts in `app/fonts/`. Each copied file says so in its header, and `THIRD-PARTY-NOTICES.md` holds the licences. The copies are kept as copied, so a FounderOS G page fits in without rework; a part the kit lacks is added to the kit. Nothing in `app/` outside `app/api/` imports a component from anywhere else, and there is no three.js (`tests/jarvis-imports.test.ts`).
+- **The kit's CSS applies only under `data-ui="glados"` on `<html>`**, which `app/layout.tsx` sets, with `data-accent="obelisk"` and `data-mode="dark"`.
+- **The look is changed in one file**, `design/obelisk-palette.ts`: it maps each of the kit's palette, shape and type slots to an Obelisk token, and the layout puts the result on the page. The series and categorical chart colours there are placeholders until the design loop's direction stage chooses them.
+- **The tokens** are a copy of the front matter of the roadmap repo's `DESIGN.md`, in `design/obelisk-tokens.json`, with the roadmap commit that last changed `DESIGN.md`. Never edit it by hand. `npm run sync-tokens -- --from ../roadmap/DESIGN.md` takes a new copy; it refuses a `DESIGN.md` outside a git checkout or with uncommitted changes, so the recorded commit is the one the tokens came from, and it changes nothing when the copy is already current. `npm run check-tokens` compares the copy with `../roadmap/DESIGN.md` (or the file `AGENTIC_OS_DESIGN_MD` names), names each token that differs and fails. It writes nothing. Both are engine commands (`engine/commands/tokens.ts`), and the comparison lives there, so the YAML parser stays out of the page. `npm test` also compares the committed copy with `DESIGN.md`, but only when `AGENTIC_OS_DESIGN_MD` names it: the roadmap repo is not part of this checkout or of CI, so otherwise the test is skipped, and its title says why.
+- **Type checking.** The copied kit was written without `noUncheckedIndexedAccess`, so `tsconfig.json` leaves it off and `tsconfig.strict.json` turns it on for `engine/`, `tests/`, `app/api/` and `design/`. `npm run typecheck` runs both, and so do the pre-commit hook and continuous integration. Anything that runs plain `tsc`, `next build` or an editor reads only `tsconfig.json`, so it does not apply the flag: run `npm run typecheck`. `app/page.tsx` and `app/layout.tsx` are not checked strictly, because they import the kit and a strict check would take the kit in with them.
+
+### Browser checks
+
+`npm run test:browser` builds the app, serves it with `next start` against a fixture vault (`tests/browser/serve-fixture.ts`: a small snapshot and the vault `generate` writes from it, in a temp folder), and runs the Playwright specs in `tests/browser/` at 1440 by 900. They check that the seven regions are present and placed as the Jarvis spec's layout table says, that the page scrolls a little with the lower row and the tier cards below the first screen, that every control is reachable by keyboard with focus visible, and that Siteimprove Alfa finds nothing on the page. Vitest does not run them; continuous integration does, so accessibility is checked by the build. Install the browser once with `npx playwright install chromium`. The checks run at 1440 px only until the 1024 px layout is built.
+
+Alfa's DOM reader cannot read CSS `@container` rules and drops the whole stylesheet when it meets one. The Alfa test deletes the kit's six container rules from the live page first (none applies to the page at 1440 px) and checks that it found exactly those six.
+
 ## Layout
 
-- `app/`: the Next.js app.
+- `app/`: the Next.js app: Jarvis's page and the read-only routes in `app/api/`.
+- `components/g/`, `components/ui/`, `lib/`: the G kit, copied from FounderOS.
+- `design/`: the Obelisk tokens and the palette that maps the kit to them.
 - `engine/`: the Markdown Engine. `engine/read/` is the read module: every read of the snapshot or the vault goes through it. `engine/schema/` holds the note schemas, `engine/note/` the text the generator writes, `engine/translate/` the translate functions, `engine/commands/` the commands, `engine/routes/` the answers of the read-only routes, `engine/graph/` the knowledge graph's builder, its kind registry, its settings, the metrics and the similarity copied from FounderOS, and the stack-finding rules, and `engine/cli.ts` runs the commands. `engine/core/` is what commands, reads and routes share: `engine/core/git.ts` runs git for a command, `engine/core/write-files.ts` writes a command's files all or none, `engine/core/today.ts` gives today's date (`AGENTIC_OS_TODAY` or the local date), `engine/core/order.ts` the id order and zero counts the routes share, and `engine/core/command-result.ts` holds the command result and environment types, the `Refusable` result of a step that can refuse, the `refuse` and `usage` results every command gives, and the `count`, `problemList` and `listedChanges` helpers for their messages.
 - `vault/`: the generated vault, committed.
 - `docs/adr/`: decisions that are hard to reverse.
 - `matrix-snapshot/`: the committed snapshot.
-- `.githooks/`: the pre-commit hook, which runs lint.
-- `tests/`: all tests. They build their own fixture roadmap checkout, snapshot and vault in a temp folder and never read another repo.
+- `.githooks/`: the pre-commit hook, which runs the type check and lint.
+- `tests/`: all tests. They build their own fixture roadmap checkout, snapshot and vault in a temp folder and never read another repo, except `npm run check-tokens`, which reads the roadmap repo's `DESIGN.md` when asked to. The browser specs are in `tests/browser/`.
