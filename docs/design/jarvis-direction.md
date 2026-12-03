@@ -1,6 +1,6 @@
 # Jarvis: the direction
 
-Stage 1 of the design loop (`docs/agents/design-loop.md`) for Jarvis, pass 1, from the brief in `docs/design/jarvis-brief.md`. Set with Hallmark on 2026-12-03 for ticket 37. **Drafted for the owner: every choice below is to be confirmed** (the list is at the end).
+Stage 1 of the design loop (`docs/agents/design-loop.md`) for Jarvis, pass 1, from the brief in `docs/design/jarvis-brief.md`. Set with Hallmark on 2026-12-03 for ticket 37. Drafted by an agent and **confirmed by the owner on 2026-12-03**, every choice in the list at the end.
 
 The direction changes values, not the grid. Its values live in code: `design/jarvis-tokens.ts` (Jarvis's own colours), `engine/graph/registry.ts` (shapes and colour slots of the kinds and status marks), `design/obelisk-palette.ts` (how they reach the page, and the galaxy's look). This file says why, and is the place ticket 38 reads the 1024 px decision from. The pass is recorded in `docs/design/passes/pass-1.json`, with its captures beside it.
 
@@ -28,7 +28,7 @@ Hallmark will introduce: the five kind colours and shapes, the status marks, the
 - **Copied from the references** · nothing: no text, mark, colour or brand
 - **Sweep** · `npm run contrast` 0 findings; `tests/jarvis-kinds.test.ts` green; Alfa green on the vault and on day one (`npm run test:browser`)
 
-Hallmark's floor and the Obelisk disagree in one place: the Obelisk's `label` type is tracked uppercase mono, and Hallmark's floor forbids tracked capitals on labels. Jarvis keeps what it has built, sentence-case labels in Geist untracked, and the `label` token's size only. To confirm.
+Hallmark's floor and the Obelisk disagree in one place: the Obelisk's `label` type is tracked uppercase mono, and Hallmark's floor forbids tracked capitals on labels. Jarvis keeps what it has built, sentence-case labels in Geist untracked, and the `label` token's size only. Confirmed by the owner (item 8).
 
 From pass 2 on, Jarvis exists, so Impeccable makes the design calls, as the loop says.
 
@@ -94,7 +94,9 @@ Why: the brain observatory is a radial, and a radial needs height, not width. Th
 
 The chart colours (the kit's `--g-series-*` and `--g-cat-7` to `--g-cat-11`, which the edges, the ribbons and the Timeline's tiers wear) are still the placeholders of ticket 24. Some of them are Signal Mint and the decision-class colours. They are finding F1 of pass 1, for the next pass.
 
-## To be confirmed by the owner
+## Confirmed by the owner
+
+The owner confirmed all ten on 2026-12-03, as written. Items 9 and 10 stay open as work: the chart colours (F1) for the next pass, and the Figma steps for the owner.
 
 1. The five kind colours: Clay `#B9805F`, Orchid `#D78AF5`, Cornflower `#6E8DFF`, Starlight `#F2DDB5`, Rose quartz `#F2B3C6`.
 2. The five shapes, kept from the prototype: wedge, square, diamond (hollow or filled), circle, triangle.

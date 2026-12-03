@@ -75,7 +75,7 @@
       }
     },
     "brainAt1024": "Below 1280 px down to 1024 px the lower row has two equal columns and the areas 'usage skills' / 'brain brain': the brain observatory takes a full-width row of its own, 230 px high, under Usage and the skills catalogue and above the tier cards. Never hidden; DOM order unchanged. Details in docs/design/jarvis-direction.md, 'The brain observatory at 1024 px'.",
-    "ownerConfirm": "docs/design/jarvis-direction.md, 'To be confirmed by the owner'"
+    "ownerConfirm": "Confirmed by the owner on 2026-12-03, all ten items in docs/design/jarvis-direction.md, 'Confirmed by the owner'"
   },
   "captures": [
     {
