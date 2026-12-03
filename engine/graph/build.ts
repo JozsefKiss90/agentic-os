@@ -18,16 +18,28 @@ import {
   type GraphNode,
   type KnowledgeGraph,
   type Relation,
+  type SimilarEdge,
 } from '../schema/graph';
 import type { FreeNote } from '../schema/free-note';
 import { derivedPresence } from '../schema/presence';
 import type { ToolNote } from '../schema/tool-note';
 import { readWikilinks } from '../translate';
+import { stackFindings } from './findings';
+import { graphMetrics } from './metrics';
+import { EDGE_KIND_REGISTRY, NODE_KIND_REGISTRY } from './registry';
+import { GRAPH_SETTINGS } from './settings';
+import { similarPairs } from './similarity';
 
 /** The graph with each tool's last move date, from which the answer works out its days. */
 export type BuiltGraph = { graph: KnowledgeGraph; movedOn: ReadonlyMap<string, string> };
 
-type ToolNode = Extract<GraphNode, { kind: 'tool' }>;
+/** Each kind of node in `T` without its three metrics. */
+type WithoutMetrics<T> = T extends unknown ? Omit<T, 'authority' | 'betweenness' | 'articulation'> : never;
+
+/** A node before its metrics are worked out. */
+type PlainNode = WithoutMetrics<GraphNode>;
+
+type ToolNode = Extract<PlainNode, { kind: 'tool' }>;
 
 /** The vault's notes as the graph needs them: each by id and by type. */
 type VaultView = {
@@ -51,13 +63,13 @@ function readVault(vault: string): VaultView {
   return { files, paths, tools };
 }
 
-function placeNodes(matrix: Matrix, vault: VaultView): GraphNode[] {
+function placeNodes(matrix: Matrix, vault: VaultView): PlainNode[] {
   const pathOf = (type: string, id: string) => vault.paths.get(`${type}:${id}`) ?? null;
   const clusterTier = new Map(matrix.clusters.map((cluster) => [cluster.id, cluster.tier]));
   return [
-    ...matrix.tiers.map((tier): GraphNode => ({ id: tier.id, kind: 'tier', label: tier.name, summary: tier.description, note: pathOf('tier', tier.id) })),
+    ...matrix.tiers.map((tier): PlainNode => ({ id: tier.id, kind: 'tier', label: tier.name, summary: tier.description, note: pathOf('tier', tier.id) })),
     ...matrix.clusters.map(
-      (cluster): GraphNode => ({
+      (cluster): PlainNode => ({
         id: cluster.id,
         kind: 'cluster',
         label: cluster.name,
@@ -69,7 +81,7 @@ function placeNodes(matrix: Matrix, vault: VaultView): GraphNode[] {
       }),
     ),
     ...matrix.needs.map(
-      (need): GraphNode => ({
+      (need): PlainNode => ({
         id: need.id,
         kind: 'need',
         label: need.name,
@@ -108,7 +120,7 @@ function toolNodes(matrix: Matrix, vault: VaultView, kindFamilies: ReadonlyMap<s
 }
 
 /** Every free note, titled by its frontmatter, or by its file name when that cannot be read. */
-function freeNoteNodes(vault: VaultView): GraphNode[] {
+function freeNoteNodes(vault: VaultView): PlainNode[] {
   return vault.files
     .filter((file) => file.type === 'note')
     .map((file) => {
@@ -232,6 +244,29 @@ function tierRelations(clusterRelations: Relation[], tierOf: (cluster: string) =
   return pairs.relations();
 }
 
+/**
+ * Each node with its authority, betweenness and whether it is an articulation
+ * point, over the nodes and edges of the kinds the registry lets into the
+ * metrics: every node but the tiers, whatever a tool's status, and the six
+ * cross-references, undirected and unweighted. A node of a kind left out (a
+ * tier) gets 0, 0 and false. A promote changes no edge, so it changes no metric.
+ */
+function withMetrics(nodes: readonly PlainNode[], edges: readonly GraphEdge[]): GraphNode[] {
+  const counted = nodes.filter((node) => NODE_KIND_REGISTRY[node.kind].metrics).map((node) => node.id);
+  const metrics = graphMetrics(counted, edges.filter((edge) => EDGE_KIND_REGISTRY[edge.kind].metrics));
+  return nodes.map((node) => ({ ...node, ...(metrics.get(node.id) ?? { authority: 0, betweenness: 0, articulation: false }) }) as GraphNode);
+}
+
+/** The `similar` pairs of the tools' capability sentences, across the whole catalogue, with the terms each shares. */
+function similarEdges(nodes: readonly GraphNode[]): { edge: SimilarEdge; shared: string[] }[] {
+  const docs = nodes.filter((node) => node.kind === 'tool').map((node) => ({ id: node.id, text: node.summary }));
+  return similarPairs(docs, GRAPH_SETTINGS.similar).map(({ a, b, score, shared }) => {
+    // FounderOS names the first six shared terms.
+    const named = shared.slice(0, 6);
+    return { edge: { kind: 'similar', from: a, to: b, evidence: `capability sentences share: ${named.join(', ')}`, weight: score }, shared: named };
+  });
+}
+
 /** The graph of the catalogue: nodes, cross-references, the relations between places and the unlinked count. */
 export function buildGraph(matrix: Matrix, vaultDir: string, kindFamilies: ReadonlyMap<string, string>): BuiltGraph {
   const vault = readVault(vaultDir);
@@ -240,13 +275,13 @@ export function buildGraph(matrix: Matrix, vaultDir: string, kindFamilies: Reado
   // then free notes, compared without regard to case as lint compares ids. A
   // free note named like a matrix id is left out; lint reports it as an error.
   const taken = new Set<string>();
-  const nodes: GraphNode[] = [];
+  const plainNodes: PlainNode[] = [];
   for (const node of [...placeNodes(matrix, vault), ...tools.nodes, ...freeNoteNodes(vault)]) {
     if (taken.has(node.id.toLowerCase())) continue;
     taken.add(node.id.toLowerCase());
-    nodes.push(node);
+    plainNodes.push(node);
   }
-  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const byId = new Map(plainNodes.map((node) => [node.id, node]));
   const isNodeNote = (file: TypedNoteFile): boolean => byId.get(file.id)?.note === file.path;
   const edges = [...typedEdges(matrix, vault, (id) => byId.has(id)), ...linkEdges(vault, isNodeNote)];
 
@@ -262,6 +297,8 @@ export function buildGraph(matrix: Matrix, vaultDir: string, kindFamilies: Reado
     return node !== undefined && node.kind === 'cluster' ? node.tier : null;
   };
 
+  const nodes = withMetrics(plainNodes, edges);
+  const similar = similarEdges(nodes);
   const linked = new Set(edges.flatMap((edge) => [edge.from, edge.to]));
   return {
     graph: {
@@ -271,6 +308,8 @@ export function buildGraph(matrix: Matrix, vaultDir: string, kindFamilies: Reado
       clusterRelations,
       tierRelations: tierRelations(clusterRelations, tierOf),
       unlinked: nodes.filter((node) => node.kind === 'tool' && !linked.has(node.id)).length,
+      similar: similar.map(({ edge }) => edge),
+      stackFindings: stackFindings(nodes, edges, similar),
     },
     movedOn: tools.movedOn,
   };

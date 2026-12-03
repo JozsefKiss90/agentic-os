@@ -53,12 +53,18 @@ describe('the JSON Schema export', () => {
     expect(state.additionalProperties).not.toBe(false);
   });
 
-  test('the knowledge graph schema names the five node kinds and the six cross-reference kinds', () => {
+  test('the knowledge graph schema names the five node kinds, the six cross-reference kinds, the similar pairs and the stack findings', () => {
     const graph = JSON.parse(jsonSchemaFiles().find((file) => file.path === 'knowledge-graph.schema.json')?.content ?? '{}');
-    expect(graph.required).toEqual(['matrixCommit', 'nodes', 'edges', 'clusterRelations', 'tierRelations', 'unlinked']);
+    expect(graph.required).toEqual(['matrixCommit', 'nodes', 'edges', 'clusterRelations', 'tierRelations', 'unlinked', 'similar', 'stackFindings']);
     const kinds = (items: { properties: { kind: { const: string } } }[]) => items.map((item) => item.properties.kind.const);
     expect(kinds(graph.properties.nodes.items.oneOf)).toEqual(['tier', 'cluster', 'tool', 'need', 'note']);
+    for (const node of graph.properties.nodes.items.oneOf) expect(node.required).toEqual(expect.arrayContaining(['authority', 'betweenness', 'articulation']));
     expect(kinds(graph.properties.edges.items.oneOf)).toEqual(['serves', 'overlaps', 'implements', 'home', 'replaces', 'link']);
+    expect(graph.properties.similar.items.properties.kind.const).toBe('similar');
+    const finding = graph.properties.stackFindings.items;
+    expect(finding.required).toEqual(['rule', 'severity', 'targets', 'fixedBy', 'fix']);
+    expect(finding.properties.rule.enum).toEqual(['uncovered-need', 'single-tool-need', 'running-duplicates', 'bridge', 'possible-overlap']);
+    expect(finding.properties.fixedBy.items.enum).toEqual(['promote', 'retire', 'matrix']);
   });
 
   test('export-schemas writes the export, and a second run changes no byte', () => {

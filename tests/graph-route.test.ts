@@ -66,6 +66,9 @@ function fixture(): ReturnType<typeof makeGitVault> {
 
 const byId = (items: { id: string }[], id: string) => items.find((item) => item.id === id);
 
+/** The three metrics every node carries, whatever their values; the metrics tests check the values. */
+const METRICS = { authority: expect.any(Number), betweenness: expect.any(Number), articulation: expect.any(Boolean) };
+
 describe('the graph route: nodes', () => {
   test('returns every tier, cluster, tool, need and free note with the fields of its kind', async () => {
     const { env } = fixture();
@@ -82,21 +85,21 @@ describe('the graph route: nodes', () => {
         'tool:alpha', 'tool:beta', 'tool:gamma', 'tool:delta', 'need:N01', 'note:Idea', 'note:Other',
       ].sort(),
     );
-    expect(byId(body.nodes, 'T1')).toEqual({ id: 'T1', kind: 'tier', label: 'Upper', summary: 'The upper tier.', note: 'tiers/T1.md' });
+    expect(byId(body.nodes, 'T1')).toEqual({ id: 'T1', kind: 'tier', label: 'Upper', summary: 'The upper tier.', note: 'tiers/T1.md', ...METRICS });
     expect(byId(body.nodes, '0A')).toEqual({
-      id: '0A', kind: 'cluster', label: 'Models', tier: 'T0', summary: 'Models', stream: 'OS', roles: ['A', 'D'], note: 'clusters/0A.md',
+      id: '0A', kind: 'cluster', label: 'Models', tier: 'T0', summary: 'Models', stream: 'OS', roles: ['A', 'D'], note: 'clusters/0A.md', ...METRICS,
     });
     expect(byId(body.nodes, 'N01')).toEqual({
-      id: 'N01', kind: 'need', label: 'Review', tier: 'T1', cluster: '1A', summary: 'Review', phase: ['P1', 'P2'], note: 'needs/N01.md',
+      id: 'N01', kind: 'need', label: 'Review', tier: 'T1', cluster: '1A', summary: 'Review', phase: ['P1', 'P2'], note: 'needs/N01.md', ...METRICS,
     });
     expect(byId(body.nodes, 'alpha')).toEqual({
       id: 'alpha', kind: 'tool', label: 'Alpha', tier: 'T0', cluster: '0A', summary: 'Does alpha things',
       status: 'catalogued', presence: 'triggered', best_fit: true, decision_class: 'Core v1', roles: ['A', 'D'], days: null,
-      note: 'tools/alpha.md',
+      note: 'tools/alpha.md', ...METRICS,
     });
     expect(byId(body.nodes, 'beta')).toMatchObject({ status: 'retired', presence: 'standing', best_fit: false, days: 10 });
     expect(byId(body.nodes, 'gamma')).toMatchObject({ tier: 'T1', cluster: '1A', status: 'implemented', days: 10, decision_class: 'Optional' });
-    expect(byId(body.nodes, 'Idea')).toEqual({ id: 'Idea', kind: 'note', label: 'An idea', summary: 'An idea', note: 'notes/Idea.md' });
+    expect(byId(body.nodes, 'Idea')).toEqual({ id: 'Idea', kind: 'note', label: 'An idea', summary: 'An idea', note: 'notes/Idea.md', ...METRICS });
   });
 
   test('keeps membership in a cluster or a tier as fields, never as an edge', async () => {
@@ -312,19 +315,19 @@ describe('the graph route writes nothing', () => {
 });
 
 describe('the kind registry', () => {
-  test('holds every node and edge kind the route can return, each with label, colour slot, shape, hint, draw order and metrics', async () => {
+  test('holds every node and edge kind the route can return, each with label, colour slot, shape, hint, draw order, metrics and whether it is drawn by default', async () => {
     const { EDGE_KIND_REGISTRY, NODE_KIND_REGISTRY } = await import('@/engine/graph/registry');
-    const { CROSS_REFERENCE_KINDS, NODE_KINDS } = await import('@/engine/schema/graph');
+    const { EDGE_KINDS, NODE_KINDS } = await import('@/engine/schema/graph');
     serve(fixture().env);
 
     const { body } = await graph();
 
     expect(Object.keys(NODE_KIND_REGISTRY).sort()).toEqual([...NODE_KINDS].sort());
-    expect(Object.keys(EDGE_KIND_REGISTRY).sort()).toEqual([...CROSS_REFERENCE_KINDS].sort());
+    expect(Object.keys(EDGE_KIND_REGISTRY).sort()).toEqual([...EDGE_KINDS].sort());
     for (const node of body.nodes) expect(NODE_KIND_REGISTRY).toHaveProperty(node.kind);
-    for (const edge of body.edges) expect(EDGE_KIND_REGISTRY).toHaveProperty(edge.kind);
+    for (const edge of [...body.edges, ...body.similar]) expect(EDGE_KIND_REGISTRY).toHaveProperty(edge.kind);
     for (const entry of [...Object.values(NODE_KIND_REGISTRY), ...Object.values(EDGE_KIND_REGISTRY)]) {
-      expect(Object.keys(entry).sort()).toEqual(['colourSlot', 'drawOrder', 'hint', 'label', 'metrics', 'shape']);
+      expect(Object.keys(entry).sort()).toEqual(['colourSlot', 'drawOrder', 'drawn', 'hint', 'label', 'metrics', 'shape']);
     }
   });
 });
@@ -343,5 +346,270 @@ describe('the graph route on the committed snapshot and vault', () => {
     expect(body.nodes.filter((node: { kind: string }) => node.kind === 'tool')).toHaveLength(tools);
     expect(body.edges.filter((edge: { kind: string }) => edge.kind === 'link' || edge.kind === 'replaces')).toEqual([]);
     expect(body.unlinked).toBeGreaterThan(0);
+    // Day one: every need of the framework is uncovered, and the first finding lists them all.
+    const needs = body.nodes.filter((node: { kind: string }) => node.kind === 'need').map((node: { id: string }) => [node.id]);
+    expect(body.stackFindings[0]).toMatchObject({ rule: 'uncovered-need', severity: 'high' });
+    expect(body.stackFindings[0].targets.map((target: { ids: string[] }) => target.ids)).toEqual(needs.sort());
+  });
+});
+
+const need = (id: string, home: string) => ({
+  id, label: `Need ${id}`, domain: 'Engineering roles', phase: 'P1', verdict: 'Adopt',
+  lead_role: 'A', home_cluster: home, approach: 'Do it.', gap: 'None.', source: 'S1',
+});
+
+function promoted(env: Record<string, string>, ...ids: string[]): void {
+  for (const id of ids) moved(env, 'promote', id, '--evidence', `path:/usr/lib/${id}`, '--attest', '--', id, '--version');
+}
+
+const metricsOf = (nodes: { id: string; authority: number; betweenness: number; articulation: boolean }[]) =>
+  Object.fromEntries(nodes.map((node) => [node.id, { authority: node.authority, betweenness: node.betweenness, articulation: node.articulation }]));
+
+/**
+ * The metrics fixture. N01 (home 1A) is served by alpha, beta and gamma, and
+ * alpha shares the overlap group `pair` with delta. Tiers enter no metric, so
+ * the graph is the eight nodes 0A, 0B, 1A, N01, alpha, beta, gamma, delta:
+ *
+ *     0A   0B        1A          beta
+ *                     \         /
+ *                      N01 ---- gamma
+ *                       |
+ *                     alpha --- delta
+ *
+ * Worked by hand, with d = 0.85 and n = 8:
+ *
+ * Betweenness, each pair once. Every path between the four sides of N01
+ * ({1A}, {beta}, {gamma}, {alpha, delta}) passes through it: 1+1+2+1+2+2 = 9.
+ * Every path from delta to N01, 1A, beta and gamma passes through alpha: 4.
+ * Every other node is on no shortest path: 0.
+ *
+ * Articulation points: removing N01 splits off 1A, beta, gamma and alpha;
+ * removing alpha splits off delta. No other removal splits a component.
+ *
+ * Authority (PageRank with the dangling mass of 0A and 0B spread evenly). Let
+ * z be 0A and 0B, x each of 1A, beta and gamma, y N01, a alpha and e delta, and
+ * b = 0.15/8 + 0.85·2z/8 what every node receives from the teleport and the
+ * dangling mass. Then z = b, so z = (3/160)/(1 - 17/80) = 1/42; and
+ *   x = b + 0.85·y/4,  e = b + 0.85·a/2,
+ *   a = b + 0.85·(y/4 + e),  y = b + 0.85·(3x + a/2).
+ * Solving: y = 217160/604247 ≈ 0.359389, a = 48820/258963 ≈ 0.188521,
+ * e = 62800/604247 ≈ 0.103931, x = 181600/1812741 ≈ 0.100180, z ≈ 0.023810;
+ * they sum to 1. Sixty power iterations come within 1e-5 of these.
+ */
+function metricsFixture(): ReturnType<typeof makeGitVault> {
+  return makeGitVault({
+    rows: [
+      row({ Needs: 'N01' }),
+      row({ ID: 'beta', Tool: 'Beta', Capability: 'Does beta things', Needs: 'N01' }),
+      row({ ID: 'gamma', Tool: 'Gamma', Capability: 'Does gamma things', Needs: 'N01', Tier: 'T1', Cluster: 'Skills', 'Cluster ID': '1A' }),
+      row({ ID: 'delta', Tool: 'Delta', Capability: 'Does delta things', Cluster: 'Hosts', 'Cluster ID': '0B' }),
+    ],
+    overlaps: { pair: ['alpha', 'delta'] },
+  });
+}
+
+describe('the graph route: metrics', () => {
+  test('gives each node its authority, betweenness and whether it is an articulation point, as worked out by hand', async () => {
+    serve(metricsFixture().env);
+
+    const { body } = await graph();
+
+    const metrics = metricsOf(body.nodes);
+    const expected: Record<string, [number, number, boolean]> = {
+      '0A': [1 / 42, 0, false],
+      '0B': [1 / 42, 0, false],
+      '1A': [181600 / 1812741, 0, false],
+      N01: [217160 / 604247, 9, true],
+      alpha: [48820 / 258963, 4, true],
+      beta: [181600 / 1812741, 0, false],
+      gamma: [181600 / 1812741, 0, false],
+      delta: [62800 / 604247, 0, false],
+      // A tier enters no metric.
+      T0: [0, 0, false],
+      T1: [0, 0, false],
+    };
+    expect(Object.keys(metrics).sort()).toEqual(Object.keys(expected).sort());
+    for (const [id, [authority, betweenness, articulation]] of Object.entries(expected)) {
+      expect(metrics[id]?.authority, id).toBeCloseTo(authority, 4);
+      expect(metrics[id]?.betweenness, id).toBe(betweenness);
+      expect(metrics[id]?.articulation, id).toBe(articulation);
+    }
+  });
+
+  test('takes no similar pair into the metrics', async () => {
+    const { env } = makeGitVault({
+      rows: [
+        row({ Capability: 'Crawls websites into clean markdown for agents' }),
+        row({ ID: 'beta', Tool: 'Beta', Capability: 'Crawls websites into clean markdown for coding agents' }),
+        row({ ID: 'gamma', Tool: 'Gamma', Capability: 'Does gamma things' }),
+        row({ ID: 'delta', Tool: 'Delta', Capability: 'Does delta things' }),
+        // Five sentences at least, or FounderOS's TF-IDF drops the shared terms as common to the corpus.
+        row({ ID: 'epsilon', Tool: 'Epsilon', Capability: 'Does epsilon things' }),
+      ],
+    });
+    serve(env);
+
+    const { body } = await graph();
+
+    expect(body.similar.map((pair: { from: string; to: string }) => [pair.from, pair.to])).toEqual([['alpha', 'beta']]);
+    const metrics = metricsOf(body.nodes);
+    expect(metrics.alpha).toMatchObject({ betweenness: 0, articulation: false });
+    expect(metrics.alpha?.authority).toBeCloseTo(metrics.gamma?.authority ?? -1, 10);
+  });
+
+  test('keeps the metrics after a promote, while the findings change', async () => {
+    const { env } = metricsFixture();
+    serve(env);
+    const before = await graph();
+
+    promoted(env, 'alpha');
+    const after = await graph();
+
+    expect(metricsOf(after.body.nodes)).toEqual(metricsOf(before.body.nodes));
+    const rules = (body: any) => body.stackFindings.map((finding: { rule: string; targets: { ids: string[] }[] }) => [finding.rule, finding.targets.map((target) => target.ids)]);
+    expect(rules(before.body)).toContainEqual(['uncovered-need', [['N01']]]);
+    expect(rules(after.body)).not.toContainEqual(expect.arrayContaining(['uncovered-need']));
+    expect(rules(after.body)).toContainEqual(['single-tool-need', [['N01']]]);
+  });
+});
+
+/**
+ * The findings fixture: every rule holds once. alpha, beta and gamma are
+ * implemented; delta, epsilon and zeta are catalogued.
+ *
+ * - N01 (home 1A) is served by alpha alone: a single-tool need.
+ * - N02 (home 1A) is served by beta and gamma: covered twice, no finding.
+ * - N03 (home 0B) is served by delta, which is catalogued: uncovered.
+ * - The group `pair` holds beta and gamma, both implemented: running duplicates.
+ *   The group `loose` holds alpha and delta, one implemented: no finding.
+ * - beta and gamma say nearly the same (similarity 0.81), but share `pair`: no
+ *   possible overlap.
+ *   epsilon and zeta say nearly the same and share no group: a possible overlap.
+ *   Their five shared terms are in two of the six sentences and their last word
+ *   in one, so each vector weighs five terms ln 3 and one ln 6, and the cosine
+ *   is 5 ln²3 / (5 ln²3 + ln²6) ≈ 0.653, above the 0.62 of the finding.
+ * - The cross-references make one path, 0B - N03 - delta - alpha - N01 - 1A - N02,
+ *   with beta and gamma a triangle on N02; 0A, epsilon and zeta stand alone.
+ *   Each inner node of the path is an articulation point, its betweenness the
+ *   nodes on one side times the nodes on the other: N03 1×7 = 7, delta 2×6 = 12,
+ *   alpha 3×5 = 15, N01 4×4 = 16, 1A 5×3 = 15, N02 6×2 = 12.
+ */
+function findingsFixture(): ReturnType<typeof makeGitVault> {
+  const made = makeGitVault({
+    rows: [
+      row({ Needs: 'N01' }),
+      row({ ID: 'beta', Tool: 'Beta', Capability: 'Crawls websites into clean markdown for agents', Needs: 'N02' }),
+      row({ ID: 'gamma', Tool: 'Gamma', Capability: 'Crawls websites into clean markdown for coding agents', Needs: 'N02', Tier: 'T1', Cluster: 'Skills', 'Cluster ID': '1A' }),
+      row({ ID: 'delta', Tool: 'Delta', Capability: 'Does delta things', Needs: 'N03', Cluster: 'Hosts', 'Cluster ID': '0B' }),
+      row({ ID: 'epsilon', Tool: 'Epsilon', Capability: 'Renders charts from tabular spreadsheet data quickly', Cluster: 'Hosts', 'Cluster ID': '0B' }),
+      row({ ID: 'zeta', Tool: 'Zeta', Capability: 'Renders charts from tabular spreadsheet data offline', Tier: 'T1', Cluster: 'Skills', 'Cluster ID': '1A' }),
+    ],
+    needs: [need('N01', '1A'), need('N02', '1A'), need('N03', '0B')],
+    overlaps: { pair: ['beta', 'gamma'], loose: ['alpha', 'delta'] },
+  });
+  promoted(made.env, 'alpha', 'beta', 'gamma');
+  return made;
+}
+
+describe('the graph route: stack findings', () => {
+  test('gives each of the five findings with its targets, severity and fix, sorted by severity and then by number of targets', async () => {
+    serve(findingsFixture().env);
+
+    const { body } = await graph();
+
+    expect(body.stackFindings.map((finding: { rule: string; severity: string; fixedBy: string[]; targets: { ids: string[] }[] }) => ({
+      rule: finding.rule, severity: finding.severity, fixedBy: finding.fixedBy, targets: finding.targets.map((target) => target.ids),
+    }))).toEqual([
+      { rule: 'uncovered-need', severity: 'high', fixedBy: ['promote', 'matrix'], targets: [['N03']] },
+      { rule: 'single-tool-need', severity: 'medium', fixedBy: ['promote'], targets: [['N01']] },
+      { rule: 'running-duplicates', severity: 'medium', fixedBy: ['retire'], targets: [['beta', 'gamma']] },
+      { rule: 'bridge', severity: 'low', fixedBy: ['matrix'], targets: [['N01'], ['1A'], ['alpha'], ['N02'], ['delta'], ['N03']] },
+      { rule: 'possible-overlap', severity: 'low', fixedBy: ['matrix'], targets: [['epsilon', 'zeta']] },
+    ]);
+    for (const finding of body.stackFindings) {
+      expect(finding.fix.length, finding.rule).toBeGreaterThan(0);
+      for (const target of finding.targets) expect(target.evidence.length, finding.rule).toBeGreaterThan(0);
+    }
+    expect(body.stackFindings[0].targets[0].evidence).toBe('served by no implemented tool');
+    expect(body.stackFindings[1].targets[0].evidence).toBe('served by alpha alone');
+    expect(body.stackFindings[2].targets[0].evidence).toBe('overlap group pair');
+    expect(body.stackFindings[3].targets[0].evidence).toBe('betweenness 16');
+    expect(body.stackFindings[4].targets[0].evidence).toBe('similarity 0.65: renders, charts, tabular, spreadsheet, data');
+  });
+
+  test('returns the similar pairs apart from the cross-references, off in the drawing, the pair in a shared group included', async () => {
+    const { EDGE_KIND_REGISTRY } = await import('@/engine/graph/registry');
+    serve(findingsFixture().env);
+
+    const { body } = await graph();
+
+    expect(body.similar.map((pair: { from: string; to: string }) => `${pair.from} ${pair.to}`).sort()).toEqual(['beta gamma', 'epsilon zeta']);
+    for (const pair of body.similar) {
+      expect(pair.kind).toBe('similar');
+      expect(pair.weight).toBeGreaterThan(0.62);
+      expect(pair.evidence).toMatch(/^capability sentences share: /);
+    }
+    expect(body.edges.some((edge: { kind: string }) => edge.kind === 'similar')).toBe(false);
+    expect(EDGE_KIND_REGISTRY.similar).toMatchObject({ metrics: false, drawn: false });
+    expect(Object.values(EDGE_KIND_REGISTRY).filter((entry) => !entry.drawn)).toEqual([EDGE_KIND_REGISTRY.similar]);
+    // A similar pair counts in no cluster relation: epsilon (0B) and zeta (1A) have none.
+    expect(body.clusterRelations.find((relation: { a: string; b: string }) => relation.a === '0B' && relation.b === '1A')).toBeUndefined();
+  });
+
+  test('gives no finding whose rule does not hold', async () => {
+    // N01 is served by two implemented tools that share no group, say different
+    // things and, with 1A, make a cycle: no rule holds.
+    const { env } = makeGitVault({
+      rows: [
+        row({ Needs: 'N01', 'Implements cluster': '1A' }),
+        row({ ID: 'beta', Tool: 'Beta', Capability: 'Something else entirely', Needs: 'N01', 'Implements cluster': '1A' }),
+      ],
+    });
+    promoted(env, 'alpha', 'beta');
+    serve(env);
+
+    const { body } = await graph();
+
+    expect(body.stackFindings).toEqual([]);
+    expect(body.nodes.filter((node: { articulation: boolean }) => node.articulation)).toEqual([]);
+  });
+
+  test('lists twelve bridges at most, the articulation points of highest betweenness, ties in id order', async () => {
+    // Fifteen tools in a chain of overlap groups: t02 to t14 are articulation
+    // points, ti with betweenness (i - 1)(15 - i). t02 and t14 tie at 13 for the last place.
+    const ids = Array.from({ length: 15 }, (_, i) => `t${String(i + 1).padStart(2, '0')}`);
+    const { env } = makeGitVault({
+      rows: ids.map((id) => row({ ID: id, Tool: id.toUpperCase(), Capability: `Does ${id} things` })),
+      overlaps: Object.fromEntries(ids.slice(1).map((id, i) => [`g${id}`, [ids[i], id]])),
+    });
+    serve(env);
+
+    const { body } = await graph();
+
+    const bridge = body.stackFindings.find((finding: { rule: string }) => finding.rule === 'bridge');
+    expect(body.nodes.filter((node: { articulation: boolean }) => node.articulation)).toHaveLength(13);
+    expect(bridge.targets.map((target: { ids: string[]; evidence: string }) => `${target.ids[0]} ${target.evidence}`)).toEqual([
+      't08 betweenness 49', 't07 betweenness 48', 't09 betweenness 48', 't06 betweenness 45', 't10 betweenness 45',
+      't05 betweenness 40', 't11 betweenness 40', 't04 betweenness 33', 't12 betweenness 33', 't03 betweenness 24',
+      't13 betweenness 24', 't02 betweenness 13',
+    ]);
+  });
+
+  test('on day one lists every need as uncovered, and nothing that needs an implemented tool', async () => {
+    const { env, vaultDir } = makeGitVault({
+      rows: [row({ Needs: 'N01' }), row({ ID: 'beta', Tool: 'Beta', Capability: 'Does beta things', Needs: 'N02' })],
+      needs: [need('N01', '1A'), need('N02', '0B'), need('N03', '0A')],
+      overlaps: { pair: ['alpha', 'beta'] },
+    });
+    serve(env);
+
+    const { body } = await graph();
+
+    expect(readMoveLog(vaultDir)).toBeNull();
+    expect(body.stackFindings[0]).toMatchObject({ rule: 'uncovered-need', severity: 'high' });
+    expect(body.stackFindings[0].targets.map((target: { ids: string[] }) => target.ids)).toEqual([['N01'], ['N02'], ['N03']]);
+    const rules = body.stackFindings.map((finding: { rule: string }) => finding.rule);
+    expect(rules).not.toContain('single-tool-need');
+    expect(rules).not.toContain('running-duplicates');
   });
 });

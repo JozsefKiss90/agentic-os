@@ -29,6 +29,15 @@
                   "null"
                 ]
               },
+              "authority": {
+                "type": "number"
+              },
+              "betweenness": {
+                "type": "number"
+              },
+              "articulation": {
+                "type": "boolean"
+              },
               "kind": {
                 "type": "string",
                 "const": "tier"
@@ -39,6 +48,9 @@
               "label",
               "summary",
               "note",
+              "authority",
+              "betweenness",
+              "articulation",
               "kind"
             ],
             "additionalProperties": false
@@ -61,6 +73,15 @@
                   "string",
                   "null"
                 ]
+              },
+              "authority": {
+                "type": "number"
+              },
+              "betweenness": {
+                "type": "number"
+              },
+              "articulation": {
+                "type": "boolean"
               },
               "kind": {
                 "type": "string",
@@ -85,6 +106,9 @@
               "label",
               "summary",
               "note",
+              "authority",
+              "betweenness",
+              "articulation",
               "kind",
               "tier",
               "stream",
@@ -110,6 +134,15 @@
                   "string",
                   "null"
                 ]
+              },
+              "authority": {
+                "type": "number"
+              },
+              "betweenness": {
+                "type": "number"
+              },
+              "articulation": {
+                "type": "boolean"
               },
               "kind": {
                 "type": "string",
@@ -182,6 +215,9 @@
               "label",
               "summary",
               "note",
+              "authority",
+              "betweenness",
+              "articulation",
               "kind",
               "tier",
               "cluster",
@@ -213,6 +249,15 @@
                   "null"
                 ]
               },
+              "authority": {
+                "type": "number"
+              },
+              "betweenness": {
+                "type": "number"
+              },
+              "articulation": {
+                "type": "boolean"
+              },
               "kind": {
                 "type": "string",
                 "const": "need"
@@ -237,6 +282,9 @@
               "label",
               "summary",
               "note",
+              "authority",
+              "betweenness",
+              "articulation",
               "kind",
               "tier",
               "cluster",
@@ -263,6 +311,15 @@
                   "null"
                 ]
               },
+              "authority": {
+                "type": "number"
+              },
+              "betweenness": {
+                "type": "number"
+              },
+              "articulation": {
+                "type": "boolean"
+              },
               "kind": {
                 "type": "string",
                 "const": "note"
@@ -273,6 +330,9 @@
               "label",
               "summary",
               "note",
+              "authority",
+              "betweenness",
+              "articulation",
               "kind"
             ],
             "additionalProperties": false
@@ -593,6 +653,114 @@
       "type": "integer",
       "minimum": -9007199254740991,
       "maximum": 9007199254740991
+    },
+    "similar": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "similar"
+          },
+          "from": {
+            "type": "string",
+            "minLength": 1
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "weight": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "from",
+          "to",
+          "evidence",
+          "weight"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "stackFindings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "rule": {
+            "type": "string",
+            "enum": [
+              "uncovered-need",
+              "single-tool-need",
+              "running-duplicates",
+              "bridge",
+              "possible-overlap"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "targets": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ids": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "evidence": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ids",
+                "evidence"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "fixedBy": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "promote",
+                "retire",
+                "matrix"
+              ]
+            }
+          },
+          "fix": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "severity",
+          "targets",
+          "fixedBy",
+          "fix"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "required": [
@@ -601,7 +769,9 @@
     "edges",
     "clusterRelations",
     "tierRelations",
-    "unlinked"
+    "unlinked",
+    "similar",
+    "stackFindings"
   ],
   "additionalProperties": false
 }

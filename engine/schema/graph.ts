@@ -15,8 +15,27 @@ export const NODE_KINDS = ['tier', 'cluster', 'tool', 'need', 'note'] as const;
 /** The six cross-reference kinds. Membership in a cluster or a tier is a field, never one of these. */
 export const CROSS_REFERENCE_KINDS = ['serves', 'overlaps', 'implements', 'home', 'replaces', 'link'] as const;
 
+/**
+ * Every edge kind: the six cross-references, and `similar`, which is not one.
+ * A `similar` pair is inferred from two capability sentences, so it enters no
+ * metric and no relation and is returned apart from the cross-references.
+ */
+export const EDGE_KINDS = [...CROSS_REFERENCE_KINDS, 'similar'] as const;
+
+/** The five stack findings, in the order of the spec's table, which breaks a tie in their sort. */
+export const STACK_FINDING_RULES = ['uncovered-need', 'single-tool-need', 'running-duplicates', 'bridge', 'possible-overlap'] as const;
+
+/** The severities of a stack finding, the most severe first. */
+export const SEVERITIES = ['high', 'medium', 'low'] as const;
+
+/** What fixes a stack finding: a promote, a retire, or a change to the matrix. None asks for a note. */
+export const FIXES = ['promote', 'retire', 'matrix'] as const;
+
 export type NodeKind = (typeof NODE_KINDS)[number];
 export type CrossReferenceKind = (typeof CROSS_REFERENCE_KINDS)[number];
+export type EdgeKind = (typeof EDGE_KINDS)[number];
+export type StackFindingRule = (typeof STACK_FINDING_RULES)[number];
+export type Severity = (typeof SEVERITIES)[number];
 
 const id = z.string().min(1);
 
@@ -28,6 +47,15 @@ const nodeKeys = {
   summary: z.string(),
   /** The note's path inside the vault, or null when the vault has no note for it. */
   note: z.string().nullable(),
+  /**
+   * PageRank over the cross-references, undirected and unweighted, across the
+   * whole catalogue whatever a tool's status; 0 on a kind that enters no metric.
+   */
+  authority: z.number(),
+  /** Betweenness over the same graph: the shortest paths between other nodes that pass through this one, each pair once. */
+  betweenness: z.number(),
+  /** Whether removing this node splits the same graph. */
+  articulation: z.boolean(),
 };
 
 const tierNode = z.strictObject({ ...nodeKeys, kind: z.literal('tier') });
@@ -93,6 +121,35 @@ export const graphEdgeSchema = z.discriminatedUnion('kind', [
   z.strictObject({ ...edgeKeys, kind: z.literal('link') }),
 ]);
 
+/** Two tools whose capability sentences share distinctive vocabulary, `from` before `to` in id order. Not a cross-reference. */
+export const similarEdgeSchema = z.strictObject({
+  kind: z.literal('similar'),
+  from: id,
+  to: id,
+  /** The terms the two sentences share. */
+  evidence: z.string(),
+  /** The TF-IDF cosine of the two sentences, from 0 to 1. */
+  weight: z.number(),
+});
+
+/** One thing a stack finding is about: a need, a tool, or the tools of a group or a pair. */
+const findingTargetSchema = z.strictObject({
+  ids: z.array(id).min(1),
+  /** The number or the fact that made it a target. */
+  evidence: z.string(),
+});
+
+/** What the stack lacks or doubles up on: one per rule that holds, with its targets. Apart from the lint grade. */
+export const stackFindingSchema = z.strictObject({
+  rule: z.enum(STACK_FINDING_RULES),
+  severity: z.enum(SEVERITIES),
+  targets: z.array(findingTargetSchema).min(1),
+  /** What fixes it: a promote, a retire or the matrix. */
+  fixedBy: z.array(z.enum(FIXES)).min(1),
+  /** The fix, in one sentence. */
+  fix: z.string(),
+});
+
 /** The cross-references with one end in each of two places, counted per kind. */
 const relationSchema = z.strictObject({
   a: id,
@@ -111,9 +168,15 @@ export const knowledgeGraphSchema = z.strictObject({
   tierRelations: z.array(relationSchema),
   /** The number of tools with no cross-reference. */
   unlinked: z.number().int(),
+  /** The `similar` pairs, strongest first. Off in the drawing by default. */
+  similar: z.array(similarEdgeSchema),
+  /** The stack findings, by severity and then by number of targets, most first; ties in rule order. */
+  stackFindings: z.array(stackFindingSchema),
 });
 
 export type GraphNode = z.infer<typeof graphNodeSchema>;
 export type GraphEdge = z.infer<typeof graphEdgeSchema>;
+export type SimilarEdge = z.infer<typeof similarEdgeSchema>;
+export type StackFinding = z.infer<typeof stackFindingSchema>;
 export type Relation = z.infer<typeof relationSchema>;
 export type KnowledgeGraph = z.infer<typeof knowledgeGraphSchema>;
