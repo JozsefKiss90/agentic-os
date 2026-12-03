@@ -5,7 +5,7 @@
 // holds no page state: the page says which note and heading to show, and the
 // callbacks tell the page what a partner asked for. Jarvis's own part of the
 // kit, in components/g/jarvis/: page files import only the kit.
-import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isPlainClick } from './clicks';
 import { obsidianHref } from './links';
 import { GKeyValue } from '../Lists';
@@ -139,9 +139,15 @@ export function NoteView({ noteId, heading = null, obsidianVault, backHref, back
     return true;
   }, []);
 
+  const html = loaded.state === 'note' ? loaded.note.html : null;
+  // The body's HTML is handed to React as one object per note. The React that
+  // Next bundles compares it by identity, so a new object on each render would
+  // write the body afresh on every render of the page, dropping the wikilinks'
+  // addresses set below: they would stop being links a keyboard can reach.
+  const bodyHtml = useMemo(() => ({ __html: html ?? '' }), [html]);
+
   // Once a note is drawn: give each wikilink its address, then scroll to the
   // heading asked for, or else move the keyboard to the note it was opened by.
-  const html = loaded.state === 'note' ? loaded.note.html : null;
   useEffect(() => {
     if (html === null || body.current === null) return;
     for (const link of body.current.querySelectorAll<HTMLAnchorElement>('a[data-wikilink-target]')) {
@@ -235,7 +241,7 @@ export function NoteView({ noteId, heading = null, obsidianVault, backHref, back
           <GKeyValue items={items} />
         </section>
         {/* Safe to draw as it comes: the Markdown Engine's translate pipeline renders no raw HTML and gives a link an address only for http, https, mailto or a place in the vault (engine/translate/pipeline.ts; pinned in tests/routes.test.ts). */}
-        <div ref={body} className="jarvis-note-body" onClick={onBodyClick} dangerouslySetInnerHTML={{ __html: loaded.note.html }} />
+        <div ref={body} className="jarvis-note-body" onClick={onBodyClick} dangerouslySetInnerHTML={bodyHtml} />
       </div>
     );
   }

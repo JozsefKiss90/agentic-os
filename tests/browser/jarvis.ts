@@ -149,7 +149,7 @@ export async function expectFindingsSectionMatches(page: Page, graph: Graph): Pr
  * CSSContainerRule: it throws on the first @container rule and drops the whole
  * stylesheet, so every rule would then be audited against default black on
  * white. The kit's CSS has six @container rules, and none applies to this page
- * at 1440 px (the three-col GPage layout, containers under 760 px, and .g-stat
+ * at 1440 or 1024 px (the three-col GPage layout, containers under 760 px, and .g-stat
  * and .g-seg-opt, which the page does not have). So they are deleted from the
  * live page before Alfa reads it, and the audit checks it found exactly those.
  * Remove this when Alfa reads container rules.
