@@ -1,29 +1,34 @@
-// Starts the built app (next start) against a fixture vault: a small matrix
-// snapshot and the vault generate writes from it, in a temp folder that is
-// removed when the server stops. Playwright's webServer runs this; run
-// `next build` first (npm run test:browser does).
+// Starts the built app (next start) against one of the browser fixtures
+// (tests/browser/fixtures.ts), named by JARVIS_TEST_FIXTURE: `vault` (the
+// default) or `day-one`, in a temp folder that is removed when the server
+// stops. Playwright's webServer runs this once per fixture; run `next build`
+// first (npm run test:browser does).
 import { spawn } from 'node:child_process';
 import path from 'node:path';
-import { runCli } from '@/engine/cli';
 import { removeTempDirs } from '../fixture-roadmap';
-import { makeRepo, writeNote } from '../fixture-vault';
-import { FIXTURE_NOTES, FIXTURE_SETTINGS } from './fixture-notes';
+import { FIXTURES, buildFixture, type FixtureName } from './fixtures';
 
 const port = process.env.JARVIS_TEST_PORT ?? '3124';
-const repo = makeRepo();
-const generated = runCli(['generate'], { ...process.env, ...repo.env });
-if (generated.exitCode !== 0) {
-  process.stderr.write(generated.stderr);
+const name = (process.env.JARVIS_TEST_FIXTURE ?? 'vault') as FixtureName;
+if (!FIXTURES.includes(name)) {
+  process.stderr.write(`JARVIS_TEST_FIXTURE must be one of ${FIXTURES.join(', ')}, not ${name}\n`);
+  process.exit(1);
+}
+
+let env: Record<string, string>;
+try {
+  env = buildFixture(name);
+} catch (error) {
+  process.stderr.write(`${(error as Error).message}\n`);
   removeTempDirs();
   process.exit(1);
 }
-for (const [relative, text] of Object.entries(FIXTURE_NOTES)) writeNote(repo.vaultDir, relative, text);
 
 // next itself, not through npx, so the SIGTERM Playwright sends reaches the
 // server and the port is freed.
 const next = path.resolve(__dirname, '..', '..', 'node_modules', '.bin', 'next');
 const server = spawn(next, ['start', '--port', port], {
-  env: { ...process.env, ...repo.env, ...FIXTURE_SETTINGS },
+  env: { ...process.env, ...env },
   stdio: 'inherit',
 });
 

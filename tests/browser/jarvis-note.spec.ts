@@ -2,11 +2,13 @@
 // Markdown Engine's note route in the centre, its wikilinks followed inside
 // Jarvis, a heading link scrolling to its heading, a note that fails its schema
 // reported as lint words it, an unknown note reported not found, and the link
-// to the note in Obsidian. Against the fixture vault and the fixture settings
+// to the note in Obsidian; the click path from a star to its note and back,
+// the note kept in the address, and the framework map's link for each
+// focusable kind. Against the fixture vault and the fixture settings
 // (tests/browser/fixture-notes.ts).
 import { expect, test, type Page } from '@playwright/test';
 import { BROKEN_LINT_LINES, FAR_HEADING, FIXTURE_SETTINGS } from './fixture-notes';
-import { alfaFailures, expectKeyboardReachesEverything } from './page-checks';
+import { auditWithAlfa, expectKeyboardReachesEverything, field, focusPanel, galaxy, node } from './jarvis';
 
 function centre(page: Page) {
   return page.getByRole('region', { name: 'Centre', exact: true });
@@ -90,16 +92,17 @@ test('a wikilink to a note the vault lacks says it was not found', async ({ page
 test('the back link above the note returns to the section', async ({ page }) => {
   await page.goto('/?note=alpha');
 
-  await note(page).getByRole('link', { name: /^Back/ }).click();
+  await note(page).getByRole('link', { name: 'Back to Network' }).click();
 
   await expect(note(page)).toHaveCount(0);
+  await expect(galaxy(page)).toBeVisible();
   await expect(page).not.toHaveURL(/note=/);
 });
 
-/** Tabs forward until the focused element's text is `text`, at most `limit` times. */
-async function tabTo(page: Page, text: string, limit = 40): Promise<void> {
+/** Tabs (forward by default) until the focused element's text is `text`, at most `limit` times. */
+async function tabTo(page: Page, text: string, limit = 40, key: 'Tab' | 'Shift+Tab' = 'Tab'): Promise<void> {
   for (let i = 0; i < limit; i += 1) {
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(key);
     if ((await page.evaluate(() => document.activeElement?.textContent?.trim())) === text) return;
   }
   throw new Error(`the keyboard never reached "${text}"`);
@@ -134,6 +137,114 @@ for (const id of ['Reading', 'Broken']) {
     await page.goto(`/?note=${id}`);
     await expect(note(page).getByRole('link', { name: 'Open in Obsidian' })).toBeVisible();
 
-    expect(await alfaFailures(page)).toEqual([]);
+    expect(await auditWithAlfa(page)).toEqual([]);
   });
 }
+
+const MAP = FIXTURE_SETTINGS.AGENTIC_OS_FRAMEWORK_MAP_URL;
+
+function mapLink(page: Page) {
+  return focusPanel(page).getByRole('link', { name: 'Show in framework map' });
+}
+
+test('the click path: a star, the focus panel, "Open note", a wikilink, then back to the section', async ({ page }) => {
+  await page.goto('/');
+  await node(page, 'alpha').click();
+  await expect(field(page, 'Name')).toHaveText('Alpha');
+
+  await focusPanel(page).getByRole('button', { name: 'Open note' }).click();
+  await expect(frontmatter(page, 'id')).toHaveText('alpha');
+  await expect(galaxy(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/[?&]note=alpha(&|$)/);
+
+  // The wikilink opens its note in the same place and focuses it.
+  await note(page).getByRole('link', { name: 'Models', exact: true }).click();
+  await expect(frontmatter(page, 'id')).toHaveText('0A');
+  await expect(field(page, 'Id')).toHaveText('0A');
+
+  await note(page).getByRole('link', { name: 'Back to Network' }).click();
+  await expect(note(page)).toHaveCount(0);
+  await expect(galaxy(page)).toBeVisible();
+  await expect(field(page, 'Id')).toHaveText('0A');
+});
+
+test('the browser\'s back button returns from the note to the section it was opened from', async ({ page }) => {
+  await page.goto('/?section=matrix&focus=alpha');
+  await focusPanel(page).getByRole('button', { name: 'Open note' }).click();
+  await expect(frontmatter(page, 'id')).toHaveText('alpha');
+  await expect(note(page).getByRole('link', { name: 'Back to Matrix' })).toBeVisible();
+
+  await page.goBack();
+
+  await expect(note(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/section=matrix/);
+  await expect(page.getByRole('tab', { name: 'Matrix' })).toHaveAttribute('aria-selected', 'true');
+});
+
+test('the opened note survives a reload', async ({ page }) => {
+  await page.goto('/?focus=alpha');
+  await focusPanel(page).getByRole('button', { name: 'Open note' }).click();
+  await expect(frontmatter(page, 'id')).toHaveText('alpha');
+
+  await page.reload();
+
+  await expect(frontmatter(page, 'id')).toHaveText('alpha');
+  await expect(field(page, 'Id')).toHaveText('alpha');
+});
+
+test('a section tab closes the note and shows that section', async ({ page }) => {
+  await page.goto('/?note=alpha');
+  await expect(frontmatter(page, 'id')).toHaveText('alpha');
+
+  await page.getByRole('tab', { name: 'Network' }).click();
+
+  await expect(note(page)).toHaveCount(0);
+  await expect(galaxy(page)).toBeVisible();
+});
+
+test('"Show in framework map" opens the published map in a new tab with the fragment for each focusable kind', async ({ page }) => {
+  const expected: Record<string, string> = {
+    T0: '#tier=T0',
+    '0A': '#cluster=0A',
+    alpha: '#cluster=0A&select=tool:alpha',
+    N01: '#select=N01&lens=need&need=N01',
+  };
+  for (const [id, fragment] of Object.entries(expected)) {
+    await page.goto(`/?focus=${id}`);
+    await expect(field(page, 'Id')).toHaveText(id);
+    await expect(mapLink(page)).toHaveAttribute('href', `${MAP}${fragment}`);
+    await expect(mapLink(page)).toHaveAttribute('target', '_blank');
+  }
+});
+
+test('a free note has "Open note" but no framework-map link', async ({ page }) => {
+  await page.goto('/?focus=Idea');
+  await expect(field(page, 'Id')).toHaveText('Idea');
+  await expect(focusPanel(page).getByRole('button', { name: 'Open note' })).toBeVisible();
+  await expect(mapLink(page)).toHaveCount(0);
+});
+
+test('from the keyboard: a star, "Open note", a wikilink, and the back link', async ({ page }) => {
+  await page.goto('/');
+  await node(page, 'alpha').focus();
+  await page.keyboard.press('Enter');
+  await expect(field(page, 'Name')).toHaveText('Alpha');
+
+  await tabTo(page, 'Open note');
+  await page.keyboard.press('Enter');
+  await expect(frontmatter(page, 'id')).toHaveText('alpha');
+
+  await tabTo(page, 'Models');
+  await page.keyboard.press('Enter');
+  await expect(frontmatter(page, 'id')).toHaveText('0A');
+
+  await tabTo(page, 'Back to Network', 10, 'Shift+Tab');
+  await page.keyboard.press('Enter');
+  await expect(galaxy(page)).toBeVisible();
+});
+
+test('Siteimprove Alfa passes with a node focused and its actions shown', async ({ page }) => {
+  await page.goto('/?focus=alpha');
+  await expect(mapLink(page)).toBeVisible();
+  expect(await auditWithAlfa(page)).toEqual([]);
+});

@@ -1,7 +1,7 @@
 // Jarvis's settings: the Obsidian vault name "Open in Obsidian" names, and the
 // published framework map's address "Show in framework map" opens. Each has
 // an environment variable that overrides it. They are read on the server, when
-// the page is served (the page reads its query string, so it is rendered per
+// the page is served (app/page.tsx is rendered per
 // request), and handed to the client components as props, so a change takes
 // effect on restart without a rebuild. Never import this from a client
 // component: there the environment is empty and the defaults would be used.
