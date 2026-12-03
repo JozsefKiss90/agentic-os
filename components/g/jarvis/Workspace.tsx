@@ -7,16 +7,17 @@
 // the centre in place of the section.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GTabs } from '../Controls';
-import { GEmpty, GErrorLine } from '../States';
+import { GErrorLine } from '../States';
 import { FindingsSection } from './FindingsSection';
 import { FocusActions } from './FocusActions';
 import { FocusPanel } from './FocusPanel';
 import { Galaxy } from './Galaxy';
 import { MatrixSection } from './MatrixSection';
 import { coveredNeeds } from './graph-facts';
-import { NOT_BUILT, Panel } from './Panel';
+import { Panel } from './Panel';
 import { NoteView } from './NoteView';
 import { TimelineSection } from './TimelineSection';
+import { RankingSection } from './RankingSection';
 import { SECTIONS, pageAddress, usePageFragment, usePageState, writePageState, type Section } from './page-state';
 import type { JarvisSettings } from './settings';
 import { useGraph } from './use-graph';
@@ -116,7 +117,11 @@ export function Workspace({ settings }: WorkspaceProps) {
   else if (section.value === 'findings') centre = <FindingsSection graph={graph} focusId={state.focus} onFocus={focus} />;
   else if (section.value === 'matrix') centre = <MatrixSection graph={graph} inline={settings.matrixInlineClusters} focusId={state.focus} onFocus={focus} />;
   else if (section.value === 'timeline') centre = <TimelineSection />;
-  else centre = <GEmpty inline title={NOT_BUILT} body={`The ${section.label} section comes in a later ticket. Network is live.`} />;
+  else {
+    // Every section is built; a new one in SECTIONS fails here until it is drawn.
+    section.value satisfies 'ranking';
+    centre = <RankingSection graph={graph} focusId={state.focus} onFocus={focus} />;
+  }
 
   return (
     <>
