@@ -261,8 +261,7 @@ body {
   font-size: 12px;
 }
 
-/* ticket 29: top strip and tier cards */
-/* The strip: the page's title and the counts on one line, so the three
+/* Top strip and tier cards. The strip: the page's title and the counts on one line, so the three
    columns stay on the first screen. */
 .jarvis-grid > [data-region='strip'] {
   flex-direction: row;
@@ -345,8 +344,7 @@ body {
   gap: 8px;
 }
 
-/* ticket 30: stack findings */
-/* The upper-right panel's top five, and the section's full list in the
+/* Stack findings: the upper-right panel's top five, and the section's full list in the
    centre, each scrolling inside its region. */
 .jv-findings-panel,
 .jv-findings {
@@ -440,7 +438,7 @@ body {
   font-size: 12px;
 }
 
-/* ticket 31: matrix section */
+/* The Matrix section. */
 .jv-matrix {
   display: flex;
   flex-direction: column;
@@ -538,7 +536,7 @@ body {
   height: calc(100vh - 32px);
 }
 
-/* ticket 32: timeline section */
+/* The Timeline section. */
 .jv-timeline {
   flex: 1;
   min-height: 0;
@@ -565,8 +563,7 @@ body {
   flex: none;
 }
 
-/* ticket 33: ranking section */
-/* The Ranking: a status line that reads out the sort, then the table, scrolling inside the centre under its sticky header. */
+/* The Ranking section: a status line that reads out the sort, then the table, scrolling inside the centre under its sticky header. */
 .jv-ranking {
   flex: 1;
   min-height: 0;
@@ -610,4 +607,3 @@ body {
 .jv-ranking .g-th-sort {
   min-height: 24px;
 }
-/* ticket 33: end */

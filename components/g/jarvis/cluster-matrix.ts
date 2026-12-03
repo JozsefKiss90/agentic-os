@@ -24,7 +24,7 @@ export type ClusterMatrix = {
   clusters: MatrixCluster[];
   rows: MatrixRow[];
   /** How many clusters the graph has in all. */
-  of: number;
+  clusterCount: number;
 };
 
 /**
@@ -69,7 +69,7 @@ export function clusterMatrix(graph: MatrixGraph, limit?: number): ClusterMatrix
   return {
     clusters,
     rows: clusters.map((row) => ({ cluster: row, cells: clusters.map((column) => cell(row.id, column.id)) })),
-    of: all.length,
+    clusterCount: all.length,
   };
 }
 

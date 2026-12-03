@@ -1,6 +1,7 @@
 // What the browser specs share: finding the galaxy, a node and a focus panel
-// field the way a partner reads them, the keyboard walk over every control,
-// and the Siteimprove Alfa audit.
+// field the way a partner reads them, the top strip, the tier cards and the
+// stack findings read against their routes, the keyboard walk over every
+// control, and the Siteimprove Alfa audit.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { Audit, Outcome } from '@siteimprove/alfa-act';
 import { Playwright } from '@siteimprove/alfa-playwright';
@@ -42,6 +43,105 @@ export async function reachGalaxyByTab(page: Page): Promise<boolean> {
 /** The value the focus panel gives for a label. */
 export function field(page: Page, label: string): Locator {
   return focusPanel(page).locator('.g-kv-row').filter({ has: page.locator('dt', { hasText: new RegExp(`^${label}$`) }) }).locator('dd');
+}
+
+/** The top strip. */
+export function strip(page: Page): Locator {
+  return page.getByRole('region', { name: 'Jarvis', exact: true });
+}
+
+/** The strip's value for a label, as a partner reads it. */
+export function stripStat(page: Page, label: string): Locator {
+  return strip(page).locator('dl > div').filter({ has: page.locator('dt', { hasText: new RegExp(`^${label}$`) }) }).locator('dd');
+}
+
+/** A tier card by its tier id. */
+export function tierCard(page: Page, tier: string): Locator {
+  return page.locator(`[data-region="tiers"] [data-tier="${tier}"]`);
+}
+
+/** A tier card's count for a status. */
+export function tierCardCount(page: Page, tier: string, status: string): Locator {
+  return tierCard(page, tier).locator('dl > div').filter({ has: page.locator('dt', { hasText: new RegExp(`^${status}$`) }) }).locator('dd');
+}
+
+type Counts = { catalogued: number; implemented: number; retired: number };
+export type Summary = { matrixCommit: string; counts: Counts; tiers: { id: string; counts: Counts }[]; lint: { errors: number; findings: number; toDo: number } };
+
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+const lintLine = (lint: Summary['lint']): string => `${plural(lint.errors, 'error', 'errors')} · ${plural(lint.findings, 'finding', 'findings')} · ${plural(lint.toDo, 'to-do', 'to-dos')}`;
+
+/** Checks the strip's counts, lint grade and matrix commit against the summary route, and returns its answer. */
+export async function expectStripMatchesRoutes(page: Page): Promise<Summary> {
+  const summary = (await (await page.request.get('/api/summary')).json()) as Summary;
+  await expect(stripStat(page, 'Catalogued')).toHaveText(String(summary.counts.catalogued));
+  await expect(stripStat(page, 'Implemented')).toHaveText(String(summary.counts.implemented));
+  await expect(stripStat(page, 'Retired')).toHaveText(String(summary.counts.retired));
+  await expect(stripStat(page, 'Lint')).toHaveText(lintLine(summary.lint));
+  await expect(stripStat(page, 'Matrix commit')).toHaveText(summary.matrixCommit.slice(0, 7));
+  await expect(stripStat(page, 'Matrix commit').locator('[data-commit]')).toHaveAttribute('data-commit', summary.matrixCommit);
+  const graph = (await (await page.request.get('/api/graph')).json()) as Graph;
+  // The strip counts the targets of the route's own uncovered-need finding.
+  const uncovered = graph.stackFindings.find((f) => f.rule === 'uncovered-need')?.targets.length ?? 0;
+  await expect(stripStat(page, 'Uncovered needs')).toHaveText(String(uncovered));
+  return summary;
+}
+
+type Finding = { rule: string; severity: string; targets: { ids: string[]; evidence: string }[]; fix: string };
+export type Graph = { nodes: { id: string; kind: string }[]; stackFindings: Finding[] };
+
+/** Each stack finding rule as the page names it. */
+export const FINDING_LABELS: Record<string, string> = {
+  'uncovered-need': 'Uncovered need',
+  'single-tool-need': 'Single-tool need',
+  'running-duplicates': 'Running duplicates',
+  bridge: 'Bridge',
+  'possible-overlap': 'Possible overlap',
+};
+
+/** The upper-right stack findings panel. */
+export const findingsPanel = (page: Page): Locator => page.getByRole('region', { name: 'Stack findings', exact: true });
+
+/** The centre, which holds the current section. */
+export const centre = (page: Page): Locator => page.getByRole('region', { name: 'Centre', exact: true });
+
+/** The graph route's answer, from the server the page was served by. */
+export async function graphOf(page: Page): Promise<Graph> {
+  return (await page.request.get('/api/graph')).json();
+}
+
+/** The panel shows the route's findings in its order, at most five, each with its severity, rule and target count. */
+export async function expectFindingsPanelMatches(page: Page, graph: Graph): Promise<void> {
+  expect(graph.stackFindings.length).toBeGreaterThan(0);
+  const items = findingsPanel(page).getByRole('list', { name: 'Top stack findings' }).getByRole('listitem');
+  const top = graph.stackFindings.slice(0, 5);
+  await expect(items).toHaveCount(top.length);
+  for (const [i, finding] of top.entries()) {
+    const item = items.nth(i);
+    await expect(item).toHaveAttribute('data-finding', finding.rule);
+    await expect(item).toContainText(finding.severity);
+    await expect(item).toContainText(FINDING_LABELS[finding.rule] ?? finding.rule);
+    await expect(item.locator('[data-count]')).toHaveText(new RegExp(`^${finding.targets.length} `));
+  }
+}
+
+/** The section lists every finding with every target and its fix, and none asks for a note. */
+export async function expectFindingsSectionMatches(page: Page, graph: Graph): Promise<void> {
+  const sections = centre(page).locator('[data-finding]');
+  await expect(sections).toHaveCount(graph.stackFindings.length);
+  for (const [i, finding] of graph.stackFindings.entries()) {
+    const section = sections.nth(i);
+    await expect(section).toHaveAttribute('data-finding', finding.rule);
+    await expect(section.getByRole('heading', { level: 3 })).toHaveText(FINDING_LABELS[finding.rule] ?? finding.rule);
+    await expect(section.locator('[data-fix]')).toContainText(finding.fix);
+    await expect(section.locator('[data-fix]')).not.toContainText(/note/i);
+    const targets = section.getByRole('list', { name: `Targets: ${FINDING_LABELS[finding.rule]}` }).getByRole('listitem');
+    await expect(targets).toHaveCount(finding.targets.length);
+    for (const [j, target] of finding.targets.entries()) {
+      await expect(targets.nth(j)).toContainText(target.evidence);
+      for (const id of target.ids) await expect(targets.nth(j).locator(`[data-focus-id="${id}"]`)).toHaveCount(1);
+    }
+  }
 }
 
 /**

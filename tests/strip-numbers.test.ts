@@ -19,7 +19,7 @@ const SUMMARY: VaultSummary = {
   lint: { grade: 'finding', errors: 0, findings: 2, toDo: 4 },
 };
 
-const base = { summary: '', note: null, authority: 0, betweenness: 0, articulation: false };
+const base = { summary: '', note: null, degree: 0, authority: 0, betweenness: 0, articulation: false };
 const tool = (id: string, tier: string, status: 'catalogued' | 'implemented' | 'retired') => ({
   ...base, id, label: id, kind: 'tool' as const, tier, cluster: `${tier}A`, status, presence: null, best_fit: false, decision_class: 'Core', roles: [], days: null,
 });
@@ -44,7 +44,19 @@ const GRAPH: KnowledgeGraph = {
   tierRelations: [],
   unlinked: 5,
   similar: [],
-  stackFindings: [],
+  // The route's own finding, which the strip counts: N01 and N03, served by no implemented tool.
+  stackFindings: [
+    {
+      rule: 'uncovered-need',
+      severity: 'high',
+      targets: [
+        { ids: ['N01'], evidence: 'no implemented tool serves it' },
+        { ids: ['N03'], evidence: 'no implemented tool serves it' },
+      ],
+      fixedBy: ['promote', 'matrix'],
+      fix: 'Promote a tool that serves it.',
+    },
+  ],
 };
 
 describe('the top strip', () => {
@@ -52,12 +64,23 @@ describe('the top strip', () => {
     expect(stripNumbers(SUMMARY, GRAPH)).toEqual({
       counts: counts(3, 1, 1),
       lint: { grade: 'finding', errors: 0, findings: 2, toDo: 4 },
-      // N02 is served by gamma, implemented; N01 only by alpha, catalogued; N03 by nothing.
+      // The targets of the route's uncovered-need finding.
       uncoveredNeeds: 2,
       unlinked: 5,
       matrixCommit: 'abc1234def5678',
       inAttention: 'not checked',
     });
+  });
+
+  test('counts uncovered needs from the route\'s finding, not from the edges, so the strip and the findings cannot disagree', () => {
+    // The edges alone would leave N01 and N03 uncovered; the route's finding names only N03.
+    const finding = GRAPH.stackFindings[0]!;
+    const one = { ...GRAPH, stackFindings: [{ ...finding, targets: finding.targets.slice(1) }] };
+    expect(stripNumbers(SUMMARY, one).uncoveredNeeds).toBe(1);
+  });
+
+  test('counts no uncovered need when the route reports no uncovered-need finding', () => {
+    expect(stripNumbers(SUMMARY, { ...GRAPH, stackFindings: [] }).uncoveredNeeds).toBe(0);
   });
 
   test('says nothing it has not read: before either route answers, every number is unknown and attention is not checked', () => {

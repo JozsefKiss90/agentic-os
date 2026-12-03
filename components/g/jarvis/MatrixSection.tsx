@@ -26,23 +26,23 @@ export function MatrixSection({ graph, inline, focusId, onFocus }: MatrixSection
   const every = useMemo(() => clusterMatrix(graph), [graph]);
   const [full, setFull] = useState(false);
 
-  if (every.of === 0) return <p className="jv-matrix-cap">The graph has no clusters.</p>;
+  if (every.clusterCount === 0) return <p className="jv-matrix-cap">The graph has no clusters.</p>;
 
-  const some = shown.clusters.length < shown.of;
+  const some = shown.clusters.length < shown.clusterCount;
   return (
     <div className="jv-matrix" data-matrix="inline">
       <div className="jv-matrix-head">
         <p className="jv-matrix-cap">
           {some
-            ? `The ${shown.clusters.length} most connected of ${shown.of} clusters. A cell counts the cross-references between two clusters, by kind.`
-            : `Every cluster, ${shown.of} in all. A cell counts the cross-references between two clusters, by kind.`}
+            ? `The ${shown.clusters.length} most connected of ${shown.clusterCount} clusters. A cell counts the cross-references between two clusters, by kind.`
+            : `Every cluster, ${shown.clusterCount} in all. A cell counts the cross-references between two clusters, by kind.`}
         </p>
         <GButton size="sm" onClick={() => setFull(true)} aria-haspopup="dialog">
-          {`Full screen: all ${every.of} clusters`}
+          {`Full screen: all ${every.clusterCount} clusters`}
         </GButton>
       </div>
       <MatrixGrid matrix={shown} caption={some ? `The ${shown.clusters.length} most connected clusters` : 'Every cluster'} focusId={focusId} onFocus={onFocus} />
-      <GSheet open={full} onClose={() => setFull(false)} title="Matrix: every cluster" caption={`${every.of} clusters. A row or column label focuses its cluster.`} className="jv-matrix-sheet">
+      <GSheet open={full} onClose={() => setFull(false)} title="Matrix: every cluster" caption={`${every.clusterCount} clusters. A row or column label focuses its cluster.`} className="jv-matrix-sheet">
         <div data-matrix="full">
           <MatrixGrid
             matrix={every}

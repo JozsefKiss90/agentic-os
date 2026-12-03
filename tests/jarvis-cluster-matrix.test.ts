@@ -76,7 +76,7 @@ describe('the clusters shown', () => {
   });
 
   test('say how many clusters there are in all', () => {
-    expect(clusterMatrix(graph([]), 2).of).toBe(4);
+    expect(clusterMatrix(graph([]), 2).clusterCount).toBe(4);
   });
 });
 

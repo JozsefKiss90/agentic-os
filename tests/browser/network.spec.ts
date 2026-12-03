@@ -102,7 +102,8 @@ test('a click on a star fills the focus panel, shows its two-hop neighbourhood, 
 test('a tool reads its status, and no attention, active or idle mark is drawn', async ({ page }) => {
   await page.goto('/?focus=gamma');
   await expect(field(page, 'Status')).toHaveText('implemented');
-  await expect(field(page, 'Days since the last move')).toHaveText('0');
+  // Promoted the day before the fixture's today.
+  await expect(field(page, 'Days since the last move')).toHaveText('1');
   await expect(field(page, 'Active')).toHaveText('not checked');
   await expect(field(page, 'Health')).toHaveText('not checked');
   await expect(galaxy(page).locator('[data-reading]')).toHaveCount(0);

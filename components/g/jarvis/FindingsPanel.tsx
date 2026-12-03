@@ -7,10 +7,9 @@
 import type { MouseEvent } from 'react';
 import { GButton, GTag } from '../Controls';
 import { GErrorLine } from '../States';
-import { findingsView, topFindings } from './findings-view';
-import { isPlainClick } from './NoteView';
+import { isPlainClick } from './clicks';
+import { findingsView, SEVERITY_TONE, STACK_NOT_LINT, topFindings } from './findings-view';
 import { pageAddress, usePageState } from './page-state';
-import { SEVERITY_TONE, STACK_NOT_LINT } from './FindingsSection';
 import { useGraph } from './use-graph';
 
 /** The centre's tab panel, given the keyboard when the link opens the section. */

@@ -66,8 +66,8 @@ function fixture(): ReturnType<typeof makeGitVault> {
 
 const byId = (items: { id: string }[], id: string) => items.find((item) => item.id === id);
 
-/** The three metrics every node carries, whatever their values; the metrics tests check the values. */
-const METRICS = { authority: expect.any(Number), betweenness: expect.any(Number), articulation: expect.any(Boolean) };
+/** The metrics every node carries, whatever their values; the metrics tests check the values. */
+const METRICS = { degree: expect.any(Number), authority: expect.any(Number), betweenness: expect.any(Number), articulation: expect.any(Boolean) };
 
 describe('the graph route: nodes', () => {
   test('returns every tier, cluster, tool, need and free note with the fields of its kind', async () => {
@@ -362,8 +362,8 @@ function promoted(env: Record<string, string>, ...ids: string[]): void {
   for (const id of ids) moved(env, 'promote', id, '--evidence', `path:/usr/lib/${id}`, '--attest', '--', id, '--version');
 }
 
-const metricsOf = (nodes: { id: string; authority: number; betweenness: number; articulation: boolean }[]) =>
-  Object.fromEntries(nodes.map((node) => [node.id, { authority: node.authority, betweenness: node.betweenness, articulation: node.articulation }]));
+const metricsOf = (nodes: { id: string; degree: number; authority: number; betweenness: number; articulation: boolean }[]) =>
+  Object.fromEntries(nodes.map((node) => [node.id, { degree: node.degree, authority: node.authority, betweenness: node.betweenness, articulation: node.articulation }]));
 
 /**
  * The metrics fixture. N01 (home 1A) is served by alpha, beta and gamma, and
@@ -436,6 +436,19 @@ describe('the graph route: metrics', () => {
     }
   });
 
+  test('gives each node its degree: the other nodes it shares a cross-reference with, each once, loops and similar pairs left out', async () => {
+    const { env, vaultDir } = metricsFixture();
+    // A hand link from alpha to delta, which already share the overlap group, and one from alpha to itself.
+    writeNote(vaultDir, 'tools/alpha.md', `${readNote(vaultDir, 'tools/alpha.md')}\nSee [[delta]] and [[alpha]].\n`);
+    serve(env);
+
+    const { body } = await graph();
+
+    const degrees = Object.fromEntries(body.nodes.map((node: { id: string; degree: number }) => [node.id, node.degree]));
+    expect(degrees).toEqual({ '0A': 0, '0B': 0, '1A': 1, N01: 4, alpha: 2, beta: 1, gamma: 1, delta: 1, T0: 0, T1: 0 });
+    expect(body.edges.filter((edge: { kind: string; from: string; to: string }) => edge.kind === 'link' && edge.from === 'alpha' && edge.to === 'delta')).toHaveLength(1);
+  });
+
   test('takes no similar pair into the metrics', async () => {
     const { env } = makeGitVault({
       rows: [
@@ -454,6 +467,7 @@ describe('the graph route: metrics', () => {
     expect(body.similar.map((pair: { from: string; to: string }) => [pair.from, pair.to])).toEqual([['alpha', 'beta']]);
     const metrics = metricsOf(body.nodes);
     expect(metrics.alpha).toMatchObject({ betweenness: 0, articulation: false });
+    expect(metrics.alpha?.degree).toBe(metrics.gamma?.degree);
     expect(metrics.alpha?.authority).toBeCloseTo(metrics.gamma?.authority ?? -1, 10);
   });
 

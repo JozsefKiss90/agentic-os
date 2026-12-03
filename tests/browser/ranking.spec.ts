@@ -1,6 +1,6 @@
 // The Ranking section against the fixture vault (tests/browser/fixtures.ts):
-// gamma implemented and beta retired, both moved on the fixture's today, so 0
-// days; the rest catalogued, with no days. Every node of the graph route is a
+// gamma implemented the day before the fixture's today, so 1 day, and beta
+// retired on it, so 0 days; the rest catalogued, with no days. Every node of the graph route is a
 // row; each column sorts both ways from the mouse and the keyboard and is
 // announced; a row focuses its node from a click and from the keyboard; the
 // section survives a reload.
@@ -39,7 +39,7 @@ test('the table holds every node of the graph route, with days empty for a catal
   }
   const row = (id: string) => ranking(page).locator(`tbody tr[data-row="${id}"]`);
   await expect(row('gamma').locator('td[data-col="status"]')).toHaveText('implemented');
-  await expect(row('gamma').locator('td[data-col="days"]')).toHaveText('0');
+  await expect(row('gamma').locator('td[data-col="days"]')).toHaveText('1');
   await expect(row('beta').locator('td[data-col="status"]')).toHaveText('retired');
   await expect(row('beta').locator('td[data-col="days"]')).toHaveText('0');
   for (const id of ['alpha', 'delta', 'epsilon']) {
@@ -77,24 +77,32 @@ test('sorting by authority: the most central first, then the other way from the 
   expect(isSorted((await rowIds(page)).map((id) => authority.get(id)!), 'desc')).toBe(true);
 });
 
-test('sorting by days: the moved tools first both ways, a catalogued tool and every other kind last', async ({ page }) => {
+test('sorting by days: the moved tools in order of their days both ways, a catalogued tool and every other kind last', async ({ page }) => {
   await page.goto('/?section=ranking');
   const days = header(page, 'Days since last move');
   await days.getByRole('button').click();
   await expect(days).toHaveAttribute('aria-sort', 'descending');
   await expect(ranking(page).getByRole('status')).toHaveText('Sorted by Days since last move, highest first.');
+  // gamma moved a day before beta: 1 day, then 0.
+  expect((await rowIds(page)).slice(0, 2)).toEqual(['gamma', 'beta']);
+  let texts = await column(page, 'days');
+  expect(texts.slice(0, 2)).toEqual(['1', '0']);
+  expect(texts.slice(2).every((text) => text === '')).toBe(true);
+  // The catalogued tools, whose days are empty, come after both.
   let ids = await rowIds(page);
-  // A tie is broken by name: Beta before Gamma.
-  expect(ids.slice(0, 2)).toEqual(['beta', 'gamma']);
-  expect((await column(page, 'days')).slice(2).every((text) => text === '')).toBe(true);
+  for (const id of ['alpha', 'delta', 'epsilon']) expect(ids.indexOf(id)).toBeGreaterThan(1);
 
   await days.getByRole('button').focus();
   await page.keyboard.press('Space');
   await expect(days).toHaveAttribute('aria-sort', 'ascending');
   await expect(ranking(page).getByRole('status')).toHaveText('Sorted by Days since last move, lowest first.');
+  expect((await rowIds(page)).slice(0, 2)).toEqual(['beta', 'gamma']);
+  texts = await column(page, 'days');
+  expect(texts.slice(0, 2)).toEqual(['0', '1']);
+  // An empty value stays last whichever way.
+  expect(texts.slice(2).every((text) => text === '')).toBe(true);
   ids = await rowIds(page);
-  expect(ids.slice(0, 2)).toEqual(['beta', 'gamma']);
-  expect((await column(page, 'days')).slice(2).every((text) => text === '')).toBe(true);
+  for (const id of ['alpha', 'delta', 'epsilon']) expect(ids.indexOf(id)).toBeGreaterThan(1);
 
   // A text column starts A to Z.
   await header(page, 'Name').getByRole('button').click();

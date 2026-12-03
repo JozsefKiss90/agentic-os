@@ -246,3 +246,23 @@ export function slotColour(slot: string): string {
   if (edge) return `var(--g-series-${edge[1]}, var(--g-cat-${edge[1]}, var(--g-muted)))`;
   return 'var(--g-ink)';
 }
+
+/**
+ * The Timeline section's look (components/g/jarvis/timeline-chart.ts): the
+ * colour of each tier's part of a month's bar. Tier column N (from 1, in tier
+ * order) takes the kit's chart series N, then its categorical colour N; a move
+ * of a tool the matrix lacks, counted under no tier, is drawn dim.
+ * Placeholders, like every chart colour, until the design direction for Jarvis
+ * (ticket 37) chooses them.
+ */
+export const TIMELINE_LOOK = {
+  /** The colour of the moves counted under no tier. */
+  noTier: 'var(--g-dim)',
+} as const;
+
+/** The colour of the tier in timeline column `index` (from 0); null for the moves under no tier. */
+export function timelineTierColour(index: number | null): string {
+  if (index === null) return TIMELINE_LOOK.noTier;
+  const n = index + 1;
+  return `var(--g-series-${n}, var(--g-cat-${n}, var(--g-muted)))`;
+}

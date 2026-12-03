@@ -19,7 +19,7 @@ export type RankingRow = {
   cluster: string | null;
   /** A tool's status; null for any other kind, and for a tool whose note cannot be read. */
   status: string | null;
-  /** The other nodes the node shares a cross-reference with, each counted once, as the metrics count them. */
+  /** The other nodes the node shares a cross-reference with, each counted once, as the graph route's metrics count them. */
   degree: number;
   authority: number;
   betweenness: number;
@@ -27,25 +27,8 @@ export type RankingRow = {
   days: number | null;
 };
 
-/** The distinct neighbours of each node over the cross-references, undirected, loops left out. */
-function neighbours(graph: KnowledgeGraph): Map<string, Set<string>> {
-  const out = new Map<string, Set<string>>();
-  const add = (a: string, b: string) => {
-    const set = out.get(a) ?? new Set<string>();
-    set.add(b);
-    out.set(a, set);
-  };
-  for (const edge of graph.edges) {
-    if (edge.from === edge.to) continue;
-    add(edge.from, edge.to);
-    add(edge.to, edge.from);
-  }
-  return out;
-}
-
 /** One row per node of the graph, in the graph's order. */
 export function rankingRows(graph: KnowledgeGraph): RankingRow[] {
-  const near = neighbours(graph);
   return graph.nodes.map((node) => ({
     id: node.id,
     label: node.label,
@@ -54,7 +37,7 @@ export function rankingRows(graph: KnowledgeGraph): RankingRow[] {
     tier: node.kind === 'tier' ? node.id : node.kind === 'note' ? null : node.tier,
     cluster: node.kind === 'cluster' ? node.id : node.kind === 'tool' || node.kind === 'need' ? node.cluster : null,
     status: node.kind === 'tool' ? node.status : null,
-    degree: near.get(node.id)?.size ?? 0,
+    degree: node.degree,
     authority: node.authority,
     betweenness: node.betweenness,
     days: node.kind === 'tool' ? node.days : null,

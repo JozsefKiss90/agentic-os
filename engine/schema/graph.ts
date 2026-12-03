@@ -48,6 +48,12 @@ const nodeKeys = {
   /** The note's path inside the vault, or null when the vault has no note for it. */
   note: z.string().nullable(),
   /**
+   * The other nodes this one shares a cross-reference with, each counted once
+   * however many cross-references join them, over the same graph as authority;
+   * 0 on a kind that enters no metric.
+   */
+  degree: z.number().int().nonnegative(),
+  /**
    * PageRank over the cross-references, undirected and unweighted, across the
    * whole catalogue whatever a tool's status; 0 on a kind that enters no metric.
    */

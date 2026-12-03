@@ -6,6 +6,7 @@
 // callbacks tell the page what a partner asked for. Jarvis's own part of the
 // kit, in components/g/jarvis/: page files import only the kit.
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { isPlainClick } from './clicks';
 import { obsidianHref } from './links';
 import { GKeyValue } from '../Lists';
 import { GProgress } from '../States';
@@ -65,11 +66,6 @@ function findHeading(body: HTMLElement, heading: string): HTMLElement | null {
     if (headingKey(el.textContent ?? '') === key) return el;
   }
   return null;
-}
-
-/** A click the page takes over: the main button with no key held, which would open a new tab or window. */
-export function isPlainClick(event: MouseEvent): boolean {
-  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 }
 
 /** A note's own id: its file name without `.md`, from the vault path the route answered. */

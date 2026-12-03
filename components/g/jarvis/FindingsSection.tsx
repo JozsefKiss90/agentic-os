@@ -5,15 +5,9 @@
 // how it is fixed. A click on a target focuses it, as a click on a star does.
 // Stack findings are worded apart from lint's findings, so "the stack lacks
 // something" never reads as "the vault disagrees with the matrix".
-import type { KnowledgeGraph, Severity } from '@/engine/schema/graph';
-import { GButton, GTag, type GTagTone } from '../Controls';
-import { findingsView } from './findings-view';
-
-/** A finding's severity as a tag tone. */
-export const SEVERITY_TONE: Readonly<Record<Severity, GTagTone>> = { high: 'err', medium: 'warn', low: 'neutral' };
-
-/** What sets stack findings apart from lint's, said in the panel and the section. */
-export const STACK_NOT_LINT = 'What the stack lacks or doubles up on, read from the graph. Lint’s findings, where the vault disagrees with the matrix, are counted in the top strip.';
+import type { KnowledgeGraph } from '@/engine/schema/graph';
+import { GButton, GTag } from '../Controls';
+import { findingsView, SEVERITY_TONE, STACK_NOT_LINT } from './findings-view';
 
 export type FindingsSectionProps = {
   graph: KnowledgeGraph;

@@ -9,6 +9,15 @@ import type { KnowledgeGraph, Severity, StackFinding, StackFindingRule } from '@
 
 type Fix = StackFinding['fixedBy'][number];
 
+/** What sets stack findings apart from lint's, said in the panel and the section. */
+export const STACK_NOT_LINT = 'What the stack lacks or doubles up on, read from the graph. Lint’s findings, where the vault disagrees with the matrix, are counted in the top strip.';
+
+/**
+ * A finding's severity as the kit's tag tone (GTagTone in components/g/Controls.tsx),
+ * named here as plain strings so this module stays free of the kit's components.
+ */
+export const SEVERITY_TONE: Readonly<Record<Severity, 'err' | 'warn' | 'neutral'>> = { high: 'err', medium: 'warn', low: 'neutral' };
+
 /** How many findings the upper-right panel shows. */
 export const PANEL_FINDINGS = 5;
 

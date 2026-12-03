@@ -32,8 +32,8 @@ import { similarPairs } from './similarity';
 /** The graph with each tool's last move date, from which the answer works out its days. */
 export type BuiltGraph = { graph: KnowledgeGraph; movedOn: ReadonlyMap<string, string> };
 
-/** Each kind of node in `T` without its three metrics. */
-type WithoutMetrics<T> = T extends unknown ? Omit<T, 'authority' | 'betweenness' | 'articulation'> : never;
+/** Each kind of node in `T` without its metrics. */
+type WithoutMetrics<T> = T extends unknown ? Omit<T, 'degree' | 'authority' | 'betweenness' | 'articulation'> : never;
 
 /** A node before its metrics are worked out. */
 type PlainNode = WithoutMetrics<GraphNode>;
@@ -244,11 +244,11 @@ function tierRelations(clusterRelations: Relation[], tierOf: (cluster: string) =
 }
 
 /**
- * Each node with its authority, betweenness and whether it is an articulation
- * point, over the nodes and edges of the kinds the registry lets into the
+ * Each node with its degree, authority, betweenness and whether it is an
+ * articulation point, over the nodes and edges of the kinds the registry lets into the
  * metrics: every node but the tiers, whatever a tool's status, and the six
  * cross-references, undirected and unweighted. A node of a kind left out (a
- * tier) gets 0, 0 and false. A promote changes no edge, so it changes no metric.
+ * tier) gets 0, 0, 0 and false. A promote changes no edge, so it changes no metric.
  */
 function withMetrics(nodes: readonly PlainNode[], edges: readonly GraphEdge[]): GraphNode[] {
   const counted = nodes.filter((node) => NODE_KIND_REGISTRY[node.kind].metrics).map((node) => node.id);

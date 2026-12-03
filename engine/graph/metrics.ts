@@ -1,8 +1,9 @@
 // The knowledge graph's three metrics: PageRank (shown as authority),
 // betweenness and articulation points. Copied from FounderOS
 // (lib/knowledge-metrics.ts at commit e26392c) as FounderOS wrote them; only
-// the adjacency is adapted, to read this graph's `from` and `to` ends, and an
-// indexed read the compiler cannot see is in range carries a `!`.
+// the adjacency is adapted, to read this graph's `from` and `to` ends, an
+// indexed read the compiler cannot see is in range carries a `!`, and each
+// node's degree is read off the same adjacency for the Ranking section.
 //
 // MIT License
 //
@@ -26,11 +27,11 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/** A node's three metrics. */
-export type NodeMetrics = { authority: number; betweenness: number; articulation: boolean };
+/** A node's metrics: its three measures and its degree. */
+export type NodeMetrics = { degree: number; authority: number; betweenness: number; articulation: boolean };
 
 /** The metrics of a node of a kind that enters none. */
-export const ZERO_METRICS: Readonly<NodeMetrics> = { authority: 0, betweenness: 0, articulation: false };
+export const ZERO_METRICS: Readonly<NodeMetrics> = { degree: 0, authority: 0, betweenness: 0, articulation: false };
 
 /** Undirected adjacency over the given ids; an edge with an end outside them, or a loop, is passed over. */
 function adjacency(ids: readonly string[], edges: readonly { from: string; to: string }[]) {
@@ -154,13 +155,14 @@ function articulationPoints(adj: number[][]): boolean[] {
 }
 
 /**
- * The three metrics of each id, over the edges between them taken as
- * undirected and unweighted, each pair of ids once however many edges join it.
+ * The metrics of each id, over the edges between them taken as undirected and
+ * unweighted, each pair of ids once however many edges join it. The degree is
+ * the number of other ids a node is joined to, read off the same adjacency.
  */
 export function graphMetrics(ids: readonly string[], edges: readonly { from: string; to: string }[]): Map<string, NodeMetrics> {
   const { adj } = adjacency(ids, edges);
   const pr = pagerank(adj);
   const bt = betweenness(adj);
   const art = articulationPoints(adj);
-  return new Map(ids.map((id, i) => [id, { authority: pr[i] ?? 0, betweenness: bt[i] ?? 0, articulation: art[i] ?? false }]));
+  return new Map(ids.map((id, i) => [id, { degree: adj[i]?.length ?? 0, authority: pr[i] ?? 0, betweenness: bt[i] ?? 0, articulation: art[i] ?? false }]));
 }

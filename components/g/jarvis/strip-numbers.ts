@@ -4,7 +4,7 @@
 // a number that needs it is then null, and the page shows it as not read yet.
 import type { StatusCounts, VaultSummary } from '@/engine/routes/summary';
 import type { KnowledgeGraph } from '@/engine/schema/graph';
-import { coveredNeeds, isTool } from './graph-facts';
+import { isTool } from './graph-facts';
 import { type LiveReadings, readingsOf } from './reading';
 
 /** What the in-attention slot says while no health route exists: never a count. */
@@ -13,7 +13,11 @@ export const NOT_CHECKED = 'not checked';
 export type StripNumbers = {
   counts: StatusCounts | null;
   lint: VaultSummary['lint'] | null;
-  /** Needs no implemented tool serves. */
+  /**
+   * Needs no implemented tool serves: the targets of the graph route's
+   * uncovered-need stack finding, 0 when the route reports none, so the strip
+   * and the findings never disagree.
+   */
   uncoveredNeeds: number | null;
   /** Tools with no cross-reference. */
   unlinked: number | null;
@@ -23,11 +27,7 @@ export type StripNumbers = {
 };
 
 export function stripNumbers(summary: VaultSummary | null, graph: KnowledgeGraph | null): StripNumbers {
-  let uncoveredNeeds: number | null = null;
-  if (graph !== null) {
-    const covered = coveredNeeds(graph);
-    uncoveredNeeds = graph.nodes.filter((n) => n.kind === 'need' && !covered.has(n.id)).length;
-  }
+  const uncoveredNeeds = graph === null ? null : (graph.stackFindings.find((f) => f.rule === 'uncovered-need')?.targets.length ?? 0);
   return {
     counts: summary?.counts ?? null,
     lint: summary?.lint ?? null,

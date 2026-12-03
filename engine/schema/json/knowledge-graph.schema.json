@@ -29,6 +29,11 @@
                   "null"
                 ]
               },
+              "degree": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
               "authority": {
                 "type": "number"
               },
@@ -48,6 +53,7 @@
               "label",
               "summary",
               "note",
+              "degree",
               "authority",
               "betweenness",
               "articulation",
@@ -73,6 +79,11 @@
                   "string",
                   "null"
                 ]
+              },
+              "degree": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
               },
               "authority": {
                 "type": "number"
@@ -106,6 +117,7 @@
               "label",
               "summary",
               "note",
+              "degree",
               "authority",
               "betweenness",
               "articulation",
@@ -134,6 +146,11 @@
                   "string",
                   "null"
                 ]
+              },
+              "degree": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
               },
               "authority": {
                 "type": "number"
@@ -215,6 +232,7 @@
               "label",
               "summary",
               "note",
+              "degree",
               "authority",
               "betweenness",
               "articulation",
@@ -249,6 +267,11 @@
                   "null"
                 ]
               },
+              "degree": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
               "authority": {
                 "type": "number"
               },
@@ -282,6 +305,7 @@
               "label",
               "summary",
               "note",
+              "degree",
               "authority",
               "betweenness",
               "articulation",
@@ -311,6 +335,11 @@
                   "null"
                 ]
               },
+              "degree": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
               "authority": {
                 "type": "number"
               },
@@ -330,6 +359,7 @@
               "label",
               "summary",
               "note",
+              "degree",
               "authority",
               "betweenness",
               "articulation",

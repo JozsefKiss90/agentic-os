@@ -1,8 +1,10 @@
 // Jarvis: the seven regions of the reference grid (the Jarvis spec's layout
-// table), built from the G kit alone. The section tabs, the focus panel and
-// the centre share the page state and are drawn by the kit's Workspace; the
-// top strip and the tier cards read the summary and graph routes; the other
-// regions are empty and labelled until the ticket that fills them.
+// table), built from the G kit alone. Filled: the top strip and the tier cards,
+// which read the summary and graph routes; the section tabs, the focus panel
+// and the centre, which share the page state and are drawn by the kit's
+// Workspace; and the stack findings panel, which reads the graph route. Still
+// empty and labelled: the lower row's Usage, Skills catalogue and Brain
+// observatory, until the tickets that fill them.
 import { GPage } from '@/components/g/Frame';
 import { FindingsPanel } from '@/components/g/jarvis/FindingsPanel';
 import { Panel } from '@/components/g/jarvis/Panel';

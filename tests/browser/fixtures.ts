@@ -45,9 +45,10 @@ export function buildFixture(name: FixtureName): Record<string, string> {
   }
   const { env, vaultDir } = makeGitVault(MATRIX);
   // beta's promotion is dated two months back, so the Timeline has moves in two months (October and December)
-  // with an empty month between them, and in both tiers.
+  // with an empty month between them, and in both tiers. gamma's is dated the day before the fixture's today
+  // (2026-12-02), when beta is retired, so the Ranking's days differ: gamma 1, beta 0.
   run({ ...env, AGENTIC_OS_TODAY: '2026-10-07' }, 'promote', 'beta', '--evidence', 'path:/usr/lib/beta', '--active-declared', 'yes', '--attest', '--', 'beta', '--version');
-  run(env, 'promote', 'gamma', '--evidence', 'path:/usr/lib/gamma', '--attest', '--', 'gamma', '--version');
+  run({ ...env, AGENTIC_OS_TODAY: '2026-12-01' }, 'promote', 'gamma', '--evidence', 'path:/usr/lib/gamma', '--attest', '--', 'gamma', '--version');
   run(env, 'retire', 'beta', '--reason', 'Superseded by gamma', '--replaced-by', 'gamma');
   writeNote(vaultDir, 'notes/Idea.md', IDEA);
   // A hand link outside alpha's generated block, so the free note is linked both ways.

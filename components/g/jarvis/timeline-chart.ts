@@ -2,6 +2,7 @@
 // a bar per month, stacked by tier in tier order from the bottom, on a scale
 // of whole moves. Kept apart from the component so it is checked strictly.
 import type { Timeline, TimelineTier } from '@/engine/routes/timeline';
+import { timelineTierColour } from '@/design/obelisk-palette';
 
 export const CHART = { width: 720, height: 260, left: 40, right: 12, top: 12, bottom: 30 } as const;
 
@@ -20,14 +21,11 @@ export function tierLabel(tier: TimelineTier): string {
 }
 
 /**
- * The colour of the tier in column `index`: the kit's chart series, then its
- * categorical colours. Placeholders, like every chart colour, until the design
- * direction chooses them; a tool the matrix lacks is drawn dim.
+ * The colour of the tier in column `index`, from the look file
+ * (design/obelisk-palette.ts); a tool the matrix lacks is drawn dim.
  */
 export function tierColour(tier: TimelineTier, index: number): string {
-  if (tier.id === null) return 'var(--g-dim)';
-  const n = index + 1;
-  return `var(--g-series-${n}, var(--g-cat-${n}, var(--g-muted)))`;
+  return timelineTierColour(tier.id === null ? null : index);
 }
 
 export type Segment = { tier: string; count: number; x: number; y: number; width: number; height: number; colour: string };

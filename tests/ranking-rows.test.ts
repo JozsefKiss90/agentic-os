@@ -6,15 +6,16 @@ import { describe, expect, test } from 'vitest';
 import { nextRankingSort, rankingRows, sortAnnouncement, sortRanking, type RankingRow } from '@/components/g/jarvis/ranking-rows';
 import type { GraphEdge, GraphNode, KnowledgeGraph } from '@/engine/schema/graph';
 
-const metrics = (authority: number, betweenness = 0) => ({ authority, betweenness, articulation: false });
+// The degree comes worked out from the graph route (tests/graph-route.test.ts checks how it is counted); the rows read it.
+const metrics = (authority: number, betweenness = 0, degree = 0) => ({ degree, authority, betweenness, articulation: false });
 
-const tool = (id: string, status: 'catalogued' | 'implemented' | 'retired' | null, days: number | null, authority: number): GraphNode => ({
+const tool = (id: string, status: 'catalogued' | 'implemented' | 'retired' | null, days: number | null, authority: number, degree = 0): GraphNode => ({
   id,
   kind: 'tool',
   label: id.toUpperCase(),
   summary: '',
   note: `tools/${id}.md`,
-  ...metrics(authority),
+  ...metrics(authority, 0, degree),
   tier: 'T0',
   cluster: '0A',
   status,
@@ -31,17 +32,16 @@ function graph(nodes: GraphNode[], edges: GraphEdge[] = []): KnowledgeGraph {
 
 const NODES: GraphNode[] = [
   { id: 'T0', kind: 'tier', label: 'Foundations', summary: '', note: null, ...metrics(0) },
-  { id: '0A', kind: 'cluster', label: 'Models', summary: '', note: null, ...metrics(0.2, 1), tier: 'T0', stream: '', roles: [] },
-  { id: 'N01', kind: 'need', label: 'Plan', summary: '', note: null, ...metrics(0.1), tier: 'T0', cluster: '0A', phase: [] },
-  tool('alpha', 'catalogued', null, 0.3),
-  tool('gamma', 'implemented', 12, 0.25),
-  { id: 'Idea', kind: 'note', label: 'An idea', summary: '', note: 'notes/Idea.md', ...metrics(0.05) },
+  { id: '0A', kind: 'cluster', label: 'Models', summary: '', note: null, ...metrics(0.2, 1, 2), tier: 'T0', stream: '', roles: [] },
+  { id: 'N01', kind: 'need', label: 'Plan', summary: '', note: null, ...metrics(0.1, 0, 2), tier: 'T0', cluster: '0A', phase: [] },
+  tool('alpha', 'catalogued', null, 0.3, 4),
+  tool('gamma', 'implemented', 12, 0.25, 1),
+  { id: 'Idea', kind: 'note', label: 'An idea', summary: '', note: 'notes/Idea.md', ...metrics(0.05, 0, 1) },
 ];
 
 const EDGES: GraphEdge[] = [
   { kind: 'serves', from: 'alpha', to: 'N01', evidence: '', best_fit: true },
   { kind: 'implements', from: 'alpha', to: '0A', evidence: '' },
-  // A second edge to the same neighbour counts once, as the metrics count it.
   { kind: 'overlaps', from: 'alpha', to: 'gamma', evidence: '', group: 'pair' },
   { kind: 'replaces', from: 'gamma', to: 'alpha', evidence: '' },
   { kind: 'home', from: 'N01', to: '0A', evidence: '' },
