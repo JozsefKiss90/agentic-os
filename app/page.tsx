@@ -4,6 +4,7 @@
 // top strip and the tier cards read the summary and graph routes; the other
 // regions are empty and labelled until the ticket that fills them.
 import { GPage } from '@/components/g/Frame';
+import { FindingsPanel } from '@/components/g/jarvis/FindingsPanel';
 import { Panel } from '@/components/g/jarvis/Panel';
 import { jarvisSettings } from '@/components/g/jarvis/settings';
 import { TierCards } from '@/components/g/jarvis/TierCards';
@@ -26,7 +27,9 @@ export default function JarvisPage() {
           <TopStrip />
         </Panel>
         <Workspace settings={settings} />
-        <Panel name="findings" region="findings" title="Stack findings" />
+        <Panel name="findings" region="findings" title="Stack findings">
+          <FindingsPanel />
+        </Panel>
         <div className="jarvis-lower" data-region="lower">
           <Panel name="usage" region="usage" title="Usage" />
           <Panel name="skills" region="skills" title="Skills catalogue" />

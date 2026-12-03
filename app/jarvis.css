@@ -344,3 +344,98 @@ body {
   justify-content: space-between;
   gap: 8px;
 }
+
+/* ticket 30: stack findings */
+/* The upper-right panel's top five, and the section's full list in the
+   centre, each scrolling inside its region. */
+.jv-findings-panel,
+.jv-findings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow: auto;
+}
+.jv-findings {
+  flex: 1;
+}
+.jv-findings-panel p,
+.jv-findings p {
+  margin: 0;
+}
+.jv-findings-quiet {
+  margin: 0;
+  color: var(--g-muted);
+  font-size: 12px;
+}
+.jv-findings-top {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.jv-findings-top li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+.jv-findings-rule {
+  font-weight: 600;
+}
+.jv-findings-count {
+  color: var(--g-muted);
+  font-variant-numeric: tabular-nums;
+}
+.jv-findings-all {
+  align-self: flex-start;
+}
+.jv-finding {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--g-line);
+}
+.jv-finding:first-of-type {
+  padding-top: 0;
+  border-top: 0;
+}
+.jv-finding-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.jv-finding-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.jv-finding-rule {
+  color: var(--g-muted);
+}
+.jv-finding-targets {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.jv-finding-targets li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.jv-finding-ids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.jv-finding-evidence {
+  color: var(--g-muted);
+  font-size: 12px;
+}

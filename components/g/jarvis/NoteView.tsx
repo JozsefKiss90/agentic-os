@@ -68,7 +68,7 @@ function findHeading(body: HTMLElement, heading: string): HTMLElement | null {
 }
 
 /** A click the page takes over: the main button with no key held, which would open a new tab or window. */
-function isPlainClick(event: MouseEvent): boolean {
+export function isPlainClick(event: MouseEvent): boolean {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 }
 
