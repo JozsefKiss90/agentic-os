@@ -6,6 +6,7 @@ import { runCli } from '@/engine/cli';
 import { makeGitVault } from '../fixture-git-vault';
 import { CLUSTERS, NEEDS, makeRepo, readNote, row, writeNote, type FixtureMatrix } from '../fixture-vault';
 import { FIXTURE_SETTINGS, addFixtureNotes } from './fixture-notes';
+import { fixtureSkillsEnv, missingSkillsEnv } from './fixture-skills';
 
 export const FIXTURES = ['vault', 'day-one'] as const;
 export type FixtureName = (typeof FIXTURES)[number];
@@ -41,7 +42,8 @@ export function buildFixture(name: FixtureName): Record<string, string> {
   if (name === 'day-one') {
     const { env } = makeRepo(MATRIX);
     run(env, 'generate');
-    return env;
+    // No skills folder on day one, so the catalogue says it is missing (tests/browser/fixture-skills.ts).
+    return { ...env, ...missingSkillsEnv() };
   }
   const { env, vaultDir } = makeGitVault(MATRIX);
   // beta's promotion is dated two months back, so the Timeline has moves in two months (October and December)
@@ -55,5 +57,6 @@ export function buildFixture(name: FixtureName): Record<string, string> {
   writeNote(vaultDir, 'tools/alpha.md', readNote(vaultDir, 'tools/alpha.md').replace('# Alpha', '# Alpha\n\nSee [[Idea]].'));
   // The opened note's checks (tests/browser/fixture-notes.ts).
   addFixtureNotes(vaultDir);
-  return { ...env, ...FIXTURE_SETTINGS };
+  // The skills catalogue's fixture folder (tests/browser/fixture-skills.ts).
+  return { ...env, ...FIXTURE_SETTINGS, ...fixtureSkillsEnv() };
 }

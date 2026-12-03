@@ -8,6 +8,7 @@
 import { GPage } from '@/components/g/Frame';
 import { FindingsPanel } from '@/components/g/jarvis/FindingsPanel';
 import { Panel } from '@/components/g/jarvis/Panel';
+import { SkillsCatalogue } from '@/components/g/jarvis/SkillsCatalogue';
 import { jarvisSettings } from '@/components/g/jarvis/settings';
 import { TierCards } from '@/components/g/jarvis/TierCards';
 import { TopStrip } from '@/components/g/jarvis/TopStrip';
@@ -34,7 +35,9 @@ export default function JarvisPage() {
         </Panel>
         <div className="jarvis-lower" data-region="lower">
           <Panel name="usage" region="usage" title="Usage" />
-          <Panel name="skills" region="skills" title="Skills catalogue" />
+          <Panel name="skills" region="skills" title="Skills catalogue">
+            <SkillsCatalogue />
+          </Panel>
           <Panel name="brain" region="brain" title="Brain observatory" />
         </div>
         <Panel name="tiers" region="tiers" title="Tiers">
