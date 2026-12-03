@@ -103,7 +103,7 @@ test('the seven regions are present, labelled and placed as the layout table say
   }
 
   // Each region not built yet is labelled and empty.
-  for (const name of ['Stack findings', 'Usage', 'Skills catalogue', 'Brain observatory']) {
+  for (const name of ['Usage', 'Skills catalogue', 'Brain observatory']) {
     await expect(region(page, 'region', name).getByText('Not built yet')).toBeVisible();
   }
 });
