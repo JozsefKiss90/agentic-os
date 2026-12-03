@@ -74,6 +74,24 @@ export const NODE_KIND_REGISTRY: Readonly<Record<NodeKind, KindEntry>> = {
   },
 };
 
+/** What the framework map needs to focus a node of a kind: its id, and a tool's cluster. */
+export type MapPlace<K extends NodeKind> = K extends 'tool' ? { id: string; cluster: string } : { id: string };
+
+/**
+ * How the published framework map is focused on a node of each kind: the
+ * fragment it already reads (the Jarvis spec, "Moving from a star"), each id
+ * encoded and the map's `tool:` prefix kept as written, or null for a kind the
+ * map does not show. Beside the registry so a new kind is one change here.
+ */
+export const NODE_KIND_MAP_FRAGMENT: { readonly [K in NodeKind]: ((place: MapPlace<K>) => string) | null } = {
+  tier: ({ id }) => `tier=${encodeURIComponent(id)}`,
+  cluster: ({ id }) => `cluster=${encodeURIComponent(id)}`,
+  tool: ({ id, cluster }) => `cluster=${encodeURIComponent(cluster)}&select=tool:${encodeURIComponent(id)}`,
+  need: ({ id }) => `select=${encodeURIComponent(id)}&lens=need&need=${encodeURIComponent(id)}`,
+  // A free note is not in the framework map.
+  note: null,
+};
+
 export const EDGE_KIND_REGISTRY: Readonly<Record<EdgeKind, KindEntry>> = {
   serves: { label: 'Serves', colourSlot: 'edge-1', shape: 'solid', hint: 'A tool serves a need: the Needs column.', drawOrder: 0, metrics: true, drawn: true },
   overlaps: { label: 'Overlaps', colourSlot: 'edge-2', shape: 'dashed', hint: 'Two tools share an overlap group.', drawOrder: 1, metrics: true, drawn: true },

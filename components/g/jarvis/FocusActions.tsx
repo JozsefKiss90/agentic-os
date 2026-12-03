@@ -5,7 +5,7 @@
 // not in the map, so it has no map link. Drawn by the focus panel's `actions`.
 import type { GraphNode } from '@/engine/schema/graph';
 import { GButton } from '../Controls';
-import { frameworkMapHref, type MapTarget } from './links';
+import { frameworkMapHref } from './links';
 
 export type FocusActionsProps = {
   node: GraphNode;
@@ -15,15 +15,11 @@ export type FocusActionsProps = {
   onOpenNote: (id: string) => void;
 };
 
-function mapTarget(node: GraphNode): MapTarget {
-  return node.kind === 'tool' ? { kind: 'tool', id: node.id, cluster: node.cluster } : { kind: node.kind, id: node.id };
-}
-
 export function FocusActions({ node, frameworkMapUrl, onOpenNote }: FocusActionsProps) {
-  const mapHref = frameworkMapHref(frameworkMapUrl, mapTarget(node));
+  const mapHref = frameworkMapHref(frameworkMapUrl, node);
   return (
     <div className="jv-focus-actions">
-      <GButton variant="sm" onClick={() => onOpenNote(node.id)}>
+      <GButton variant="sm" data-open-note onClick={() => onOpenNote(node.id)}>
         Open note
       </GButton>
       {mapHref !== null && (

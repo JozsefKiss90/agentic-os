@@ -5,7 +5,7 @@
 // in the address (page-state.ts); the graph comes from GET /api/graph
 // (use-graph.ts), and an opened note from the note route (NoteView.tsx), in
 // the centre in place of the section.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { GTabs } from '../Controls';
 import { GEmpty, GErrorLine } from '../States';
 import { FocusActions } from './FocusActions';
@@ -13,7 +13,7 @@ import { FocusPanel } from './FocusPanel';
 import { Galaxy } from './Galaxy';
 import { NOT_BUILT, Panel } from './Panel';
 import { NoteView } from './NoteView';
-import { SECTIONS, usePageState, writePageState } from './page-state';
+import { SECTIONS, pageAddress, usePageFragment, usePageState } from './page-state';
 import type { JarvisSettings } from './settings';
 import { useGraph } from './use-graph';
 
@@ -29,8 +29,22 @@ export function Workspace({ settings }: WorkspaceProps) {
   const { graph, error, reload } = useGraph();
   const [notFound, setNotFound] = useState<string | null>(null);
   const [noteNotFound, setNoteNotFound] = useState<string | null>(null);
-  // The heading a wikilink asked for, kept with its note: the address holds the note, not the heading.
-  const [heading, setHeading] = useState<{ note: string; heading: string } | null>(null);
+  // The heading an opened note is at is the address's fragment.
+  const fragment = usePageFragment();
+  const centreRef = useRef<HTMLDivElement>(null);
+  const openedNote = useRef<string | null>(null);
+
+  // When a note closes (the back link, the browser's back button), the keyboard
+  // goes back to "Open note", or else to the centre, never to the top of the page.
+  useEffect(() => {
+    const closed = openedNote.current !== null && state.note === null;
+    openedNote.current = state.note;
+    if (!closed) return;
+    const active = document.activeElement;
+    if (active !== null && active !== document.body && document.contains(active)) return;
+    const openButton = document.querySelector<HTMLElement>('[data-region="focus"] [data-open-note]');
+    (openButton ?? centreRef.current)?.focus();
+  }, [state.note]);
 
   // An unknown focus id is dropped from the address, and the panel says so.
   useEffect(() => {
@@ -52,8 +66,7 @@ export function Workspace({ settings }: WorkspaceProps) {
     (id: string, at: string | null = null) => {
       setNotFound(null);
       setNoteNotFound(null);
-      setHeading(at === null ? null : { note: id, heading: at });
-      change({ note: id, focus: id });
+      change({ note: id, focus: id }, 'push', at);
     },
     [change],
   );
@@ -62,12 +75,18 @@ export function Workspace({ settings }: WorkspaceProps) {
   const dropNote = useCallback(
     (id: string) => {
       setNoteNotFound(id);
-      change({ note: null }, 'replace');
+      change({ note: null }, 'replace', null);
     },
     [change],
   );
 
-  const noteHref = useCallback((id: string) => writePageState({ ...state, note: id, focus: id }) || '/', [state]);
+  // The note route matched the id without regard to case: the address takes the note's own id.
+  const canonicalNote = useCallback(
+    (id: string) => change({ note: id, ...(state.focus !== null && state.focus.toLowerCase() === id.toLowerCase() ? { focus: id } : {}) }, 'replace'),
+    [change, state.focus],
+  );
+
+  const noteHref = useCallback((id: string, at: string | null) => pageAddress({ ...state, note: id, focus: id }, at), [state]);
 
   const section = SECTIONS.find((s) => s.value === state.section) ?? SECTIONS[0];
 
@@ -76,14 +95,15 @@ export function Workspace({ settings }: WorkspaceProps) {
     centre = (
       <NoteView
         noteId={state.note}
-        heading={heading?.note === state.note ? heading.heading : null}
+        heading={fragment === '' ? null : fragment}
         obsidianVault={settings.obsidianVault}
-        backHref={writePageState({ ...state, note: null }) || '/'}
+        backHref={pageAddress({ ...state, note: null })}
         backLabel={`Back to ${section.label}`}
-        onBack={() => change({ note: null })}
+        onBack={() => change({ note: null }, 'push', null)}
         noteHref={noteHref}
         onOpenNote={openNote}
         onNotFound={dropNote}
+        onCanonicalId={canonicalNote}
       />
     );
   } else if (error !== null) centre = <GErrorLine onRetry={reload}>{`The graph could not be read: ${error}`}</GErrorLine>;
@@ -101,7 +121,7 @@ export function Workspace({ settings }: WorkspaceProps) {
             value={section.value}
             onChange={(value) => {
               setNoteNotFound(null);
-              change({ section: value as typeof section.value, note: null });
+              change({ section: value as typeof section.value, note: null }, 'push', null);
             }}
           />
         </Panel>
@@ -116,7 +136,7 @@ export function Workspace({ settings }: WorkspaceProps) {
         />
       </Panel>
       <Panel name="centre" region="centre" title="Centre">
-        <div id={CENTRE_PANEL} role="tabpanel" aria-label={section.label} className="jv-centre">
+        <div id={CENTRE_PANEL} ref={centreRef} tabIndex={-1} role="tabpanel" aria-label={section.label} className="jv-centre">
           <div role="status" className="jv-note-missing">
             {noteNotFound !== null && `The note "${noteNotFound}" was not found in the vault.`}
           </div>

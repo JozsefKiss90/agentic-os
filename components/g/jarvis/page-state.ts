@@ -36,6 +36,12 @@ type Param<T> = {
   write: (value: T) => string | null;
 };
 
+/** An id, or null when the address leaves the parameter out or empty. */
+const optionalId: Param<string | null> = {
+  read: (raw) => (raw === null || raw === '' ? null : raw),
+  write: (value) => value,
+};
+
 /** The query parameters of the page. Add a parameter here, and PageState follows. */
 const PARAMS = {
   section: {
@@ -43,15 +49,9 @@ const PARAMS = {
     write: (value) => (value === DEFAULT_SECTION ? null : value),
   } satisfies Param<Section>,
   /** A node id as the graph route gives it; whether it is in the graph is the page's to check. */
-  focus: {
-    read: (raw) => (raw === null || raw === '' ? null : raw),
-    write: (value) => value,
-  } satisfies Param<string | null>,
+  focus: optionalId,
   /** The id of the note open in the centre, in place of the section; whether the vault has it is the note view's to check. */
-  note: {
-    read: (raw) => (raw === null || raw === '' ? null : raw),
-    write: (value) => value,
-  } satisfies Param<string | null>,
+  note: optionalId,
 };
 
 type Params = typeof PARAMS;
@@ -80,15 +80,22 @@ export function writePageState(state: PageState, search = ''): string {
   return text === '' ? '' : `?${text}`;
 }
 
+/** The page's address for a state, from its root: `/` when every parameter is left out. */
+export function pageAddress(state: PageState, fragment: string | null = null): string {
+  return `${writePageState(state) || '/'}${fragment === null || fragment === '' ? '' : `#${encodeURIComponent(fragment)}`}`;
+}
+
 // The store is the address itself: a change is written to the history, and
 // every reader is told, on a change here and on the back and forward buttons.
 const CHANGED = 'jarvis:page-state';
 
 function subscribe(onChange: () => void): () => void {
   window.addEventListener('popstate', onChange);
+  window.addEventListener('hashchange', onChange);
   window.addEventListener(CHANGED, onChange);
   return () => {
     window.removeEventListener('popstate', onChange);
+    window.removeEventListener('hashchange', onChange);
     window.removeEventListener(CHANGED, onChange);
   };
 }
@@ -97,8 +104,13 @@ const currentSearch = (): string => window.location.search;
 // The server renders the page with no state; the client reads the address as it hydrates.
 const serverSearch = (): string => '';
 
-function go(search: string, mode: HistoryMode): void {
-  const url = `${window.location.pathname}${search}${window.location.hash}`;
+/**
+ * Writes the address. The fragment is kept unless one is given: a string sets
+ * it (the heading an opened note is at), null takes it away.
+ */
+function go(search: string, mode: HistoryMode, fragment?: string | null): void {
+  const hash = fragment === undefined ? window.location.hash : fragment === null || fragment === '' ? '' : `#${encodeURIComponent(fragment)}`;
+  const url = `${window.location.pathname}${search}${hash}`;
   if (mode === 'push') window.history.pushState(null, '', url);
   else window.history.replaceState(null, '', url);
   window.dispatchEvent(new Event(CHANGED));
@@ -109,7 +121,7 @@ function go(search: string, mode: HistoryMode): void {
  * parameters it changes; the rest are kept. Unknown values in the address are
  * corrected in place (replaced, not pushed) once the page is in the browser.
  */
-export function usePageState(): [PageState, (change: PageStateChange, mode?: HistoryMode) => void] {
+export function usePageState(): [PageState, (change: PageStateChange, mode?: HistoryMode, fragment?: string | null) => void] {
   const search = useSyncExternalStore(subscribe, currentSearch, serverSearch);
   const state = useMemo(() => readPageState(search), [search]);
 
@@ -118,13 +130,31 @@ export function usePageState(): [PageState, (change: PageStateChange, mode?: His
     if (canonical !== search) go(canonical, 'replace');
   }, [state, search]);
 
-  const change = useCallback((next: PageStateChange, mode: HistoryMode = 'push') => {
+  const change = useCallback((next: PageStateChange, mode: HistoryMode = 'push', fragment?: string | null) => {
     const now = readPageState(currentSearch());
     const merged = { ...now, ...next };
     const search = writePageState(merged, currentSearch());
-    if (search === currentSearch()) return;
-    go(search, mode);
+    const hashSame = fragment === undefined || currentFragment() === (fragment ?? '');
+    if (search === currentSearch() && hashSame) return;
+    go(search, mode, fragment);
   }, []);
 
   return [state, change];
+}
+
+/** The fragment as written, when it cannot be decoded. */
+function decoded(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
+const currentFragment = (): string => decoded(window.location.hash.slice(1));
+const serverFragment = (): string => '';
+
+/** The address's fragment, decoded: the heading an opened note is at, or '' for none. */
+export function usePageFragment(): string {
+  return useSyncExternalStore(subscribe, currentFragment, serverFragment);
 }

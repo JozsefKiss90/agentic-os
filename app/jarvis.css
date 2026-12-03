@@ -251,3 +251,7 @@ body {
   margin: 0 0 8px;
   line-height: 1.5;
 }
+.jv-centre:focus-visible {
+  outline: 2px solid var(--g-ring);
+  outline-offset: 2px;
+}

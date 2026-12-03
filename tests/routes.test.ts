@@ -161,6 +161,32 @@ describe('the note route', () => {
     expect(body.problems.map((problem: string) => `  tools/alpha.md: ${problem}`)).toEqual(lintLines);
   });
 
+  test('never answers raw HTML or a link the browser would run: Jarvis draws the html as it comes', async () => {
+    const { env, vaultDir } = makeGitVault();
+    writeNote(
+      vaultDir,
+      'notes/Hostile.md',
+      [
+        '---',
+        'type: note',
+        'title: Hostile',
+        '---',
+        '<script>alert(1)</script>',
+        '',
+        'Text <img src="x" onerror="alert(1)"> and <a href="javascript:alert(1)">a raw link</a>.',
+        '',
+        '[click](javascript:alert\\(1\\)) and [data](data:text/html,hi)',
+        '',
+      ].join('\n'),
+    );
+    serve(env);
+
+    const { status, body } = await note('Hostile');
+
+    expect(status).toBe(200);
+    expect(body.html).not.toMatch(/<script|<img|onerror|href="(javascript|data):/i);
+  });
+
   test('refuses a note whose frontmatter cannot be read', async () => {
     const { env, vaultDir } = makeGitVault();
     writeNote(vaultDir, 'notes/Loose.md', '# No frontmatter\n');

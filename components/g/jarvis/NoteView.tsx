@@ -24,19 +24,27 @@ export type NoteViewProps = {
   onBack: () => void;
   /** The address a wikilink stands for, so it is a real link: it can be reached by keyboard and opened in a new tab. */
   noteHref: (id: string, heading: string | null) => string;
-  /** A wikilink to another note was followed: open that note, at that heading, and focus it. */
+  /**
+   * A wikilink to another note was followed and the vault has that note: open
+   * it, at that heading, and focus it. The id is the note's own, as its file
+   * name spells it, whatever capitals the wikilink used.
+   */
   onOpenNote: (id: string, heading: string | null) => void;
-  /** The vault has no note with this id. */
+  /** The vault has no note with the id the page asked for. A wikilink to a missing note is reported here, not passed up. */
   onNotFound: (id: string) => void;
+  /** The note asked for has another id of its own (the route matched it without regard to case). */
+  onCanonicalId?: (id: string) => void;
 };
 
 type NoteAnswer = { path: string; type: string; frontmatter: Record<string, unknown>; html: string };
 
 type Loaded =
-  | { state: 'loading'; id: string }
-  | { state: 'note'; id: string; note: NoteAnswer }
-  | { state: 'invalid'; id: string; path: string; problems: string[] }
-  | { state: 'failed'; id: string; error: string };
+  | { state: 'loading' }
+  | { state: 'note'; note: NoteAnswer }
+  | { state: 'invalid'; path: string; problems: string[] }
+  | { state: 'failed'; error: string };
+
+type Answer = Exclude<Loaded, { state: 'loading' }> | 'not found';
 
 /** A frontmatter value as a partner reads it. */
 function shown(value: unknown): string {
@@ -59,37 +67,67 @@ function findHeading(body: HTMLElement, heading: string): HTMLElement | null {
   return null;
 }
 
-async function fetchNote(id: string, signal: AbortSignal): Promise<Loaded | 'not found'> {
+/** A click the page takes over: the main button with no key held, which would open a new tab or window. */
+function isPlainClick(event: MouseEvent): boolean {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+}
+
+/** A note's own id: its file name without `.md`, from the vault path the route answered. */
+function idOfPath(path: string): string {
+  return (path.split('/').pop() ?? path).replace(/\.md$/, '');
+}
+
+function answerId(answer: Answer): string | null {
+  if (answer === 'not found' || answer.state === 'failed') return null;
+  return idOfPath(answer.state === 'note' ? answer.note.path : answer.path);
+}
+
+async function fetchNote(id: string, signal?: AbortSignal): Promise<Answer> {
   const response = await fetch(`/api/notes/${encodeURIComponent(id)}`, { signal, cache: 'no-store' });
   if (response.status === 404) return 'not found';
   const body = (await response.json()) as Partial<NoteAnswer> & { error?: string; path?: string; problems?: string[] };
-  if (response.status === 422) return { state: 'invalid', id, path: body.path ?? '', problems: body.problems ?? [] };
-  if (!response.ok) return { state: 'failed', id, error: body.error ?? `The note route answered ${response.status}.` };
-  return { state: 'note', id, note: body as NoteAnswer };
+  if (response.status === 422) return { state: 'invalid', path: body.path ?? '', problems: body.problems ?? [] };
+  if (!response.ok) return { state: 'failed', error: body.error ?? `The note route answered ${response.status}.` };
+  return { state: 'note', note: body as NoteAnswer };
 }
 
-export function NoteView({ noteId, heading = null, obsidianVault, backHref, backLabel, onBack, noteHref, onOpenNote, onNotFound }: NoteViewProps) {
-  const [loaded, setLoaded] = useState<Loaded>({ state: 'loading', id: noteId });
+export function NoteView({ noteId, heading = null, obsidianVault, backHref, backLabel, onBack, noteHref, onOpenNote, onNotFound, onCanonicalId }: NoteViewProps) {
+  const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
+  const [missingLink, setMissingLink] = useState<string | null>(null);
   const body = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const firstNote = useRef(true);
+  // A wikilink's note is fetched before it is opened, to know it exists and its
+  // own id; the answer is kept so opening it does not fetch it again.
+  const fetched = useRef(new Map<string, Answer>());
   // The callbacks are read through a ref so a page that passes new closures on
   // every render does not refetch the note.
-  const callbacks = useRef({ onNotFound, noteHref });
-  callbacks.current = { onNotFound, noteHref };
+  const callbacks = useRef({ onNotFound, noteHref, onCanonicalId });
+  callbacks.current = { onNotFound, noteHref, onCanonicalId };
 
   useEffect(() => {
     const abort = new AbortController();
-    setLoaded({ state: 'loading', id: noteId });
-    fetchNote(noteId, abort.signal).then(
-      (result) => {
-        if (result === 'not found') callbacks.current.onNotFound(noteId);
-        else setLoaded(result);
-      },
-      (error: unknown) => {
-        if (!abort.signal.aborted) setLoaded({ state: 'failed', id: noteId, error: (error as Error).message });
-      },
-    );
+    const settle = (answer: Answer) => {
+      // A late answer for a note no longer asked for changes nothing.
+      if (abort.signal.aborted) return;
+      if (answer === 'not found') {
+        callbacks.current.onNotFound(noteId);
+        return;
+      }
+      setLoaded(answer);
+      const own = answerId(answer);
+      if (own !== null && own !== noteId) callbacks.current.onCanonicalId?.(own);
+    };
+    setMissingLink(null);
+    const known = fetched.current.get(noteId);
+    fetched.current.delete(noteId);
+    if (known !== undefined) settle(known);
+    else {
+      setLoaded({ state: 'loading' });
+      fetchNote(noteId, abort.signal).then(settle, (error: unknown) => {
+        if (!abort.signal.aborted) setLoaded({ state: 'failed', error: (error as Error).message });
+      });
+    }
     return () => abort.abort();
   }, [noteId]);
 
@@ -119,15 +157,35 @@ export function NoteView({ noteId, heading = null, obsidianVault, backHref, back
     firstNote.current = false;
   }, [html, heading, noteId, scrollTo]);
 
+  // A wikilink to another note opens it only once the vault is known to have
+  // it, by its own id; a missing one is reported here and the partner stays on
+  // the note being read.
+  const follow = async (target: string, linkHeading: string | null) => {
+    setMissingLink(null);
+    let answer: Answer;
+    try {
+      answer = await fetchNote(target);
+    } catch {
+      answer = { state: 'failed', error: 'the note route did not answer' };
+    }
+    if (answer === 'not found') {
+      setMissingLink(target);
+      return;
+    }
+    const own = answerId(answer) ?? target;
+    fetched.current.set(own, answer);
+    onOpenNote(own, linkHeading);
+  };
+
   const onBodyClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!isPlainClick(event)) return;
     const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[data-wikilink-target]');
     if (link === null) return;
     event.preventDefault();
     const target = link.dataset.wikilinkTarget ?? '';
     const linkHeading = link.dataset.wikilinkHeading ?? null;
     if (target === '' || target === noteId) scrollTo(linkHeading);
-    else onOpenNote(target, linkHeading);
+    else void follow(target, linkHeading);
   };
 
   const path = loaded.state === 'note' ? loaded.note.path : loaded.state === 'invalid' ? loaded.path : null;
@@ -136,7 +194,7 @@ export function NoteView({ noteId, heading = null, obsidianVault, backHref, back
       <a
         href={backHref}
         onClick={(event) => {
-          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          if (!isPlainClick(event)) return;
           event.preventDefault();
           onBack();
         }}
@@ -145,6 +203,11 @@ export function NoteView({ noteId, heading = null, obsidianVault, backHref, back
       </a>
       {path !== null && path !== '' && <a href={obsidianHref(obsidianVault, path)}>Open in Obsidian</a>}
     </div>
+  );
+  const linkMessage = (
+    <p role="status" className="jv-note-missing">
+      {missingLink !== null && `The note "${missingLink}" was not found in the vault.`}
+    </p>
   );
 
   let content: ReactNode;
@@ -175,7 +238,7 @@ export function NoteView({ noteId, heading = null, obsidianVault, backHref, back
         <section aria-label="Frontmatter" className="jarvis-note-frontmatter">
           <GKeyValue items={items} />
         </section>
-        {/* The Markdown Engine's HTML: the translate functions write it from the vault's closed feature list. */}
+        {/* Safe to draw as it comes: the Markdown Engine's translate pipeline renders no raw HTML and gives a link an address only for http, https, mailto or a place in the vault (engine/translate/pipeline.ts; pinned in tests/routes.test.ts). */}
         <div ref={body} className="jarvis-note-body" onClick={onBodyClick} dangerouslySetInnerHTML={{ __html: loaded.note.html }} />
       </div>
     );
@@ -184,6 +247,7 @@ export function NoteView({ noteId, heading = null, obsidianVault, backHref, back
   return (
     <article className="jarvis-note" aria-label={`Note ${path ?? noteId}`} aria-busy={loaded.state === 'loading' || undefined}>
       {header}
+      {linkMessage}
       {content}
     </article>
   );

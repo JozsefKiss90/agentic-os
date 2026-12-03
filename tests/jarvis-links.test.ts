@@ -38,6 +38,11 @@ describe('Show in framework map', () => {
     expect(frameworkMapHref(MAP, { kind: 'note', id: 'Reading' })).toBeNull();
   });
 
+  test('encodes each id, keeping the map\'s `tool:` prefix as written', () => {
+    expect(frameworkMapHref(MAP, { kind: 'tool', id: 'a&b', cluster: '4 A' })).toBe(`${MAP}#cluster=4%20A&select=tool:a%26b`);
+    expect(frameworkMapHref(MAP, { kind: 'need', id: 'N#1' })).toBe(`${MAP}#select=N%231&lens=need&need=N%231`);
+  });
+
   test('a fragment already on the address is replaced, not appended to', () => {
     expect(frameworkMapHref(`${MAP}#stack=on`, { kind: 'tier', id: 'T0' })).toBe(`${MAP}#tier=T0`);
   });

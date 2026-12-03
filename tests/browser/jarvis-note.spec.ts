@@ -7,11 +7,17 @@
 // focusable kind. Against the fixture vault and the fixture settings
 // (tests/browser/fixture-notes.ts).
 import { expect, test, type Page } from '@playwright/test';
-import { BROKEN_LINT_LINES, FAR_HEADING, FIXTURE_SETTINGS } from './fixture-notes';
+import { removeTempDirs } from '../fixture-roadmap';
+import { FAR_HEADING, FIXTURE_SETTINGS, GUIDE_HEADING, HAND_WRITTEN_HEADING, lintLinesFor } from './fixture-notes';
 import { auditWithAlfa, expectKeyboardReachesEverything, field, focusPanel, galaxy, node } from './jarvis';
 
 function centre(page: Page) {
   return page.getByRole('region', { name: 'Centre', exact: true });
+}
+
+/** The centre's message that a note was not found. */
+function notFoundMessage(page: Page) {
+  return centre(page).getByRole('status').filter({ hasText: 'not found' });
 }
 
 function note(page: Page) {
@@ -66,7 +72,10 @@ test('a note that fails its schema says what is wrong as lint words it, and draw
   await page.goto('/?note=Broken');
 
   const alert = centre(page).getByRole('alert');
-  for (const line of BROKEN_LINT_LINES) await expect(alert).toContainText(line);
+  const lines = lintLinesFor('notes/Broken.md');
+  removeTempDirs();
+  expect(lines.length).toBeGreaterThan(0);
+  await expect(alert.getByRole('listitem')).toHaveText(lines);
   await expect(note(page).locator('dl')).toHaveCount(0);
   await expect(note(page).getByRole('heading', { name: 'Broken', exact: true })).toHaveCount(0);
 });
@@ -74,19 +83,62 @@ test('a note that fails its schema says what is wrong as lint words it, and draw
 test('an unknown note id is dropped from the address with a "not found" message', async ({ page }) => {
   await page.goto('/?note=Nope');
 
-  await expect(centre(page).getByRole('status')).toContainText('not found');
-  await expect(centre(page).getByRole('status')).toContainText('Nope');
+  await expect(notFoundMessage(page)).toContainText('Nope');
   await expect(note(page)).toHaveCount(0);
   await expect(page).not.toHaveURL(/note=/);
 });
 
-test('a wikilink to a note the vault lacks says it was not found', async ({ page }) => {
-  await page.goto('/?note=Reading');
+test('a wikilink to a note the vault lacks says so and keeps the note being read', async ({ page }) => {
+  await page.goto('/?note=Reading&focus=Reading');
+  await expect(frontmatter(page, 'title')).toHaveText('Reading list');
 
   await note(page).getByRole('link', { name: 'Nowhere', exact: true }).click();
 
-  await expect(centre(page).getByRole('status')).toContainText('Nowhere');
-  await expect(page).not.toHaveURL(/note=/);
+  await expect(notFoundMessage(page)).toContainText('Nowhere');
+  await expect(frontmatter(page, 'title')).toHaveText('Reading list');
+  await expect(page).toHaveURL(/[?&]note=Reading(&|$)/);
+  await expect(page).toHaveURL(/[?&]focus=Reading(&|$)/);
+});
+
+test('a wikilink written in other capitals opens and focuses the note by its own id', async ({ page }) => {
+  await page.goto('/?note=Reading');
+
+  await note(page).getByRole('link', { name: 'the shouted alpha' }).click();
+
+  await expect(frontmatter(page, 'id')).toHaveText('alpha');
+  await expect(page).toHaveURL(/[?&]note=alpha(&|$)/);
+  await expect(page).toHaveURL(/[?&]focus=alpha(&|$)/);
+  await expect(field(page, 'Id')).toHaveText('alpha');
+});
+
+test('a link to a heading of another note opens that note at the heading, and its address keeps the heading', async ({ page }) => {
+  await page.goto('/?note=Reading');
+  const link = note(page).getByRole('link', { name: new RegExp(GUIDE_HEADING) });
+  await expect(link).toHaveAttribute('href', new RegExp(`note=Guide.*#${encodeURIComponent(GUIDE_HEADING)}$`));
+
+  await link.click();
+
+  const heading = note(page).getByRole('heading', { name: GUIDE_HEADING, exact: true });
+  await expect(heading).toBeInViewport();
+  await expect(page).toHaveURL(new RegExp(`#${encodeURIComponent(GUIDE_HEADING)}$`));
+
+  // A reload keeps the heading.
+  await page.reload();
+  await expect(heading).toBeInViewport();
+});
+
+test('the hand-written part of a note is drawn after its generated block', async ({ page }) => {
+  await page.goto('/?note=delta');
+  const generated = note(page).getByRole('heading', { name: 'Delta', exact: true });
+  const handWritten = note(page).getByRole('heading', { name: HAND_WRITTEN_HEADING, exact: true });
+  await expect(handWritten).toBeAttached();
+
+  const after = await generated.evaluate(
+    (first, second) => Boolean(first.compareDocumentPosition(second as Node) & Node.DOCUMENT_POSITION_FOLLOWING),
+    await handWritten.elementHandle(),
+  );
+  expect(after).toBe(true);
+  await expect(note(page).getByText('Written by a partner, below the block.')).toBeVisible();
 });
 
 test('the back link above the note returns to the section', async ({ page }) => {
@@ -241,6 +293,21 @@ test('from the keyboard: a star, "Open note", a wikilink, and the back link', as
   await tabTo(page, 'Back to Network', 10, 'Shift+Tab');
   await page.keyboard.press('Enter');
   await expect(galaxy(page)).toBeVisible();
+
+  // The keyboard is not dropped to the top of the page: it is back on "Open note".
+  await expect(focusPanel(page).getByRole('button', { name: 'Open note' })).toBeFocused();
+});
+
+test('after the browser\'s back button closes the note, the keyboard is in the centre or on "Open note", not lost', async ({ page }) => {
+  await page.goto('/?focus=alpha');
+  await focusPanel(page).getByRole('button', { name: 'Open note' }).click();
+  await expect(frontmatter(page, 'id')).toHaveText('alpha');
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+  await page.goBack();
+
+  await expect(note(page)).toHaveCount(0);
+  expect(await page.evaluate(() => document.activeElement !== document.body && document.activeElement !== null)).toBe(true);
 });
 
 test('Siteimprove Alfa passes with a node focused and its actions shown', async ({ page }) => {

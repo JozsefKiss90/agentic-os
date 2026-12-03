@@ -3,8 +3,10 @@
 // an environment variable that overrides it. They are read on the server, when
 // the page is served (app/page.tsx is rendered per
 // request), and handed to the client components as props, so a change takes
-// effect on restart without a rebuild. Never import this from a client
-// component: there the environment is empty and the defaults would be used.
+// effect on restart without a rebuild. Server-only: in the browser the
+// environment is empty and the defaults would be used silently, so reading
+// them there throws. (The `server-only` package is not installed, so the guard
+// is a runtime check.)
 
 /** Obsidian names a vault after its folder: the repo's vault is `vault/`. */
 const DEFAULT_OBSIDIAN_VAULT = 'vault';
@@ -27,6 +29,7 @@ function setting(env: Readonly<Record<string, string | undefined>>, name: string
 }
 
 export function jarvisSettings(env: Readonly<Record<string, string | undefined>> = process.env): JarvisSettings {
+  if (typeof window !== 'undefined') throw new Error("Jarvis's settings are read on the server; pass them to client components as props.");
   return {
     obsidianVault: setting(env, OBSIDIAN_VAULT_ENV, DEFAULT_OBSIDIAN_VAULT),
     frameworkMapUrl: setting(env, FRAMEWORK_MAP_URL_ENV, DEFAULT_FRAMEWORK_MAP_URL),

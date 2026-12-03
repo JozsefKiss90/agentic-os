@@ -1,11 +1,11 @@
 // The two vaults the browser checks serve: the fixture vault, with a tool
-// implemented, one retired and three free notes (one failing its schema), and the day-one vault generated
+// implemented, one retired and four free notes (one failing its schema), and the day-one vault generated
 // from the same matrix, where every tool is catalogued and every need
 // uncovered. Each is built in a temp folder; the caller removes it.
 import { runCli } from '@/engine/cli';
 import { makeGitVault } from '../fixture-git-vault';
 import { CLUSTERS, NEEDS, makeRepo, readNote, row, writeNote, type FixtureMatrix } from '../fixture-vault';
-import { FIXTURE_NOTES, FIXTURE_SETTINGS } from './fixture-notes';
+import { FIXTURE_SETTINGS, addFixtureNotes } from './fixture-notes';
 
 export const FIXTURES = ['vault', 'day-one'] as const;
 export type FixtureName = (typeof FIXTURES)[number];
@@ -50,7 +50,7 @@ export function buildFixture(name: FixtureName): Record<string, string> {
   writeNote(vaultDir, 'notes/Idea.md', IDEA);
   // A hand link outside alpha's generated block, so the free note is linked both ways.
   writeNote(vaultDir, 'tools/alpha.md', readNote(vaultDir, 'tools/alpha.md').replace('# Alpha', '# Alpha\n\nSee [[Idea]].'));
-  // The opened note's checks: wikilinks to a tool, to a heading and to a missing note, and a note that fails its schema.
-  for (const [relative, text] of Object.entries(FIXTURE_NOTES)) writeNote(vaultDir, relative, text);
+  // The opened note's checks (tests/browser/fixture-notes.ts).
+  addFixtureNotes(vaultDir);
   return { ...env, ...FIXTURE_SETTINGS };
 }
