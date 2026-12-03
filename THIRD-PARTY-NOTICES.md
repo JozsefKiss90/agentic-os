@@ -9,6 +9,7 @@ Jarvis's component kit is copied from FounderOS (https://github.com/Bennettxai/F
 - `components/g/*`: the G kit (41 files)
 - `components/g/jarvis/useSvgCamera.ts`: the SVG camera, copied from `components/useSvgCamera.ts`
 - `components/g/jarvis/galaxy-layout.ts` and `components/g/jarvis/Galaxy.tsx`: the Knowledge Visualizer's radial layout and hop walk (`lib/knowledge-views.ts`) and canvas (`components/knowledge/KnowledgeCanvas.tsx`), adapted to Jarvis's graph; each says what changed in its header
+- the brain observatory, from the gbrain connector: `engine/read/brain-store.ts` (adapted from `lib/connectors/gbrain.ts`, the markdown reader only), `engine/brain/brain-graph.ts` (copied from `lib/brain-graph.ts`, the page parsing and chunking only), `engine/brain/radial.ts` (adapted from `lib/gbrain-observatory.ts`, with the two demo-mode helpers replaced), and `components/g/jarvis/brain-ring.ts` and `components/g/jarvis/BrainRadial.tsx` (adapted from `components/GBrainRadial.tsx`, the ring only); each says what changed in its header
 - `components/ui/Toast.tsx`, `components/ui/use-dialog.ts`
 - `lib/appearance.ts`, `lib/brand.ts`, `lib/chart-geometry.ts`, `lib/chart-sync.ts`, `lib/delta.ts`, `lib/escape-stack.ts`, `lib/format-number.ts`, `lib/g-ready.ts`, `lib/l-ready.ts`, `lib/theme.ts`, `lib/timeline-place.ts`, `lib/use-melt.ts`, `lib/use-palette.ts`, `lib/use-ui-style.ts`
 - `app/g-kit.css` and `app/g-kit-base.css`: the parts of FounderOS's `app/globals.css` the kit needs

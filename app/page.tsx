@@ -6,6 +6,7 @@
 // empty and labelled: the lower row's Usage, Skills catalogue and Brain
 // observatory, until the tickets that fill them.
 import { GPage } from '@/components/g/Frame';
+import { BrainPanel } from '@/components/g/jarvis/BrainPanel';
 import { FindingsPanel } from '@/components/g/jarvis/FindingsPanel';
 import { Panel } from '@/components/g/jarvis/Panel';
 import { jarvisSettings } from '@/components/g/jarvis/settings';
@@ -35,7 +36,9 @@ export default function JarvisPage() {
         <div className="jarvis-lower" data-region="lower">
           <Panel name="usage" region="usage" title="Usage" />
           <Panel name="skills" region="skills" title="Skills catalogue" />
-          <Panel name="brain" region="brain" title="Brain observatory" />
+          <Panel name="brain" region="brain" title="Brain observatory">
+            <BrainPanel />
+          </Panel>
         </div>
         <Panel name="tiers" region="tiers" title="Tiers">
           <TierCards />

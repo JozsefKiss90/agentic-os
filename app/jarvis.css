@@ -607,3 +607,89 @@ body {
 .jv-ranking .g-th-sort {
   min-height: 24px;
 }
+
+/* Brain observatory (ticket 36): the radial of the brain store in the lower
+   row, a line of totals above it, the folders beside it, then what was
+   picked and where the store is read from. The lower row is short, so the
+   contents scroll inside the panel. Colours are the kit's slots; the design
+   direction (ticket 37) sets the final look. */
+.jv-brain {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+.jv-brain:focus-visible {
+  outline: 2px solid var(--g-ring);
+  outline-offset: 2px;
+}
+.jv-brain-summary,
+.jv-brain-store {
+  margin: 0;
+  color: var(--g-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.jv-brain-store {
+  overflow-wrap: anywhere;
+}
+.jv-brain-radial {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.jv-brain-ring-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.jv-brain-ring-row > svg {
+  flex: none;
+  width: 140px;
+  height: 140px;
+}
+.jv-brain-core {
+  fill: var(--g-ink);
+  font-size: 48px;
+}
+.jv-brain-stop {
+  cursor: pointer;
+}
+/* Keyboard focus on a pearl: the kit's ring, as on the galaxy's nodes. */
+.jv-brain-stop:focus {
+  outline: 2px solid var(--g-ring);
+  outline-offset: 2px;
+}
+.jv-brain-picked p {
+  margin: 0;
+  color: var(--g-ink);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.jv-brain-picked .jv-brain-excerpt {
+  color: var(--g-muted);
+}
+.jv-brain-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--g-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.jv-brain-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.jv-brain-legend svg {
+  flex: none;
+}

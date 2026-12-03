@@ -1,10 +1,13 @@
 // The two vaults the browser checks serve: the fixture vault, with a tool
 // implemented, one retired (three moves over three months) and four free notes (one failing its schema), and the day-one vault generated
 // from the same matrix, where every tool is catalogued and every need
-// uncovered. Each is built in a temp folder; the caller removes it.
+// uncovered. Each is built in a temp folder; the caller removes it. The
+// fixture vault's server also reads a fixture brain store (fixture-brain.ts);
+// the day-one server sets none.
 import { runCli } from '@/engine/cli';
 import { makeGitVault } from '../fixture-git-vault';
 import { CLUSTERS, NEEDS, makeRepo, readNote, row, writeNote, type FixtureMatrix } from '../fixture-vault';
+import { makeBrainStore } from './fixture-brain';
 import { FIXTURE_SETTINGS, addFixtureNotes } from './fixture-notes';
 
 export const FIXTURES = ['vault', 'day-one'] as const;
@@ -41,7 +44,8 @@ export function buildFixture(name: FixtureName): Record<string, string> {
   if (name === 'day-one') {
     const { env } = makeRepo(MATRIX);
     run(env, 'generate');
-    return env;
+    // No brain store: the observatory says it is not configured, whatever the shell running the checks sets.
+    return { ...env, AGENTIC_OS_BRAIN_STORE: '' };
   }
   const { env, vaultDir } = makeGitVault(MATRIX);
   // beta's promotion is dated two months back, so the Timeline has moves in two months (October and December)
@@ -55,5 +59,5 @@ export function buildFixture(name: FixtureName): Record<string, string> {
   writeNote(vaultDir, 'tools/alpha.md', readNote(vaultDir, 'tools/alpha.md').replace('# Alpha', '# Alpha\n\nSee [[Idea]].'));
   // The opened note's checks (tests/browser/fixture-notes.ts).
   addFixtureNotes(vaultDir);
-  return { ...env, ...FIXTURE_SETTINGS };
+  return { ...env, ...FIXTURE_SETTINGS, AGENTIC_OS_BRAIN_STORE: makeBrainStore() };
 }
