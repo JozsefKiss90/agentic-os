@@ -30,6 +30,7 @@ const COPIED = [
   ...COPIED_INTO_JARVIS,
   ...filesIn('components/ui'),
   ...filesIn('lib'),
+  'engine/routes/usage.ts',
   'app/g-kit.css',
   'app/g-kit-base.css',
   'tailwind.config.ts',

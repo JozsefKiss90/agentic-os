@@ -1,8 +1,13 @@
 // The two vaults the browser checks serve: the fixture vault, with a tool
 // implemented, one retired (three moves over three months) and four free notes (one failing its schema), and the day-one vault generated
 // from the same matrix, where every tool is catalogued and every need
-// uncovered. Each is built in a temp folder; the caller removes it.
+// uncovered. Each is built in a temp folder; the caller removes it. The
+// fixture vault also serves fixture agent transcripts to the Usage panel; day
+// one points it at folders that do not exist.
+import path from 'node:path';
 import { runCli } from '@/engine/cli';
+import { makeTempDir } from '../fixture-roadmap';
+import { writeUsageFixture } from '../fixture-usage';
 import { makeGitVault } from '../fixture-git-vault';
 import { CLUSTERS, NEEDS, makeRepo, readNote, row, writeNote, type FixtureMatrix } from '../fixture-vault';
 import { FIXTURE_SETTINGS, addFixtureNotes } from './fixture-notes';
@@ -36,12 +41,32 @@ function run(env: Record<string, string>, ...argv: string[]): void {
   if (result.exitCode !== 0) throw new Error(`${argv[0]} failed in the fixture: ${result.stderr}`);
 }
 
+/** The machine name the Usage panel shows on both fixtures. */
+export const USAGE_MACHINE = 'fixture-machine';
+
+/**
+ * The Usage route's sources: the fixture transcripts (tests/fixture-usage.ts)
+ * with the fixture vault, and folders that do not exist on day one, so the
+ * panel is checked with its source missing. Ollama is asked on a closed
+ * loopback port, so it never answers and no real one is reached.
+ */
+function usageEnv(name: FixtureName): Record<string, string> {
+  const root = makeTempDir('usage-browser');
+  const sources = name === 'vault' ? writeUsageFixture(root) : { claudeDir: path.join(root, 'no-claude'), codexDir: path.join(root, 'no-codex') };
+  return {
+    AGENTIC_OS_CLAUDE_PROJECTS_DIR: sources.claudeDir,
+    AGENTIC_OS_CODEX_SESSIONS_DIR: sources.codexDir,
+    AGENTIC_OS_OLLAMA_URL: 'http://127.0.0.1:9',
+    AGENTIC_OS_USAGE_MACHINE: USAGE_MACHINE,
+  };
+}
+
 /** The environment that points the engine at the named fixture, built in a temp folder. */
 export function buildFixture(name: FixtureName): Record<string, string> {
   if (name === 'day-one') {
     const { env } = makeRepo(MATRIX);
     run(env, 'generate');
-    return env;
+    return { ...env, ...usageEnv(name) };
   }
   const { env, vaultDir } = makeGitVault(MATRIX);
   // beta's promotion is dated two months back, so the Timeline has moves in two months (October and December)
@@ -55,5 +80,5 @@ export function buildFixture(name: FixtureName): Record<string, string> {
   writeNote(vaultDir, 'tools/alpha.md', readNote(vaultDir, 'tools/alpha.md').replace('# Alpha', '# Alpha\n\nSee [[Idea]].'));
   // The opened note's checks (tests/browser/fixture-notes.ts).
   addFixtureNotes(vaultDir);
-  return { ...env, ...FIXTURE_SETTINGS };
+  return { ...env, ...FIXTURE_SETTINGS, ...usageEnv(name) };
 }

@@ -11,6 +11,8 @@ Jarvis's component kit is copied from FounderOS (https://github.com/Bennettxai/F
 - `components/g/jarvis/galaxy-layout.ts` and `components/g/jarvis/Galaxy.tsx`: the Knowledge Visualizer's radial layout and hop walk (`lib/knowledge-views.ts`) and canvas (`components/knowledge/KnowledgeCanvas.tsx`), adapted to Jarvis's graph; each says what changed in its header
 - `components/ui/Toast.tsx`, `components/ui/use-dialog.ts`
 - `lib/appearance.ts`, `lib/brand.ts`, `lib/chart-geometry.ts`, `lib/chart-sync.ts`, `lib/delta.ts`, `lib/escape-stack.ts`, `lib/format-number.ts`, `lib/g-ready.ts`, `lib/l-ready.ts`, `lib/theme.ts`, `lib/timeline-place.ts`, `lib/use-melt.ts`, `lib/use-palette.ts`, `lib/use-ui-style.ts`
+- `lib/usage.ts`: Usage's line parsers, incremental reader and summary, adapted from `lib/usage.ts` (the lane rules rewritten for this machine; its header says what changed)
+- `engine/routes/usage.ts`: the Usage route's answer, rewritten from `lib/usage-payload.ts` without the database, the push route, auth or sample data
 - `app/g-kit.css` and `app/g-kit-base.css`: the parts of FounderOS's `app/globals.css` the kit needs
 - `tailwind.config.ts`, with `content` set to this repo's tree
 
