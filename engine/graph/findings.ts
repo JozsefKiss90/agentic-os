@@ -2,7 +2,7 @@
 // graph. One finding per rule that holds, with its targets; a rule that does
 // not hold gives none. They are apart from lint, which says where the vault
 // disagrees with the matrix, and none of them asks a partner to write a note.
-import { compareText } from '../core/order';
+import { compareText, pairKey } from '../core/order';
 import {
   type GraphEdge,
   type GraphNode,
@@ -15,6 +15,9 @@ import {
 import { GRAPH_SETTINGS } from './settings';
 
 type Target = StackFinding['targets'][number];
+
+/** A `similar` pair with the terms its sentences share, strongest first. */
+export type SimilarWithTerms = { edge: SimilarEdge; shared: string[] };
 
 /** Each rule's severity and fix, as the spec's table gives them. */
 const RULES: Readonly<Record<StackFindingRule, Pick<StackFinding, 'severity' | 'fixedBy' | 'fix'>>> = {
@@ -29,9 +32,14 @@ const RULES: Readonly<Record<StackFindingRule, Pick<StackFinding, 'severity' | '
   'possible-overlap': { severity: 'low', fixedBy: ['matrix'], fix: 'Give the pair an overlap group in the matrix, if they do the same job.' },
 };
 
-/** A number as a partner reads it: whole when it is whole, else to two places. */
-function shown(value: number): string {
-  return String(Math.round(value * 100) / 100);
+/**
+ * A number in evidence text, rounded down to two places (whole when it is
+ * whole), so it never reads as more than it is: a similarity just above the
+ * possible-overlap cut-off of 0.62 reads 0.62, never 0.63.
+ */
+function twoPlacesDown(value: number): string {
+  // The nudge keeps a float such as 0.29 * 100 = 28.999... from reading 0.28.
+  return String(Math.floor(value * 100 + 1e-9) / 100);
 }
 
 /** Needs no implemented tool serves, and needs exactly one implemented tool serves; each in id order. */
@@ -73,16 +81,16 @@ function bridgeTargets(nodes: readonly GraphNode[]): Target[] {
     .filter((node) => node.articulation)
     .sort((a, b) => b.betweenness - a.betweenness || compareText(a.id, b.id))
     .slice(0, GRAPH_SETTINGS.bridges)
-    .map((node) => ({ ids: [node.id], evidence: `betweenness ${shown(node.betweenness)}` }));
+    .map((node) => ({ ids: [node.id], evidence: `betweenness ${twoPlacesDown(node.betweenness)}` }));
 }
 
 /** The `similar` pairs above the threshold whose tools share no overlap group, strongest first. */
-function overlapTargets(edges: readonly GraphEdge[], similar: readonly { edge: SimilarEdge; shared: string[] }[]): Target[] {
+function overlapTargets(edges: readonly GraphEdge[], similar: readonly SimilarWithTerms[]): Target[] {
   const grouped = new Set<string>();
-  for (const edge of edges) if (edge.kind === 'overlaps') grouped.add([edge.from, edge.to].sort(compareText).join('\0'));
+  for (const edge of edges) if (edge.kind === 'overlaps') grouped.add(pairKey(edge.from, edge.to));
   return similar
-    .filter(({ edge }) => edge.weight > GRAPH_SETTINGS.possibleOverlapAbove && !grouped.has([edge.from, edge.to].join('\0')))
-    .map(({ edge, shared }) => ({ ids: [edge.from, edge.to], evidence: `similarity ${edge.weight.toFixed(2)}: ${shared.join(', ')}` }));
+    .filter(({ edge }) => edge.weight > GRAPH_SETTINGS.possibleOverlapAbove && !grouped.has(pairKey(edge.from, edge.to)))
+    .map(({ edge, shared }) => ({ ids: [edge.from, edge.to], evidence: `similarity ${twoPlacesDown(edge.weight)}: ${shared.join(', ')}` }));
 }
 
 /**
@@ -94,7 +102,7 @@ function overlapTargets(edges: readonly GraphEdge[], similar: readonly { edge: S
 export function stackFindings(
   nodes: readonly GraphNode[],
   edges: readonly GraphEdge[],
-  similar: readonly { edge: SimilarEdge; shared: string[] }[],
+  similar: readonly SimilarWithTerms[],
 ): StackFinding[] {
   const implemented = new Set(nodes.filter((node) => node.kind === 'tool' && node.status === 'implemented').map((node) => node.id));
   const needs = needTargets(nodes, edges, implemented);

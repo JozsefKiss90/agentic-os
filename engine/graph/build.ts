@@ -1,7 +1,7 @@
 // The Knowledge Visualizer's graph, built in memory from the matrix snapshot and
 // the vault as the read module gives them. It reads no database and no file
 // times: a tool's days come from the `moved_on` its note holds.
-import { compareText, zeroCounts } from '../core/order';
+import { compareText, pairKey, zeroCounts } from '../core/order';
 import {
   type Matrix,
   type TypedNoteFile,
@@ -18,14 +18,13 @@ import {
   type GraphNode,
   type KnowledgeGraph,
   type Relation,
-  type SimilarEdge,
 } from '../schema/graph';
 import type { FreeNote } from '../schema/free-note';
 import { derivedPresence } from '../schema/presence';
 import type { ToolNote } from '../schema/tool-note';
 import { readWikilinks } from '../translate';
-import { stackFindings } from './findings';
-import { graphMetrics } from './metrics';
+import { type SimilarWithTerms, stackFindings } from './findings';
+import { ZERO_METRICS, graphMetrics } from './metrics';
 import { EDGE_KIND_REGISTRY, NODE_KIND_REGISTRY } from './registry';
 import { GRAPH_SETTINGS } from './settings';
 import { similarPairs } from './similarity';
@@ -213,7 +212,7 @@ function pairCounts(): { add(x: string, y: string, counts: Partial<Relation['cou
   return {
     add(x, y, counts) {
       const [a, b] = [x, y].sort(compareText) as [string, string];
-      const key = `${a}\0${b}`;
+      const key = pairKey(a, b);
       let relation = pairs.get(key);
       if (relation === undefined) {
         relation = { a, b, counts: zeroCounts(CROSS_REFERENCE_KINDS) };
@@ -254,11 +253,11 @@ function tierRelations(clusterRelations: Relation[], tierOf: (cluster: string) =
 function withMetrics(nodes: readonly PlainNode[], edges: readonly GraphEdge[]): GraphNode[] {
   const counted = nodes.filter((node) => NODE_KIND_REGISTRY[node.kind].metrics).map((node) => node.id);
   const metrics = graphMetrics(counted, edges.filter((edge) => EDGE_KIND_REGISTRY[edge.kind].metrics));
-  return nodes.map((node) => ({ ...node, ...(metrics.get(node.id) ?? { authority: 0, betweenness: 0, articulation: false }) }) as GraphNode);
+  return nodes.map((node): GraphNode => ({ ...node, ...(metrics.get(node.id) ?? ZERO_METRICS) }));
 }
 
 /** The `similar` pairs of the tools' capability sentences, across the whole catalogue, with the terms each shares. */
-function similarEdges(nodes: readonly GraphNode[]): { edge: SimilarEdge; shared: string[] }[] {
+function similarEdges(nodes: readonly GraphNode[]): SimilarWithTerms[] {
   const docs = nodes.filter((node) => node.kind === 'tool').map((node) => ({ id: node.id, text: node.summary }));
   return similarPairs(docs, GRAPH_SETTINGS.similar).map(({ a, b, score, shared }) => {
     // FounderOS names the first six shared terms.

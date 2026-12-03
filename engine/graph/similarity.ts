@@ -3,7 +3,9 @@
 // at commit e26392c: the tokeniser and its stop words, `buildTfIdf`, `cosine`
 // and the similarity pass of `buildKnowledgeIndex`) as FounderOS wrote them;
 // only the pass is lifted into a function of its own, with its thresholds
-// passed in as settings and its ties put in id order.
+// passed in as settings, its ties put in id order, and the shared terms of a
+// pair (and the order its cosine is summed in) made independent of the order
+// the documents come in.
 //
 // MIT License
 //
@@ -26,7 +28,7 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
-import { compareText } from '../core/order';
+import { compareText, pairKey } from '../core/order';
 
 const STOP = new Set(
   ('a an the and or but if then than that this these those is are was were be been being it its of to in on ' +
@@ -79,17 +81,16 @@ function buildTfIdf(docs: { id: string; text: string }[]): {
 }
 
 function cosine(a: Map<string, number>, b: Map<string, number>): { score: number; shared: string[] } {
-  let s = 0;
-  const shared: string[] = [];
+  const products: [string, number][] = [];
   const [small, large] = a.size < b.size ? [a, b] : [b, a];
   for (const [t, v] of small) {
     const w = large.get(t);
-    if (w !== undefined) {
-      s += v * w;
-      shared.push(t);
-    }
+    if (w !== undefined) products.push([t, v * w]);
   }
-  return { score: s, shared };
+  // The shared terms by what each adds to the cosine, ties by term, so neither
+  // they nor the sum depend on which document came first.
+  products.sort((x, y) => y[1] - x[1] || compareText(x[0], y[0]));
+  return { score: products.reduce((s, [, p]) => s + p, 0), shared: products.map(([t]) => t) };
 }
 
 /** FounderOS's thresholds for keeping a pair. */
@@ -134,13 +135,13 @@ export function similarPairs(docs: { id: string; text: string }[], settings: Sim
     // Equal scores in id order, so the cap never depends on the order the documents came in.
     list.sort((x, y) => y.score - x.score || compareText(x.other, y.other));
     for (const c of list.slice(0, SIM_PER_NODE)) {
-      const key = id < c.other ? `${id}\u0000${c.other}` : `${c.other}\u0000${id}`;
+      const key = pairKey(id, c.other);
       if (!keptPairs.has(key)) keptPairs.set(key, { score: c.score, shared: c.shared });
     }
   }
   return [...keptPairs]
     .map(([key, v]) => {
-      const [a, b] = key.split('\u0000') as [string, string];
+      const [a, b] = key.split('\0') as [string, string];
       return { a, b, score: v.score, shared: v.shared };
     })
     .sort((x, y) => y.score - x.score || compareText(x.a, y.a) || compareText(x.b, y.b));

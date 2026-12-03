@@ -281,9 +281,9 @@ Three GET routes give Jarvis the vault. They report and never change anything: n
   | `single-tool-need` | each need exactly one implemented tool serves | medium | a promote |
   | `running-duplicates` | each overlap group with two or more implemented tools, as those tools | medium | a retire |
   | `bridge` | the articulation points of highest betweenness, ties in id order, 12 at most (a setting) | low | the matrix |
-  | `possible-overlap` | each `similar` pair above 0.62 whose tools share no overlap group | low | an overlap group in the matrix |
+  | `possible-overlap` | each `similar` pair whose weight is above 0.62 and whose tools share no overlap group | low | an overlap group in the matrix |
 
-  A tool is implemented when its note's `status` says so. Findings are sorted by severity, then by number of targets (most first), then in the order of the table. On day one every need is uncovered, so the first finding lists them all.
+  The 0.62 is a second threshold the spec does not name: FounderOS's duplicate cut-off, held as `possibleOverlapAbove` in `engine/graph/settings.ts` beside the `similar` thresholds and kept until the owner confirms it. Numbers in a target's `evidence` are rounded down to two places, so a pair just above the cut-off reads 0.62. A tool is implemented when its note's `status` says so. Findings are sorted by severity, then by number of targets (most first), then in the order of the table. On day one every need is uncovered, so the first finding lists them all.
 
   Each id is returned once: a free note named like a matrix id, apart from case, is left out, as lint reports it as an error. A vocabulary that cannot be read gives no kind family, so `presence` comes from the notes alone. One registry, `engine/graph/registry.ts`, holds every node and edge kind's label, colour slot, shape, hint, draw order, whether it enters the metrics and whether it is drawn by default; its colours and shapes are placeholders until the design direction for Jarvis chooses them. A snapshot that cannot be read or fails matrix validation is answered 500.
 

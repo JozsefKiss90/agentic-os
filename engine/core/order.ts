@@ -10,6 +10,11 @@ export function byId(a: { id: string }, b: { id: string }): number {
   return compareText(a.id, b.id);
 }
 
+/** One key for a pair of ids, whichever way round they come. */
+export function pairKey(a: string, b: string): string {
+  return compareText(a, b) <= 0 ? `${a}\0${b}` : `${b}\0${a}`;
+}
+
 /** A count of zero for each key. */
 export function zeroCounts<K extends string>(keys: readonly K[]): Record<K, number> {
   return Object.fromEntries(keys.map((key) => [key, 0])) as Record<K, number>;

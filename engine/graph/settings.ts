@@ -8,7 +8,12 @@ import type { SimilaritySettings } from './similarity';
 export const GRAPH_SETTINGS: Readonly<{
   /** Which pairs of capability sentences are kept as `similar`. */
   similar: Readonly<SimilaritySettings>;
-  /** The least similarity a pair needs to be a possible overlap (FounderOS's duplicate finding: above 0.62). */
+  /**
+   * The similarity a `similar` pair must be above to be a possible overlap.
+   * A second threshold the spec does not name: FounderOS's duplicate cut-off
+   * (its near-duplicates finding, weight above 0.62), kept until the owner
+   * confirms it.
+   */
   possibleOverlapAbove: number;
   /** How many articulation points the bridge finding lists, those of highest betweenness. */
   bridges: number;

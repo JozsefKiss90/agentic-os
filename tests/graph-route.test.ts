@@ -534,7 +534,7 @@ describe('the graph route: stack findings', () => {
     expect(body.stackFindings[1].targets[0].evidence).toBe('served by alpha alone');
     expect(body.stackFindings[2].targets[0].evidence).toBe('overlap group pair');
     expect(body.stackFindings[3].targets[0].evidence).toBe('betweenness 16');
-    expect(body.stackFindings[4].targets[0].evidence).toBe('similarity 0.65: renders, charts, tabular, spreadsheet, data');
+    expect(body.stackFindings[4].targets[0].evidence).toBe('similarity 0.65: charts, data, renders, spreadsheet, tabular');
   });
 
   test('returns the similar pairs apart from the cross-references, off in the drawing, the pair in a shared group included', async () => {
@@ -611,5 +611,42 @@ describe('the graph route: stack findings', () => {
     const rules = body.stackFindings.map((finding: { rule: string }) => finding.rule);
     expect(rules).not.toContain('single-tool-need');
     expect(rules).not.toContain('running-duplicates');
+  });
+
+  test('keeps a similar pair below 0.62 as similar, but gives it no possible-overlap finding', async () => {
+    // alpha and beta share four of their terms: cosine 4 ln²3 / √((4 ln²3 + ln²6)(4 ln²3 + 2 ln²6)) ≈ 0.51.
+    const { env } = makeGitVault({
+      rows: [
+        row({ Capability: 'Crawls websites into clean markdown for agents' }),
+        row({ ID: 'beta', Tool: 'Beta', Capability: 'Crawls web pages into clean markdown for agents' }),
+        ...['gamma', 'delta', 'epsilon', 'zeta'].map((id) => row({ ID: id, Tool: id.toUpperCase(), Capability: `Does ${id} things` })),
+      ],
+    });
+    serve(env);
+
+    const { body } = await graph();
+
+    expect(body.similar).toHaveLength(1);
+    expect(body.similar[0]).toMatchObject({ from: 'alpha', to: 'beta' });
+    expect(body.similar[0].weight).toBeGreaterThan(0.34);
+    expect(body.similar[0].weight).toBeLessThan(0.62);
+    expect(body.stackFindings.map((finding: { rule: string }) => finding.rule)).not.toContain('possible-overlap');
+  });
+
+  test('gives the same similar pairs and evidence whatever the order of the matrix rows', async () => {
+    // epsilon and zeta share five terms of equal weight, written in a different order.
+    const rows = [
+      row({ ID: 'epsilon', Tool: 'Epsilon', Capability: 'Renders charts from tabular spreadsheet data quickly' }),
+      row({ ID: 'zeta', Tool: 'Zeta', Capability: 'Spreadsheet data tabular charts renders offline' }),
+      ...['alpha', 'beta', 'gamma', 'delta'].map((id) => row({ ID: id, Tool: id.toUpperCase(), Capability: `Does ${id} things` })),
+    ];
+    serve(makeGitVault({ rows }).env);
+    const forward = await graph();
+    serve(makeGitVault({ rows: [...rows].reverse() }).env);
+    const backward = await graph();
+
+    expect(forward.body.similar).toHaveLength(1);
+    expect(forward.body.similar[0].evidence).toBe('capability sentences share: charts, data, renders, spreadsheet, tabular');
+    expect(backward.body.similar).toEqual(forward.body.similar);
   });
 });

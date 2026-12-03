@@ -29,6 +29,9 @@
 /** A node's three metrics. */
 export type NodeMetrics = { authority: number; betweenness: number; articulation: boolean };
 
+/** The metrics of a node of a kind that enters none. */
+export const ZERO_METRICS: Readonly<NodeMetrics> = { authority: 0, betweenness: 0, articulation: false };
+
 /** Undirected adjacency over the given ids; an edge with an end outside them, or a loop, is passed over. */
 function adjacency(ids: readonly string[], edges: readonly { from: string; to: string }[]) {
   const index = new Map<string, number>();
