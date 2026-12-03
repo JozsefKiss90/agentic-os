@@ -7,6 +7,7 @@
 // item states, the viz ink and HUD, the diff fills) follow from these and are
 // not set here.
 import { OBELISK_TOKENS, type ObeliskColour } from './obelisk-tokens';
+import { KIND_COLOURS, MARK_COLOURS } from './jarvis-tokens';
 
 /** The kit's UI style: its CSS applies only under data-ui="glados" on <html>. */
 export const GLADOS_UI = 'glados';
@@ -99,8 +100,9 @@ const FLAT = 'DESIGN.md: the panels stay flat, no shadow, no glow, no gradient';
 
 /**
  * The kit slot, then the Obelisk token it wears. The series and the
- * categorical colours 7 to 11 are placeholders until the design loop's
- * direction stage chooses the chart and kind colours.
+ * categorical colours 7 to 11 are still placeholders: the direction stage for
+ * Jarvis (ticket 37) chose the node kinds' colours, which are Jarvis's own
+ * (JARVIS_PROPERTIES below), and left the chart colours to a later pass.
  */
 export const OBELISK_PALETTE: Readonly<Record<KitSlot, Slot>> = {
   // Ground and surfaces.
@@ -145,7 +147,7 @@ export const OBELISK_PALETTE: Readonly<Record<KitSlot, Slot>> = {
   '--g-diff-add-fg': { colour: 'mark-committed' },
   '--g-diff-del-fg': { colour: 'mark-guarded' },
 
-  // Chart series and categories: placeholders (see above).
+  // Chart series and categories: still placeholders (see above).
   '--g-series-1': { colour: 'accent' },
   '--g-series-2': { colour: 'mark-planned' },
   '--g-series-3': { colour: 'mark-optional' },
@@ -204,17 +206,33 @@ function resolve(slot: Slot): string {
   return slot.value;
 }
 
-/** The palette as one CSS rule under OBELISK_SCOPE. */
+/**
+ * Jarvis's own colours (design/jarvis-tokens.ts), as the custom properties
+ * slotColour() names: --jv-kind-<kind> for the five node kinds and
+ * --jv-mark-<mark> for a status mark's colour. They are not kit slots.
+ */
+export const JARVIS_PROPERTIES: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(Object.entries(KIND_COLOURS).map(([kind, colour]) => [`--jv-kind-${kind}`, colour])),
+  ...Object.fromEntries(Object.entries(MARK_COLOURS).map(([mark, colour]) => [`--jv-mark-${mark}`, colour])),
+};
+
+/**
+ * The palette as one CSS rule under OBELISK_SCOPE: the kit's slots, then
+ * Jarvis's own colours.
+ */
 export function obeliskPaletteCss(): string {
-  const lines = Object.entries(OBELISK_PALETTE).map(([name, slot]) => `  ${name}: ${resolve(slot)};`);
+  const lines = [
+    ...Object.entries(OBELISK_PALETTE).map(([name, slot]) => `  ${name}: ${resolve(slot)};`),
+    ...Object.entries(JARVIS_PROPERTIES).map(([name, value]) => `  ${name}: ${value};`),
+  ];
   return `${OBELISK_SCOPE} {\n${lines.join('\n')}\n}\n`;
 }
 
 /**
  * The galaxy's look (the Network section, components/g/jarvis/Galaxy.tsx):
- * how faint, how dashed and how filled its marks are drawn. Placeholders, as
- * the ticket 08 prototype drew them, until the design direction for Jarvis
- * (ticket 37) chooses them.
+ * how faint, how dashed and how filled its marks are drawn. Confirmed in the
+ * direction stage for Jarvis (ticket 37): at `faint` a catalogued star in
+ * Starlight still holds 3:1 on the panel, so dimming never hides a tool.
  */
 export const GALAXY_LOOK = {
   /** The opacity of a catalogued or retired star. */
@@ -234,14 +252,27 @@ export const GALAXY_LOOK = {
   dash: { solid: undefined, dashed: '6 4', dotted: '1.5 3' } as Readonly<Record<string, string | undefined>>,
 } as const;
 
+/** The status marks' size and place round a star, in px from the star's edge (Galaxy.tsx). */
+export const MARK_LOOK = {
+  /** The stroke width of the implemented ring, the retired cross and the idle dot. */
+  stroke: 1.4,
+  /** How far the implemented ring and the retired cross reach past the star's edge. */
+  reach: 2.6,
+  /** The radius of the attention notch and of the active and idle dots. */
+  badge: 2.4,
+} as const;
+
 /**
- * A kind registry colour slot (engine/graph/registry.ts) as a kit colour:
- * `kind-N` a categorical colour, `edge-N` a series colour. Placeholders until
- * ticket 37 chooses the kind colours.
+ * A registry colour slot (engine/graph/registry.ts) as a CSS colour:
+ * `kind-<kind>` and `mark-<mark>` Jarvis's own colours (design/jarvis-tokens.ts),
+ * `ink` and `muted` the Obelisk's, and `edge-N` a kit chart series, which the
+ * direction stage left as it was.
  */
 export function slotColour(slot: string): string {
-  const kind = /^kind-(\d+)$/.exec(slot);
-  if (kind) return `var(--g-cat-${kind[1]}, var(--g-ink))`;
+  if (slot === 'ink') return 'var(--g-ink)';
+  if (slot === 'muted') return 'var(--g-muted)';
+  const own = /^(kind|mark)-([a-z]+)$/.exec(slot);
+  if (own) return `var(--jv-${own[1]}-${own[2]}, var(--g-ink))`;
   const edge = /^edge-(\d+)$/.exec(slot);
   if (edge) return `var(--g-series-${edge[1]}, var(--g-cat-${edge[1]}, var(--g-muted)))`;
   return 'var(--g-ink)';

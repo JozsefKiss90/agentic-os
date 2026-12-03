@@ -3,17 +3,21 @@
 // enters the metrics and whether it is drawn by default from here, so adding
 // a kind is a change here and in the graph schema, and nowhere else.
 //
-// PLACEHOLDERS: the colour slots and shapes below are stand-ins until ticket 37
-// (the design direction for Jarvis) chooses them. They must then differ by
-// shape as well as by colour and may not reuse the four decision-class colours.
+// The node kinds' colour slots and shapes, and the status marks, were chosen
+// in the design loop's direction stage for Jarvis (ticket 37,
+// docs/design/jarvis-direction.md): each kind differs from every other by
+// shape as well as colour, and none takes a decision-class colour. A `kind-*`
+// or `mark-*` slot names a Jarvis colour in design/jarvis-tokens.ts; the edge
+// kinds' `edge-N` slots are still the kit's chart series, which the direction
+// stage left as they were.
 import type { EdgeKind, NodeKind } from '../schema/graph';
 
 export type KindEntry = {
   /** What a partner reads for the kind. */
   label: string;
-  /** A G kit palette slot; a placeholder until ticket 37. */
+  /** A colour slot: `kind-<kind>`, `mark-<mark>`, `ink` or `muted` (design/obelisk-palette.ts, slotColour). */
   colourSlot: string;
-  /** The mark of a node or the stroke of an edge; a placeholder until ticket 37. */
+  /** The mark of a node, the stroke of an edge or the form of a status mark. */
   shape: string;
   /** One sentence on what the kind is, for a legend or a tooltip. */
   hint: string;
@@ -28,7 +32,7 @@ export type KindEntry = {
 export const NODE_KIND_REGISTRY: Readonly<Record<NodeKind, KindEntry>> = {
   tier: {
     label: 'Tier',
-    colourSlot: 'kind-1',
+    colourSlot: 'kind-tier',
     shape: 'wedge',
     hint: 'A tier of the framework, drawn as its wedge and label.',
     drawOrder: 0,
@@ -38,7 +42,7 @@ export const NODE_KIND_REGISTRY: Readonly<Record<NodeKind, KindEntry>> = {
   },
   cluster: {
     label: 'Cluster',
-    colourSlot: 'kind-2',
+    colourSlot: 'kind-cluster',
     shape: 'square',
     hint: 'A cluster of a tier, drawn as a mark inside its arc.',
     drawOrder: 1,
@@ -47,7 +51,7 @@ export const NODE_KIND_REGISTRY: Readonly<Record<NodeKind, KindEntry>> = {
   },
   need: {
     label: 'Need',
-    colourSlot: 'kind-3',
+    colourSlot: 'kind-need',
     shape: 'diamond',
     hint: 'A need of the framework, in its home cluster; hollow when uncovered.',
     drawOrder: 2,
@@ -56,7 +60,7 @@ export const NODE_KIND_REGISTRY: Readonly<Record<NodeKind, KindEntry>> = {
   },
   tool: {
     label: 'Tool',
-    colourSlot: 'kind-4',
+    colourSlot: 'kind-tool',
     shape: 'circle',
     hint: 'A tool of the catalogue, whatever its status.',
     drawOrder: 3,
@@ -65,12 +69,72 @@ export const NODE_KIND_REGISTRY: Readonly<Record<NodeKind, KindEntry>> = {
   },
   note: {
     label: 'Free note',
-    colourSlot: 'kind-5',
+    colourSlot: 'kind-note',
     shape: 'triangle',
     hint: 'A note a partner or an agent wrote, in the ninth wedge.',
     drawOrder: 4,
     metrics: true,
     drawn: true,
+  },
+};
+
+/** The marks drawn over a tool's star: its status, and the live state that joins later. */
+export type StatusMark = 'implemented' | 'retired' | 'attention' | 'active' | 'idle';
+
+/**
+ * The status marks, chosen in the direction stage like the kinds. Implemented
+ * and retired are drawn now. Attention, active and idle are defined here so
+ * the live readings switch them on without a design pass; until a health-check
+ * route exists `drawn` is false and no star carries them. A mark is told apart
+ * by its shape and its place round the star, never by colour alone: the two
+ * status marks surround the star, attention sits at its upper right and the
+ * live state at its upper left.
+ */
+export const STATUS_MARK_REGISTRY: Readonly<Record<StatusMark, KindEntry>> = {
+  implemented: {
+    label: 'Implemented',
+    colourSlot: 'ink',
+    shape: 'ring',
+    hint: 'A solid ring round the star, which is drawn at full strength.',
+    drawOrder: 0,
+    metrics: false,
+    drawn: true,
+  },
+  retired: {
+    label: 'Retired',
+    colourSlot: 'muted',
+    shape: 'cross',
+    hint: 'A cross over the star, which stays faint.',
+    drawOrder: 1,
+    metrics: false,
+    drawn: true,
+  },
+  attention: {
+    label: 'In attention',
+    colourSlot: 'mark-attention',
+    shape: 'notch',
+    hint: "A small solid triangle at the star's upper right: the tool needs a look.",
+    drawOrder: 2,
+    metrics: false,
+    drawn: false,
+  },
+  active: {
+    label: 'Active',
+    colourSlot: 'ink',
+    shape: 'dot',
+    hint: "A small solid dot at the star's upper left: the tool ran recently.",
+    drawOrder: 3,
+    metrics: false,
+    drawn: false,
+  },
+  idle: {
+    label: 'Idle',
+    colourSlot: 'muted',
+    shape: 'hollow-dot',
+    hint: "A small hollow dot at the star's upper left: the tool has not run lately.",
+    drawOrder: 4,
+    metrics: false,
+    drawn: false,
   },
 };
 

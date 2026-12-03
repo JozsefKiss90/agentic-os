@@ -23,6 +23,9 @@
     "export-state": "tsx engine/bin.ts export-state",
     "export-schemas": "tsx engine/bin.ts export-schemas",
     "test:browser": "next build && playwright test",
+    "accessibility": "next build && playwright test -g Alfa",
+    "screenshots": "next build && playwright test -c playwright.screenshots.config.ts",
+    "contrast": "tsx scripts/check-contrast.ts",
     "check-tokens": "tsx engine/bin.ts check-tokens --design ${AGENTIC_OS_DESIGN_MD:-../roadmap/DESIGN.md}",
     "sync-tokens": "tsx engine/bin.ts sync-tokens"
   },

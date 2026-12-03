@@ -4,7 +4,7 @@
 // Changed here: the business record kinds, the colour dimensions and the
 // search are cut; the nodes are the graph route's five kinds, each drawn with
 // its registry shape (engine/graph/registry.ts) and, for a tool, the status
-// marks of the ticket 08 prototype; the layout is the nested radial of
+// marks the registry names; the layout is the nested radial of
 // galaxy-layout.ts; a focused node keeps the radial and dims what lies outside
 // its two-hop neighbourhood; and every node is a button reached by one tab
 // stop and the arrow keys.
@@ -12,11 +12,11 @@
 'use client';
 
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { GALAXY_LOOK } from '@/design/obelisk-palette';
-import { NODE_KIND_REGISTRY } from '@/engine/graph/registry';
+import { GALAXY_LOOK, MARK_LOOK } from '@/design/obelisk-palette';
+import { NODE_KIND_REGISTRY, type StatusMark } from '@/engine/graph/registry';
 import type { GraphEdge, GraphNode, KnowledgeGraph } from '@/engine/schema/graph';
 import { GEOMETRY, galaxyLayout, neighbourhood, polar, ringPath, type Placed } from './galaxy-layout';
-import { edgeKind, nodeKind, shapePath } from './kinds';
+import { edgeKind, markFill, markPath, nodeKind, shapePath, statusMark } from './kinds';
 import { useSvgCamera } from './useSvgCamera';
 
 const VIEW = 1000;
@@ -242,10 +242,7 @@ export function Galaxy({ graph, covered, focusId, onFocus }: GalaxyProps) {
                 mark = (
                   <>
                     <path data-star="" data-shape={kind.shape} d={outline} fill={kind.colour} style={{ opacity: lit ? 1 : GALAXY_LOOK.faint }} />
-                    {node.status === 'implemented' && <circle data-mark="implemented" r={(p.r + 2.6).toFixed(2)} fill="none" stroke="var(--g-ink)" strokeWidth={1.4} />}
-                    {node.status === 'retired' && (
-                      <path data-mark="retired" d={`M${-p.r - 2.5},${-p.r - 2.5}L${p.r + 2.5},${p.r + 2.5}M${-p.r - 2.5},${p.r + 2.5}L${p.r + 2.5},${-p.r - 2.5}`} stroke="var(--g-ink)" strokeWidth={1.4} />
-                    )}
+                    {(node.status === 'implemented' || node.status === 'retired') && <StatusMarkPath mark={node.status} r={p.r} />}
                   </>
                 );
               } else if (node.kind === 'need') {
@@ -273,6 +270,22 @@ export function Galaxy({ graph, covered, focusId, onFocus }: GalaxyProps) {
   );
 }
 
+/** A status mark over a star of radius `r`, in its registry shape and colour. */
+function StatusMarkPath({ mark, r }: { mark: StatusMark; r: number }) {
+  const look = statusMark(mark);
+  const filled = markFill(look.shape);
+  return (
+    <path
+      data-mark={mark}
+      data-mark-shape={look.shape}
+      d={markPath(look.shape, r)}
+      fill={filled ? look.colour : 'none'}
+      stroke={filled ? undefined : look.colour}
+      strokeWidth={filled ? undefined : MARK_LOOK.stroke}
+    />
+  );
+}
+
 /** The marks the galaxy draws, by shape and in words, so it reads without colour. */
 function GalaxyLegend() {
   const swatch = (children: ReactNode) => (
@@ -285,18 +298,27 @@ function GalaxyLegend() {
   const entries: { key: string; mark: ReactNode; label: string }[] = [
     { key: 'tier', mark: swatch(<path d={ringPath(2, 8, -0.6, 0.6)} fill={nodeKind('tier').colour} fillOpacity={0.5} stroke="var(--g-line)" />), label: 'Tier: a wedge and its label' },
     { key: 'cluster', mark: swatch(<path d={shapePath(nodeKind('cluster').shape, 4.5)} fill={nodeKind('cluster').colour} />), label: 'Cluster' },
-    { key: 'tool', mark: swatch(<circle r={3} fill={tool.colour} style={{ opacity: GALAXY_LOOK.faint }} />), label: 'Tool, catalogued: faint' },
+    { key: 'tool', mark: swatch(<path d={shapePath(tool.shape, 3)} fill={tool.colour} style={{ opacity: GALAXY_LOOK.faint }} />), label: 'Tool, catalogued: faint' },
     {
       key: 'implemented',
       mark: swatch(
         <>
-          <circle r={3} fill={tool.colour} />
-          <circle r={5.6} fill="none" stroke="var(--g-ink)" strokeWidth={1.4} />
+          <path d={shapePath(tool.shape, 3)} fill={tool.colour} />
+          <StatusMarkPath mark="implemented" r={3} />
         </>,
       ),
-      label: 'Implemented',
+      label: statusMark('implemented').label,
     },
-    { key: 'retired', mark: swatch(<path d="M-5,-5L5,5M-5,5L5,-5" stroke="var(--g-ink)" strokeWidth={1.4} />), label: 'Retired' },
+    {
+      key: 'retired',
+      mark: swatch(
+        <>
+          <path d={shapePath(tool.shape, 3)} fill={tool.colour} style={{ opacity: GALAXY_LOOK.faint }} />
+          <StatusMarkPath mark="retired" r={3} />
+        </>,
+      ),
+      label: statusMark('retired').label,
+    },
     { key: 'need', mark: swatch(<path d={shapePath(need.shape, 4.5)} fill="var(--g-bg)" stroke={need.colour} strokeWidth={1.4} />), label: 'Need: hollow uncovered, filled covered' },
     { key: 'note', mark: swatch(<path d={shapePath(nodeKind('note').shape, 4.5)} fill={nodeKind('note').colour} />), label: 'Free note' },
   ];
