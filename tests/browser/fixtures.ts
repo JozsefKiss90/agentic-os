@@ -1,5 +1,5 @@
 // The two vaults the browser checks serve: the fixture vault, with a tool
-// implemented, one retired and four free notes (one failing its schema), and the day-one vault generated
+// implemented, one retired (three moves over three months) and four free notes (one failing its schema), and the day-one vault generated
 // from the same matrix, where every tool is catalogued and every need
 // uncovered. Each is built in a temp folder; the caller removes it.
 import { runCli } from '@/engine/cli';
@@ -44,7 +44,9 @@ export function buildFixture(name: FixtureName): Record<string, string> {
     return env;
   }
   const { env, vaultDir } = makeGitVault(MATRIX);
-  run(env, 'promote', 'beta', '--evidence', 'path:/usr/lib/beta', '--active-declared', 'yes', '--attest', '--', 'beta', '--version');
+  // beta's promotion is dated two months back, so the Timeline has moves in two months (October and December)
+  // with an empty month between them, and in both tiers.
+  run({ ...env, AGENTIC_OS_TODAY: '2026-10-07' }, 'promote', 'beta', '--evidence', 'path:/usr/lib/beta', '--active-declared', 'yes', '--attest', '--', 'beta', '--version');
   run(env, 'promote', 'gamma', '--evidence', 'path:/usr/lib/gamma', '--attest', '--', 'gamma', '--version');
   run(env, 'retire', 'beta', '--reason', 'Superseded by gamma', '--replaced-by', 'gamma');
   writeNote(vaultDir, 'notes/Idea.md', IDEA);

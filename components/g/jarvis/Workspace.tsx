@@ -16,6 +16,7 @@ import { MatrixSection } from './MatrixSection';
 import { coveredNeeds } from './graph-facts';
 import { NOT_BUILT, Panel } from './Panel';
 import { NoteView } from './NoteView';
+import { TimelineSection } from './TimelineSection';
 import { SECTIONS, pageAddress, usePageFragment, usePageState, writePageState, type Section } from './page-state';
 import type { JarvisSettings } from './settings';
 import { useGraph } from './use-graph';
@@ -114,6 +115,7 @@ export function Workspace({ settings }: WorkspaceProps) {
   else if (section.value === 'network') centre = <Galaxy graph={graph} covered={covered} focusId={state.focus} onFocus={focus} />;
   else if (section.value === 'findings') centre = <FindingsSection graph={graph} focusId={state.focus} onFocus={focus} />;
   else if (section.value === 'matrix') centre = <MatrixSection graph={graph} inline={settings.matrixInlineClusters} focusId={state.focus} onFocus={focus} />;
+  else if (section.value === 'timeline') centre = <TimelineSection />;
   else centre = <GEmpty inline title={NOT_BUILT} body={`The ${section.label} section comes in a later ticket. Network is live.`} />;
 
   return (
