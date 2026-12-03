@@ -7,7 +7,7 @@
 // Two servers run from the one build, one per fixture (tests/browser/fixtures.ts):
 // the fixture vault on JARVIS_TEST_PORT (3124 by default) and the day-one vault
 // on JARVIS_TEST_DAY_ONE_PORT (that port plus 1000 by default). The `vault`
-// project runs every spec but day-one.spec.ts; the `day-one` project runs that one.
+// project runs every spec but the *day-one.spec.ts ones; the `day-one` project runs those.
 import { defineConfig, devices } from '@playwright/test';
 
 const port = process.env.JARVIS_TEST_PORT ?? '3124';
@@ -39,8 +39,8 @@ export default defineConfig({
     reducedMotion: 'reduce',
   },
   projects: [
-    { name: 'vault', testIgnore: 'day-one.spec.ts', use: { baseURL: url(port) } },
-    { name: 'day-one', testMatch: 'day-one.spec.ts', use: { baseURL: url(dayOnePort) } },
+    { name: 'vault', testIgnore: '*day-one.spec.ts', use: { baseURL: url(port) } },
+    { name: 'day-one', testMatch: '*day-one.spec.ts', use: { baseURL: url(dayOnePort) } },
   ],
   webServer: [server('vault', port), server('day-one', dayOnePort)],
 });

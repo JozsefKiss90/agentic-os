@@ -14,6 +14,7 @@ import { Galaxy } from './Galaxy';
 import { coveredNeeds } from './graph-facts';
 import { NOT_BUILT, Panel } from './Panel';
 import { NoteView } from './NoteView';
+import { TimelineSection } from './TimelineSection';
 import { SECTIONS, pageAddress, usePageFragment, usePageState, writePageState, type Section } from './page-state';
 import type { JarvisSettings } from './settings';
 import { useGraph } from './use-graph';
@@ -110,6 +111,7 @@ export function Workspace({ settings }: WorkspaceProps) {
     );
   } else if (graph === null) centre = error !== null ? <GErrorLine onRetry={reload}>{`The graph could not be read: ${error}`}</GErrorLine> : <p className="jv-loading">Reading the graph…</p>;
   else if (section.value === 'network') centre = <Galaxy graph={graph} covered={covered} focusId={state.focus} onFocus={focus} />;
+  else if (section.value === 'timeline') centre = <TimelineSection />;
   else centre = <GEmpty inline title={NOT_BUILT} body={`The ${section.label} section comes in a later ticket. Network is live.`} />;
 
   return (
