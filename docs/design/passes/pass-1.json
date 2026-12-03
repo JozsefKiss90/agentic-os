@@ -1,0 +1,276 @@
+{
+  "feature": "jarvis",
+  "pass": 1,
+  "stage": "direction (Hallmark), ticket 37",
+  "inputs": {
+    "figmaFileKey": "",
+    "figmaNodes": [],
+    "commit": "35a6394",
+    "brief": "docs/design/jarvis-brief.md",
+    "direction": "docs/design/jarvis-direction.md"
+  },
+  "figma": {
+    "status": "pending",
+    "note": "Stages 2, 3 and 8 did not run: the pass was drafted by an agent with no Figma access. The owner makes the _Blueprints and _Wireframes pages as docs/agents/figma-blueprint.md describes, one VIEW frame per capture below, then runs stage 3."
+  },
+  "decisions": {
+    "kinds": {
+      "tier": {
+        "shape": "wedge",
+        "colour": "#B9805F",
+        "name": "Clay",
+        "onPanel": "5.17:1"
+      },
+      "cluster": {
+        "shape": "square",
+        "colour": "#D78AF5",
+        "name": "Orchid",
+        "onPanel": "7.24:1"
+      },
+      "need": {
+        "shape": "diamond, hollow uncovered, filled covered",
+        "colour": "#6E8DFF",
+        "name": "Cornflower",
+        "onPanel": "5.66:1"
+      },
+      "tool": {
+        "shape": "circle",
+        "colour": "#F2DDB5",
+        "name": "Starlight",
+        "onPanel": "12.92:1",
+        "faintOnPanel": "3.15:1"
+      },
+      "note": {
+        "shape": "triangle",
+        "colour": "#F2B3C6",
+        "name": "Rose quartz",
+        "onPanel": "9.86:1"
+      }
+    },
+    "statusMarks": {
+      "implemented": {
+        "shape": "ring round the star",
+        "colour": "ink",
+        "drawn": true
+      },
+      "retired": {
+        "shape": "cross over the star",
+        "colour": "muted",
+        "drawn": true
+      },
+      "attention": {
+        "shape": "solid triangle, upper right",
+        "colour": "#FF8A1F",
+        "drawn": false
+      },
+      "active": {
+        "shape": "solid dot, upper left",
+        "colour": "ink",
+        "drawn": false
+      },
+      "idle": {
+        "shape": "hollow dot, upper left",
+        "colour": "muted",
+        "drawn": false
+      }
+    },
+    "brainAt1024": "Below 1280 px down to 1024 px the lower row has two equal columns and the areas 'usage skills' / 'brain brain': the brain observatory takes a full-width row of its own, 230 px high, under Usage and the skills catalogue and above the tier cards. Never hidden; DOM order unchanged. Details in docs/design/jarvis-direction.md, 'The brain observatory at 1024 px'.",
+    "ownerConfirm": "docs/design/jarvis-direction.md, 'To be confirmed by the owner'"
+  },
+  "captures": [
+    {
+      "view": "network",
+      "viewport": "1440x900",
+      "fixture": "vault",
+      "image": "pass-1/network-1440.png",
+      "reference": ""
+    },
+    {
+      "view": "network",
+      "viewport": "1024x768",
+      "fixture": "vault",
+      "image": "pass-1/network-1024.png",
+      "reference": ""
+    },
+    {
+      "view": "network-focus-tool",
+      "viewport": "1440x900",
+      "fixture": "vault",
+      "image": "pass-1/network-focus-tool-1440.png",
+      "reference": ""
+    },
+    {
+      "view": "network-focus-tool",
+      "viewport": "1024x768",
+      "fixture": "vault",
+      "image": "pass-1/network-focus-tool-1024.png",
+      "reference": ""
+    },
+    {
+      "view": "network-focus-need",
+      "viewport": "1440x900",
+      "fixture": "vault",
+      "image": "pass-1/network-focus-need-1440.png",
+      "reference": ""
+    },
+    {
+      "view": "network-focus-need",
+      "viewport": "1024x768",
+      "fixture": "vault",
+      "image": "pass-1/network-focus-need-1024.png",
+      "reference": ""
+    },
+    {
+      "view": "network-focus-tier",
+      "viewport": "1440x900",
+      "fixture": "vault",
+      "image": "pass-1/network-focus-tier-1440.png",
+      "reference": ""
+    },
+    {
+      "view": "network-focus-tier",
+      "viewport": "1024x768",
+      "fixture": "vault",
+      "image": "pass-1/network-focus-tier-1024.png",
+      "reference": ""
+    },
+    {
+      "view": "matrix",
+      "viewport": "1440x900",
+      "fixture": "vault",
+      "image": "pass-1/matrix-1440.png",
+      "reference": ""
+    },
+    {
+      "view": "matrix",
+      "viewport": "1024x768",
+      "fixture": "vault",
+      "image": "pass-1/matrix-1024.png",
+      "reference": ""
+    },
+    {
+      "view": "timeline",
+      "viewport": "1440x900",
+      "fixture": "vault",
+      "image": "pass-1/timeline-1440.png",
+      "reference": ""
+    },
+    {
+      "view": "timeline",
+      "viewport": "1024x768",
+      "fixture": "vault",
+      "image": "pass-1/timeline-1024.png",
+      "reference": ""
+    },
+    {
+      "view": "ranking",
+      "viewport": "1440x900",
+      "fixture": "vault",
+      "image": "pass-1/ranking-1440.png",
+      "reference": ""
+    },
+    {
+      "view": "ranking",
+      "viewport": "1024x768",
+      "fixture": "vault",
+      "image": "pass-1/ranking-1024.png",
+      "reference": ""
+    },
+    {
+      "view": "findings",
+      "viewport": "1440x900",
+      "fixture": "vault",
+      "image": "pass-1/findings-1440.png",
+      "reference": ""
+    },
+    {
+      "view": "findings",
+      "viewport": "1024x768",
+      "fixture": "vault",
+      "image": "pass-1/findings-1024.png",
+      "reference": ""
+    },
+    {
+      "view": "note-open",
+      "viewport": "1440x900",
+      "fixture": "vault",
+      "image": "pass-1/note-open-1440.png",
+      "reference": ""
+    },
+    {
+      "view": "note-open",
+      "viewport": "1024x768",
+      "fixture": "vault",
+      "image": "pass-1/note-open-1024.png",
+      "reference": ""
+    },
+    {
+      "view": "network-day-one",
+      "viewport": "1440x900",
+      "fixture": "day-one",
+      "image": "pass-1/network-day-one-1440.png",
+      "reference": ""
+    },
+    {
+      "view": "network-day-one",
+      "viewport": "1024x768",
+      "fixture": "day-one",
+      "image": "pass-1/network-day-one-1024.png",
+      "reference": ""
+    }
+  ],
+  "checks": {
+    "consoleErrors": 0,
+    "contrast": "pass (29 rows, npm run contrast)",
+    "kindsAndMarks": "pass (tests/jarvis-kinds.test.ts)",
+    "accessibility": "pass (Alfa, npm run test:browser, vault and day one at 1440 px)"
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "major",
+      "owner": "tokens",
+      "rule": "The Obelisk keeps Signal Mint for hover, selection and focus and the four decision-class colours for decision class (roadmap DESIGN.md, Colors); the edges, the ribbons and the Timeline's tiers wear the kit's placeholder chart series, which include both (design/obelisk-palette.ts, --g-series-*)",
+      "evidence": "pass-1/network-1440.png",
+      "status": "open",
+      "note": "Outside ticket 37's three decisions; the chart and edge colours are the next pass's."
+    },
+    {
+      "id": "F2",
+      "severity": "major",
+      "owner": "code",
+      "rule": "The Text Floor Rule (roadmap DESIGN.md, Typography): no name below 12 px on screen. The galaxy's SVG scales its viewBox down, so its tier and node labels show at about 8 px at 1440 px",
+      "evidence": "pass-1/network-1440.png",
+      "status": "open"
+    },
+    {
+      "id": "F3",
+      "severity": "minor",
+      "owner": "code",
+      "rule": "The Jarvis spec, Layout: two columns from 1024 px up to the wide layout. At 1024 px the three columns are still squeezed",
+      "evidence": "pass-1/network-1024.png",
+      "status": "open",
+      "note": "Ticket 38, with the brain observatory where this pass decided."
+    },
+    {
+      "id": "F4",
+      "severity": "minor",
+      "owner": "tokens",
+      "rule": "Hallmark, app screens: the signature is shown at its best. On day one every star is catalogued and drawn at 0.6 of its size, so the galaxy reads as specks",
+      "evidence": "pass-1/network-day-one-1440.png",
+      "status": "open"
+    },
+    {
+      "id": "F5",
+      "severity": "minor",
+      "owner": "code",
+      "rule": "The legend teaches what the drawing shows (roadmap DESIGN.md, Panels and controls): the tier swatch is drawn at half strength and reads as a smudge beside the other swatches",
+      "evidence": "pass-1/network-1440.png",
+      "status": "open"
+    }
+  ],
+  "exit": {
+    "openAboveMinor": 2,
+    "passesLeft": 2
+  }
+}

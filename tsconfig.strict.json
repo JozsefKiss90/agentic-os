@@ -5,6 +5,6 @@
     "noUncheckedIndexedAccess": true,
     "incremental": false
   },
-  "include": ["next-env.d.ts", "engine/**/*.ts", "tests/**/*.ts", "app/api/**/*.ts", "design/**/*.ts", "components/g/jarvis/**/*.ts", "components/g/jarvis/Galaxy.tsx", "components/g/jarvis/RankingSection.tsx"],
+  "include": ["next-env.d.ts", "engine/**/*.ts", "tests/**/*.ts", "app/api/**/*.ts", "design/**/*.ts", "scripts/**/*.ts", "playwright.screenshots.config.ts", "components/g/jarvis/**/*.ts", "components/g/jarvis/Galaxy.tsx", "components/g/jarvis/RankingSection.tsx"],
   "exclude": ["node_modules"]
 }

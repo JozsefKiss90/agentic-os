@@ -14,3 +14,6 @@ graphify-out/
 # Playwright's output.
 test-results/
 playwright-report/
+
+# The screenshot script's default output; a pass record keeps its own copies in docs/design/passes/.
+screenshots/jarvis/
