@@ -6,6 +6,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { GET as getGraph } from '@/app/api/graph/route';
 import { runCli } from '@/engine/cli';
+import { readMoveLog } from '@/engine/read';
 import { makeTempDir, readTree, removeTempDirs } from './fixture-roadmap';
 import { makeGitVault } from './fixture-git-vault';
 import { FIXTURE_COMMIT, readNote, row, writeNote } from './fixture-vault';
@@ -178,11 +179,13 @@ describe('the graph route: cross-references', () => {
     expect(second.body.unlinked).toBe(0);
   });
 
-  test('gives the day-one catalogue: every tool catalogued, no free notes, no link and no replaces', async () => {
-    serve(makeGitVault({ rows: ROWS, overlaps: { pair: ['alpha', 'gamma'] } }).env);
+  test('gives the day-one catalogue: no moves, every tool catalogued, no free notes, no link and no replaces', async () => {
+    const { env, vaultDir } = makeGitVault({ rows: ROWS, overlaps: { pair: ['alpha', 'gamma'] } });
+    serve(env);
 
     const { status, body } = await graph();
 
+    expect(readMoveLog(vaultDir)).toBeNull();
     expect(status).toBe(200);
     expect(body.nodes.filter((node: { kind: string }) => node.kind === 'tool').map((node: { status: string; days: null }) => [node.status, node.days])).toEqual(
       Array(4).fill(['catalogued', null]),
@@ -190,6 +193,33 @@ describe('the graph route: cross-references', () => {
     expect(body.nodes.some((node: { kind: string }) => node.kind === 'note')).toBe(false);
     expect(body.edges.map((edge: { kind: string }) => edge.kind).sort()).toEqual(['home', 'implements', 'overlaps', 'serves', 'serves']);
     expect(body.unlinked).toBe(1);
+  });
+});
+
+describe('the graph route and what lint reports', () => {
+  test('gives each id once: a free note named like a matrix id is left out, and a link resolves to the matrix node', async () => {
+    const { env, vaultDir } = fixture();
+    writeNote(vaultDir, 'notes/delta.md', ['---', 'type: note', 'title: Not the tool', '---', '', 'See [[gamma]].', ''].join('\n'));
+    writeNote(vaultDir, 'notes/Other.md', `${FREE_OTHER}\nSee [[delta]].\n`);
+    serve(env);
+
+    const { body } = await graph();
+
+    expect(body.nodes.filter((node: { id: string }) => node.id === 'delta')).toEqual([expect.objectContaining({ kind: 'tool', label: 'Delta' })]);
+    expect(body.edges.filter((edge: { from: string; to: string }) => edge.from === 'delta' || edge.to === 'delta')).toEqual([
+      { kind: 'link', from: 'Other', to: 'delta', evidence: 'notes/Other.md' },
+    ]);
+  });
+
+  test('answers when the vocabulary cannot be read, with no presence a kind family would give', async () => {
+    const { env } = makeGitVault({ rows: ROWS, raw: { vocabulary: '{"kind": "not a map"}\n' } });
+    serve(env);
+
+    const { status, body } = await graph();
+
+    expect(status).toBe(200);
+    expect(byId(body.nodes, 'alpha')).toMatchObject({ presence: null });
+    expect(byId(body.nodes, 'beta')).toMatchObject({ presence: null });
   });
 });
 

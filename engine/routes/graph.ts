@@ -2,12 +2,13 @@
 // catalogue, built in memory through the read module and kept by its cache
 // until the snapshot's matrix commit or the vault's file count or newest
 // modification time moves. It reports and never changes anything.
-import { today } from '../commands/move';
 import type { Env } from '../core/command-result';
+import { today } from '../core/today';
 import { type BuiltGraph, buildGraph } from '../graph/build';
-import { cachedOnVault, matrixSnapshotDir, readKindFamilies, readMatrix, vaultDir } from '../read';
+import { cachedOnVault, matrixSnapshotDir, vaultDir } from '../read';
 import type { KnowledgeGraph } from '../schema/graph';
 import type { RouteAnswer } from './answer';
+import { readRouteSnapshot } from './snapshot';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -38,19 +39,9 @@ export function graphAnswer(env: Env = process.env): RouteAnswer<KnowledgeGraph>
 }
 
 function build(snapshotDir: string, vault: string): BuiltGraph | RouteAnswer<never> {
-  let read: ReturnType<typeof readMatrix>;
-  let kindFamilies: ReadonlyMap<string, string>;
-  try {
-    read = readMatrix(snapshotDir);
-    kindFamilies = readKindFamilies(snapshotDir);
-  } catch (error) {
-    return { status: 500, body: { error: `The matrix snapshot cannot be read: ${(error as Error).message}` } };
-  }
-  if (!read.ok) {
-    return {
-      status: 500,
-      body: { error: `The matrix snapshot of roadmap commit ${read.roadmapCommit} fails matrix validation.`, problems: read.problems },
-    };
-  }
-  return buildGraph(read.matrix, vault, kindFamilies);
+  const snapshot = readRouteSnapshot(snapshotDir);
+  if ('refusal' in snapshot) return snapshot.refusal;
+  // A vocabulary lint reports as unreadable gives no kind family, so presence comes from the notes alone.
+  const kindFamilies = 'problem' in snapshot.kindFamilies ? new Map<string, string>() : snapshot.kindFamilies;
+  return buildGraph(snapshot.matrix, vault, kindFamilies);
 }

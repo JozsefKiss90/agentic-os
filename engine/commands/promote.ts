@@ -13,6 +13,7 @@
 //
 // Everything is read and checked before the first byte is written.
 import { type CommandResult, type Env, problemList, type Refusable, refuse as refuseFor, usage as usageFor } from '../core/command-result';
+import { today } from '../core/today';
 import { MOVE_LOG_FILE } from '../read';
 import { moveLogLine } from '../note/move-log';
 import type { Presence } from '../schema/presence';
@@ -31,7 +32,6 @@ import {
   schemaProblem,
   spliceToolNote,
   type ToolNoteAt,
-  today,
   triggeredActivityProblem,
   writeToolNote,
 } from './move';

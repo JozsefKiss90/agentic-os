@@ -6,18 +6,11 @@
 // starts no process; the pre-commit hook and continuous integration run those.
 import type { Env } from '../core/command-result';
 import { lintVault } from '../commands/lint';
-import {
-  type Matrix,
-  cachedOnVault,
-  matrixSnapshotDir,
-  readKindFamilies,
-  readMatrix,
-  readTypedNoteFiles,
-  validateNote,
-  vaultDir,
-} from '../read';
+import { byId, zeroCounts } from '../core/order';
+import { type Matrix, cachedOnVault, matrixSnapshotDir, readTypedNoteFiles, validateNote, vaultDir } from '../read';
 import { TOOL_STATUSES, type ToolNote } from '../schema/tool-note';
 import type { RouteAnswer } from './answer';
+import { type KindFamilies, readRouteSnapshot } from './snapshot';
 
 type Status = (typeof TOOL_STATUSES)[number];
 
@@ -40,10 +33,8 @@ export type VaultSummary = {
 };
 
 function noCounts(): StatusCounts {
-  return Object.fromEntries(TOOL_STATUSES.map((status) => [status, 0])) as StatusCounts;
+  return zeroCounts(TOOL_STATUSES);
 }
-
-const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 function grade(errors: number, findings: number, toDo: number): LintGrade {
   if (errors > 0) return 'error';
@@ -52,7 +43,7 @@ function grade(errors: number, findings: number, toDo: number): LintGrade {
 }
 
 /** The summary of a vault against the matrix it was generated from. */
-export function summarise(matrix: Matrix, vault: string, kindFamilies: ReadonlyMap<string, string> | { problem: string }): VaultSummary {
+export function summarise(matrix: Matrix, vault: string, kindFamilies: KindFamilies): VaultSummary {
   const total = noCounts();
   const tiers = new Map(matrix.tiers.map((tier) => [tier.id, { id: tier.id, name: tier.name as string | null, counts: noCounts() }]));
   const clusters = new Map(
@@ -101,23 +92,7 @@ export function summaryAnswer(env: Env = process.env): RouteAnswer<VaultSummary>
 }
 
 function buildSummary(snapshotDir: string, vault: string): RouteAnswer<VaultSummary> {
-  let read: ReturnType<typeof readMatrix>;
-  try {
-    read = readMatrix(snapshotDir);
-  } catch (error) {
-    return { status: 500, body: { error: `The matrix snapshot cannot be read: ${(error as Error).message}` } };
-  }
-  if (!read.ok) {
-    return {
-      status: 500,
-      body: { error: `The matrix snapshot of roadmap commit ${read.roadmapCommit} fails matrix validation.`, problems: read.problems },
-    };
-  }
-  let kindFamilies: ReadonlyMap<string, string> | { problem: string };
-  try {
-    kindFamilies = readKindFamilies(snapshotDir);
-  } catch (error) {
-    kindFamilies = { problem: (error as Error).message };
-  }
-  return { status: 200, body: summarise(read.matrix, vault, kindFamilies) };
+  const snapshot = readRouteSnapshot(snapshotDir);
+  if ('refusal' in snapshot) return snapshot.refusal;
+  return { status: 200, body: summarise(snapshot.matrix, vault, snapshot.kindFamilies) };
 }

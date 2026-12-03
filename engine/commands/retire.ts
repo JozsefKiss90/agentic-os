@@ -8,6 +8,7 @@
 //
 // Everything is read and checked before the first byte is written.
 import { type CommandResult, type Env, problemList, type Refusable, refuse as refuseFor, usage } from '../core/command-result';
+import { today } from '../core/today';
 import { moveLogLine } from '../note/move-log';
 import { MOVE_LOG_FILE, parseNote } from '../read';
 import type { FrontmatterChange } from '../translate';
@@ -20,7 +21,6 @@ import {
   removal,
   spliceToolNote,
   type ToolNoteAt,
-  today,
   writeToolNote,
 } from './move';
 

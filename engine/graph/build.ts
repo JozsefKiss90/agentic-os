@@ -1,6 +1,7 @@
 // The Knowledge Visualizer's graph, built in memory from the matrix snapshot and
 // the vault as the read module gives them. It reads no database and no file
 // times: a tool's days come from the `moved_on` its note holds.
+import { compareText, zeroCounts } from '../core/order';
 import {
   type Matrix,
   type TypedNoteFile,
@@ -27,8 +28,6 @@ import { readWikilinks } from '../translate';
 export type BuiltGraph = { graph: KnowledgeGraph; movedOn: ReadonlyMap<string, string> };
 
 type ToolNode = Extract<GraphNode, { kind: 'tool' }>;
-
-const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /** The vault's notes as the graph needs them: each by id and by type. */
 type VaultView = {
@@ -130,7 +129,7 @@ function typedEdges(matrix: Matrix, vault: VaultView, has: (id: string) => boole
   for (const [group, members] of Object.entries(matrix.overlaps)) {
     members.forEach((from, index) => {
       for (const to of members.slice(index + 1)) {
-        edges.push({ kind: 'overlaps', from, to, evidence: `overlaps.json: group ${group}`, group });
+        if (has(from) && has(to)) edges.push({ kind: 'overlaps', from, to, evidence: `overlaps.json: group ${group}`, group });
       }
     });
   }
@@ -169,19 +168,19 @@ function linkedText(file: TypedNoteFile): string | null {
  * A `link` for each note that a note's wikilinks outside the generated block
  * lead to, resolved as Obsidian resolves them (by file name or by path, with or
  * without `.md`, without regard to case). One edge per pair of notes; a link to
- * the note itself, to the index or the move log, or to nothing makes none.
+ * the note itself, to the index or the move log, to a note left out of the
+ * graph, or to nothing makes none.
  */
-function linkEdges(vault: VaultView, nodeIds: ReadonlySet<string>): GraphEdge[] {
+function linkEdges(vault: VaultView, isNodeNote: (file: TypedNoteFile) => boolean): GraphEdge[] {
+  const nodeFiles = vault.files.filter(isNodeNote);
   const byName = new Map<string, string>();
   const byPath = new Map<string, string>();
-  for (const file of vault.files) {
-    if (!nodeIds.has(file.id)) continue;
+  for (const file of nodeFiles) {
     if (!byName.has(file.id.toLowerCase())) byName.set(file.id.toLowerCase(), file.id);
     byPath.set(stem(file.path).toLowerCase(), file.id);
   }
   const edges: GraphEdge[] = [];
-  for (const file of vault.files) {
-    if (!nodeIds.has(file.id)) continue;
+  for (const file of nodeFiles) {
     const text = linkedText(file);
     if (text === null) continue;
     const seen = new Set<string>();
@@ -196,54 +195,60 @@ function linkEdges(vault: VaultView, nodeIds: ReadonlySet<string>): GraphEdge[] 
   return edges;
 }
 
-function noCounts(): Relation['counts'] {
-  return Object.fromEntries(CROSS_REFERENCE_KINDS.map((kind) => [kind, 0])) as Relation['counts'];
+/** Counts per kind between pairs of places, each pair once whichever way round, in the order of the pair. */
+function pairCounts(): { add(x: string, y: string, counts: Partial<Relation['counts']>): void; relations(): Relation[] } {
+  const pairs = new Map<string, Relation>();
+  return {
+    add(x, y, counts) {
+      const [a, b] = [x, y].sort(compareText) as [string, string];
+      const key = `${a}\0${b}`;
+      let relation = pairs.get(key);
+      if (relation === undefined) {
+        relation = { a, b, counts: zeroCounts(CROSS_REFERENCE_KINDS) };
+        pairs.set(key, relation);
+      }
+      for (const kind of CROSS_REFERENCE_KINDS) relation.counts[kind] += counts[kind] ?? 0;
+    },
+    relations: () => [...pairs.values()].sort((x, y) => compareText(x.a, y.a) || compareText(x.b, y.b)),
+  };
 }
 
 /** The edges with their two ends in different places, counted per kind and pair of places. */
 function relations(edges: readonly { kind: CrossReferenceKind; a: string | null; b: string | null }[]): Relation[] {
-  const pairs = new Map<string, Relation>();
+  const pairs = pairCounts();
   for (const edge of edges) {
-    if (edge.a === null || edge.b === null || edge.a === edge.b) continue;
-    const [a, b] = [edge.a, edge.b].sort(compare) as [string, string];
-    const key = `${a}\0${b}`;
-    let relation = pairs.get(key);
-    if (relation === undefined) {
-      relation = { a, b, counts: noCounts() };
-      pairs.set(key, relation);
-    }
-    relation.counts[edge.kind] += 1;
+    if (edge.a !== null && edge.b !== null && edge.a !== edge.b) pairs.add(edge.a, edge.b, { [edge.kind]: 1 });
   }
-  return [...pairs.values()].sort((x, y) => compare(x.a, y.a) || compare(x.b, y.b));
+  return pairs.relations();
 }
 
 /** The relation between two tiers: the relations between their clusters, summed. */
 function tierRelations(clusterRelations: Relation[], tierOf: (cluster: string) => string | null): Relation[] {
-  const pairs = new Map<string, Relation>();
+  const pairs = pairCounts();
   for (const relation of clusterRelations) {
-    const [ta, tb] = [tierOf(relation.a), tierOf(relation.b)];
-    if (ta === null || tb === null || ta === tb) continue;
-    const [a, b] = [ta, tb].sort(compare) as [string, string];
-    const key = `${a}\0${b}`;
-    let sum = pairs.get(key);
-    if (sum === undefined) {
-      sum = { a, b, counts: noCounts() };
-      pairs.set(key, sum);
-    }
-    for (const kind of CROSS_REFERENCE_KINDS) sum.counts[kind] += relation.counts[kind];
+    const [a, b] = [tierOf(relation.a), tierOf(relation.b)];
+    if (a !== null && b !== null && a !== b) pairs.add(a, b, relation.counts);
   }
-  return [...pairs.values()].sort((x, y) => compare(x.a, y.a) || compare(x.b, y.b));
+  return pairs.relations();
 }
 
 /** The graph of the catalogue: nodes, cross-references, the relations between places and the unlinked count. */
 export function buildGraph(matrix: Matrix, vaultDir: string, kindFamilies: ReadonlyMap<string, string>): BuiltGraph {
   const vault = readVault(vaultDir);
   const tools = toolNodes(matrix, vault, kindFamilies);
-  const nodes: GraphNode[] = [...placeNodes(matrix, vault), ...tools.nodes, ...freeNoteNodes(vault)];
-  const byId = new Map<string, GraphNode>();
-  for (const node of nodes) if (!byId.has(node.id)) byId.set(node.id, node);
-  const nodeIds = new Set(byId.keys());
-  const edges = [...typedEdges(matrix, vault, (id) => nodeIds.has(id)), ...linkEdges(vault, nodeIds)];
+  // Each id once, the first in this order kept: tiers, clusters, needs, tools,
+  // then free notes, compared without regard to case as lint compares ids. A
+  // free note named like a matrix id is left out; lint reports it as an error.
+  const taken = new Set<string>();
+  const nodes: GraphNode[] = [];
+  for (const node of [...placeNodes(matrix, vault), ...tools.nodes, ...freeNoteNodes(vault)]) {
+    if (taken.has(node.id.toLowerCase())) continue;
+    taken.add(node.id.toLowerCase());
+    nodes.push(node);
+  }
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const isNodeNote = (file: TypedNoteFile): boolean => byId.get(file.id)?.note === file.path;
+  const edges = [...typedEdges(matrix, vault, (id) => byId.has(id)), ...linkEdges(vault, isNodeNote)];
 
   const clusterOf = (id: string): string | null => {
     const node = byId.get(id);
@@ -265,7 +270,7 @@ export function buildGraph(matrix: Matrix, vaultDir: string, kindFamilies: Reado
       edges,
       clusterRelations,
       tierRelations: tierRelations(clusterRelations, tierOf),
-      unlinked: tools.nodes.filter((node) => !linked.has(node.id)).length,
+      unlinked: nodes.filter((node) => node.kind === 'tool' && !linked.has(node.id)).length,
     },
     movedOn: tools.movedOn,
   };
