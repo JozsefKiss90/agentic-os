@@ -438,6 +438,7 @@ body {
 .jv-finding-evidence {
   color: var(--g-muted);
   font-size: 12px;
+}
 
 /* ticket 31: matrix section */
 .jv-matrix {
@@ -535,6 +536,7 @@ body {
 .g-sheet.jv-matrix-sheet {
   max-width: none !important;
   height: calc(100vh - 32px);
+}
 
 /* ticket 32: timeline section */
 .jv-timeline {
