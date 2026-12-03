@@ -3,6 +3,8 @@
 // until the ticket that fills it.
 import type { ReactNode } from 'react';
 import { GPage, GSectionHeader } from '@/components/g/Frame';
+import { jarvisSettings } from '@/components/g/jarvis/settings';
+import { NoteCentre } from '@/components/g/jarvis/NoteCentre';
 import { GEmpty } from '@/components/g/States';
 import { GCard } from '@/components/g/Surfaces';
 
@@ -36,7 +38,12 @@ function Panel({ name, title, heading = 'h2', as = 'section', region, tier, chil
   );
 }
 
-export default function JarvisPage() {
+type PageProps = { searchParams: { note?: string | string[] } };
+
+export default function JarvisPage({ searchParams }: PageProps) {
+  // Read per request: the page reads its query string, so it is served dynamically.
+  const settings = jarvisSettings();
+  const note = typeof searchParams.note === 'string' && searchParams.note.length > 0 ? searchParams.note : null;
   return (
     <GPage>
       <a className="jarvis-skip" href="#jarvis-main">
@@ -50,7 +57,11 @@ export default function JarvisPage() {
           <Panel name="tabs" title="Sections" as="div" />
         </nav>
         <Panel name="focus" region="focus" title="Focus" />
-        <Panel name="centre" region="centre" title="Centre" />
+        <Panel name="centre" region="centre" title="Centre">
+          <NoteCentre initialNote={note} obsidianVault={settings.obsidianVault}>
+            <GEmpty inline title={NOT_BUILT} />
+          </NoteCentre>
+        </Panel>
         <Panel name="findings" region="findings" title="Stack findings" />
         <div className="jarvis-lower" data-region="lower">
           <Panel name="usage" region="usage" title="Usage" />

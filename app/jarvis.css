@@ -85,3 +85,65 @@ body {
 .jarvis-panel > .g-empty {
   flex: 1;
 }
+
+/* The opened note (ticket 28): the bar with the back link and "Open in
+   Obsidian", then the frontmatter and the body, scrolling inside the centre. */
+.jarvis-note {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.jarvis-note-bar {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+/* Standalone links, so 44 px high, as Alfa's SIA-R111 asks. */
+.jarvis-note-bar a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+/* Labels and problems in ink: the muted and error inks fall short of the 7:1 Alfa's SIA-R66 asks. */
+.jarvis-note-frontmatter dt {
+  color: var(--g-ink);
+}
+.jarvis-note a {
+  color: var(--g-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.jarvis-note a:focus-visible,
+.jarvis-note-scroll:focus-visible {
+  outline: 2px solid var(--g-ring);
+  outline-offset: 2px;
+}
+.jarvis-note-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 8px;
+}
+.jarvis-note-frontmatter {
+  margin-bottom: 16px;
+}
+.jarvis-note-body {
+  line-height: 1.5;
+}
+.jarvis-note-body h1,
+.jarvis-note-body h2,
+.jarvis-note-body h3 {
+  scroll-margin-top: 8px;
+}
+.jarvis-note-problems {
+  border-left: 3px solid var(--g-err);
+  padding-left: 12px;
+  color: var(--g-ink);
+  line-height: 1.5;
+}
+.jarvis-note-problems ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}

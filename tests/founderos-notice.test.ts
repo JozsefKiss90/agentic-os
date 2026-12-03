@@ -14,15 +14,22 @@ function filesIn(dir: string): string[] {
     .map((entry) => path.relative(ROOT, path.join(entry.parentPath, entry.name)));
 }
 
-/** The copied files: the kit's folders hold nothing else. */
+/** Jarvis's own parts, added to the kit: written here, not copied. */
+const JARVIS_PARTS = path.join('components', 'g', 'jarvis') + path.sep;
+
+/** The copied files: the kit's folders hold nothing else but Jarvis's own parts. */
 const COPIED = [
-  ...filesIn('components/g'),
+  ...filesIn('components/g').filter((file) => !file.startsWith(JARVIS_PARTS)),
   ...filesIn('components/ui'),
   ...filesIn('lib'),
   'app/g-kit.css',
   'app/g-kit-base.css',
   'tailwind.config.ts',
 ];
+
+test('the kit folder keeps Jarvis\'s own parts apart, so they are not taken for copies', () => {
+  expect(filesIn('components/g').some((file) => file.startsWith(JARVIS_PARTS))).toBe(true);
+});
 
 test('every copied file names FounderOS, its commit and the MIT licence in its header', () => {
   expect(COPIED.length).toBeGreaterThanOrEqual(60);

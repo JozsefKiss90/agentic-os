@@ -6,7 +6,8 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { runCli } from '@/engine/cli';
 import { removeTempDirs } from '../fixture-roadmap';
-import { makeRepo } from '../fixture-vault';
+import { makeRepo, writeNote } from '../fixture-vault';
+import { FIXTURE_NOTES, FIXTURE_SETTINGS } from './fixture-notes';
 
 const port = process.env.JARVIS_TEST_PORT ?? '3124';
 const repo = makeRepo();
@@ -16,12 +17,13 @@ if (generated.exitCode !== 0) {
   removeTempDirs();
   process.exit(1);
 }
+for (const [relative, text] of Object.entries(FIXTURE_NOTES)) writeNote(repo.vaultDir, relative, text);
 
 // next itself, not through npx, so the SIGTERM Playwright sends reaches the
 // server and the port is freed.
 const next = path.resolve(__dirname, '..', '..', 'node_modules', '.bin', 'next');
 const server = spawn(next, ['start', '--port', port], {
-  env: { ...process.env, ...repo.env },
+  env: { ...process.env, ...repo.env, ...FIXTURE_SETTINGS },
   stdio: 'inherit',
 });
 
