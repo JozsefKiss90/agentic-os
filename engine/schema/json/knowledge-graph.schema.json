@@ -1,0 +1,607 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Knowledge graph",
+  "type": "object",
+  "properties": {
+    "matrixCommit": {
+      "type": "string"
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "tier"
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "summary",
+              "note",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "cluster"
+              },
+              "tier": {
+                "type": "string",
+                "minLength": 1
+              },
+              "stream": {
+                "type": "string"
+              },
+              "roles": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "summary",
+              "note",
+              "kind",
+              "tier",
+              "stream",
+              "roles"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "tool"
+              },
+              "tier": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cluster": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "catalogued",
+                      "implemented",
+                      "retired"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "presence": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "standing",
+                      "triggered"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "best_fit": {
+                "type": "boolean"
+              },
+              "decision_class": {
+                "type": "string"
+              },
+              "roles": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "days": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "summary",
+              "note",
+              "kind",
+              "tier",
+              "cluster",
+              "status",
+              "presence",
+              "best_fit",
+              "decision_class",
+              "roles",
+              "days"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "need"
+              },
+              "tier": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cluster": {
+                "type": "string",
+                "minLength": 1
+              },
+              "phase": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "summary",
+              "note",
+              "kind",
+              "tier",
+              "cluster",
+              "phase"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "note"
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "summary",
+              "note",
+              "kind"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "minLength": 1
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1
+              },
+              "evidence": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "const": "serves"
+              },
+              "best_fit": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "evidence",
+              "kind",
+              "best_fit"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "minLength": 1
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1
+              },
+              "evidence": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "const": "overlaps"
+              },
+              "group": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "evidence",
+              "kind",
+              "group"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "minLength": 1
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1
+              },
+              "evidence": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "const": "implements"
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "evidence",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "minLength": 1
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1
+              },
+              "evidence": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "const": "home"
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "evidence",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "minLength": 1
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1
+              },
+              "evidence": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "const": "replaces"
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "evidence",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "minLength": 1
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1
+              },
+              "evidence": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "const": "link"
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "evidence",
+              "kind"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "clusterRelations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string",
+            "minLength": 1
+          },
+          "b": {
+            "type": "string",
+            "minLength": 1
+          },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "serves": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "overlaps": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "implements": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "home": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "replaces": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "link": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "serves",
+              "overlaps",
+              "implements",
+              "home",
+              "replaces",
+              "link"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "counts"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "tierRelations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string",
+            "minLength": 1
+          },
+          "b": {
+            "type": "string",
+            "minLength": 1
+          },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "serves": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "overlaps": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "implements": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "home": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "replaces": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "link": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "serves",
+              "overlaps",
+              "implements",
+              "home",
+              "replaces",
+              "link"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "counts"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "unlinked": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "matrixCommit",
+    "nodes",
+    "edges",
+    "clusterRelations",
+    "tierRelations",
+    "unlinked"
+  ],
+  "additionalProperties": false
+}

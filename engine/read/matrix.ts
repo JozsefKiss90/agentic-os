@@ -56,6 +56,8 @@ export type MatrixTool = {
   repository: string | null;
   /** Whether the matrix marks the tool the best fit for the needs it serves. */
   bestFit: boolean;
+  /** The ids of the clusters the `Implements cluster` column names, in its order. */
+  implementsClusters: string[];
 };
 
 export type Matrix = {
@@ -63,8 +65,9 @@ export type Matrix = {
   roadmapCommit: string;
   /** The tools, in the order of the CSV rows. */
   tools: MatrixTool[];
-  tiers: { id: string; name: string }[];
-  clusters: { id: string; name: string; tier: string }[];
+  tiers: { id: string; name: string; description: string }[];
+  /** Each cluster with its value stream and the role codes of its `used_by`. */
+  clusters: { id: string; name: string; tier: string; stream: string; usedBy: string[] }[];
   needs: { id: string; name: string; homeCluster: string; phases: string[] }[];
   /** Overlap group name to the ids of its tools. */
   overlaps: Record<string, string[]>;
@@ -263,6 +266,7 @@ function toolOf(cells: Cells, usedBy: string[]): MatrixTool {
     usedBy,
     repository: cells.Repository === '' ? null : cells.Repository,
     bestFit: cells['Best fit'] === 'Yes',
+    implementsClusters: splitList(cells['Implements cluster']),
   };
 }
 
@@ -349,8 +353,14 @@ export function parseMatrix(snapshot: MatrixSnapshot): MatrixRead {
     matrix: {
       roadmapCommit: snapshot.roadmapCommit,
       tools,
-      tiers: clustersFile.tiers.map((tier) => ({ id: tier.id, name: tier.label })),
-      clusters: clustersFile.clusters.map((cluster) => ({ id: cluster.id, name: cluster.label, tier: cluster.tier })),
+      tiers: clustersFile.tiers.map((tier) => ({ id: tier.id, name: tier.label, description: tier.description })),
+      clusters: clustersFile.clusters.map((cluster) => ({
+        id: cluster.id,
+        name: cluster.label,
+        tier: cluster.tier,
+        stream: cluster.stream,
+        usedBy: cluster.used_by,
+      })),
       needs,
       overlaps: overlapsFile.groups,
     },

@@ -16,6 +16,7 @@ const committed = path.join(root, JSON_SCHEMA_DIR);
 const NAMES = [
   'cluster-note.schema.json',
   'free-note.schema.json',
+  'knowledge-graph.schema.json',
   'need-note.schema.json',
   'tier-note.schema.json',
   'tool-note.schema.json',
@@ -23,7 +24,7 @@ const NAMES = [
 ];
 
 describe('the JSON Schema export', () => {
-  test('has one file per note schema and one for the tool state file', () => {
+  test('has one file per note schema, one for the tool state file and one for the knowledge graph', () => {
     expect(jsonSchemaFiles().map((file) => file.path).sort()).toEqual(NAMES);
   });
 
@@ -50,6 +51,14 @@ describe('the JSON Schema export', () => {
     expect(state.properties.tools.type).toBe('object');
     expect(state.properties.tools.additionalProperties.required).toEqual(['status', 'moved_on', 'presence']);
     expect(state.additionalProperties).not.toBe(false);
+  });
+
+  test('the knowledge graph schema names the five node kinds and the six cross-reference kinds', () => {
+    const graph = JSON.parse(jsonSchemaFiles().find((file) => file.path === 'knowledge-graph.schema.json')?.content ?? '{}');
+    expect(graph.required).toEqual(['matrixCommit', 'nodes', 'edges', 'clusterRelations', 'tierRelations', 'unlinked']);
+    const kinds = (items: { properties: { kind: { const: string } } }[]) => items.map((item) => item.properties.kind.const);
+    expect(kinds(graph.properties.nodes.items.oneOf)).toEqual(['tier', 'cluster', 'tool', 'need', 'note']);
+    expect(kinds(graph.properties.edges.items.oneOf)).toEqual(['serves', 'overlaps', 'implements', 'home', 'replaces', 'link']);
   });
 
   test('export-schemas writes the export, and a second run changes no byte', () => {

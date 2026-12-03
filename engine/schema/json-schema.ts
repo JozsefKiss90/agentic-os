@@ -1,9 +1,10 @@
-// The note schemas and the tool state file's shape as JSON Schema, for tools
+// The note schemas, the tool state file's shape and the knowledge graph's shape as JSON Schema, for tools
 // outside TypeScript. The zod schemas stay the single declaration; this only
 // turns them into files. The export is committed, and a test fails when it is
 // not what the schemas produce: run `npm run export-schemas` after changing one.
 import { z } from 'zod';
 import { freeNoteSchema } from './free-note';
+import { knowledgeGraphSchema } from './graph';
 import { clusterNoteSchema, needNoteSchema, tierNoteSchema } from './place-notes';
 import { toolNoteSchema } from './tool-note';
 import { toolStateSchema } from './tool-state';
@@ -19,6 +20,7 @@ const EXPORTED: readonly { path: string; title: string; schema: z.ZodType }[] = 
   { path: 'need-note.schema.json', title: 'Need note frontmatter', schema: needNoteSchema },
   { path: 'free-note.schema.json', title: 'Free note frontmatter', schema: freeNoteSchema },
   { path: 'tool-state.schema.json', title: 'Tool state file', schema: toolStateSchema },
+  { path: 'knowledge-graph.schema.json', title: 'Knowledge graph', schema: knowledgeGraphSchema },
 ];
 
 /** The text of every exported file: JSON Schema draft 2020-12, two-space JSON and a final line break. */
