@@ -438,4 +438,101 @@ body {
 .jv-finding-evidence {
   color: var(--g-muted);
   font-size: 12px;
+
+/* ticket 31: matrix section */
+.jv-matrix {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.jv-matrix-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.jv-matrix-cap {
+  margin: 0;
+  color: var(--g-muted);
+  font-size: var(--g-fs-cap);
+}
+.jv-matrix-scroll {
+  max-width: 100%;
+  overflow: auto;
+}
+.jv-matrix-grid {
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.jv-matrix-grid th,
+.jv-matrix-grid td {
+  border: 1px solid var(--g-line);
+  padding: 4px 6px;
+  vertical-align: top;
+}
+.jv-matrix-grid td.jv-matrix-corner {
+  border: 0;
+}
+.jv-matrix-grid thead th {
+  text-align: center;
+}
+.jv-matrix-grid tbody th {
+  text-align: left;
+  white-space: nowrap;
+}
+.jv-matrix-grid [data-focused] {
+  background: var(--g-well);
+}
+.jv-matrix-label {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  padding: 2px 4px;
+  color: var(--g-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.jv-matrix-label:hover {
+  text-decoration: underline;
+}
+.jv-matrix-label:focus-visible {
+  outline: 2px solid var(--g-ring);
+  outline-offset: 1px;
+}
+.jv-matrix-name {
+  font-weight: 400;
+  color: var(--g-muted);
+}
+.jv-matrix-total {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+.jv-matrix-none,
+.jv-matrix-self {
+  color: var(--g-muted);
+}
+.jv-matrix-kinds {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--g-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.jv-matrix-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.g-sheet.jv-matrix-sheet {
+  max-width: none !important;
+  height: calc(100vh - 32px);
 }

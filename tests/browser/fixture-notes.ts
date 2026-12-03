@@ -66,4 +66,6 @@ export function lintLinesFor(path: string): string[] {
 export const FIXTURE_SETTINGS = {
   AGENTIC_OS_OBSIDIAN_VAULT: 'Fixture Vault',
   AGENTIC_OS_FRAMEWORK_MAP_URL: 'https://example.org/framework-map.html',
+  // Fewer than the fixture's three clusters, so the Matrix section's inline grid leaves one out.
+  AGENTIC_OS_MATRIX_INLINE_CLUSTERS: '2',
 };
