@@ -8,19 +8,24 @@
 // control under the pointer lifts to `plate-top-lit`, the lightest a surface
 // gets; `stage` is the page between the panels.
 import { OBELISK_TOKENS } from './obelisk-tokens';
-import { KIND_COLOURS, MARK_COLOURS } from './jarvis-tokens';
+import { KIND_COLOURS, MARK_COLOURS, RING_COLOURS } from './jarvis-tokens';
 import type { ContrastRowSpec } from './contrast';
 import { GALAXY_LOOK } from './obelisk-palette';
 
-/** Every colour token Jarvis can name, by token: the Obelisk's, then Jarvis's own as `kind-*` and `mark-*`. */
+/** Every colour token Jarvis can name, by token: the Obelisk's, then Jarvis's own as `kind-*`, `mark-*` and `ring-*`. */
 export const JARVIS_COLOURS: Readonly<Record<string, string>> = {
   ...OBELISK_TOKENS.tokens.colors,
   ...Object.fromEntries(Object.entries(KIND_COLOURS).map(([kind, colour]) => [`kind-${kind}`, colour])),
   ...Object.fromEntries(Object.entries(MARK_COLOURS).map(([mark, colour]) => [`mark-${mark}`, colour])),
+  ...Object.fromEntries(RING_COLOURS.map((colour, i) => [`ring-${i + 1}`, colour])),
 };
 
 /** Jarvis's own colour tokens, each of which must have a row. */
-export const JARVIS_OWN_COLOURS: readonly string[] = [...Object.keys(KIND_COLOURS).map((k) => `kind-${k}`), ...Object.keys(MARK_COLOURS).map((m) => `mark-${m}`)];
+export const JARVIS_OWN_COLOURS: readonly string[] = [
+  ...Object.keys(KIND_COLOURS).map((k) => `kind-${k}`),
+  ...Object.keys(MARK_COLOURS).map((m) => `mark-${m}`),
+  ...RING_COLOURS.map((_colour, i) => `ring-${i + 1}`),
+];
 
 /** The page's opaque ground, onto which a translucent surface is flattened. */
 export const PAPER = 'stage';
@@ -32,8 +37,20 @@ const kindRows: ContrastRowSpec[] = Object.keys(KIND_COLOURS).flatMap((kind) =>
   PANEL_SURFACES.map((surface) => ({ name: `${kind} mark`, colour: `kind-${kind}`, surface, use: 'non-text' as const })),
 );
 
+/**
+ * The brain ring's folder colours, as its pearls (full strength, on the panel
+ * and on the lit panel) and as its sector arcs, drawn at 0.45 beside the
+ * pearls that carry the folder.
+ */
+const ringRows: ContrastRowSpec[] = RING_COLOURS.flatMap((_colour, i): ContrastRowSpec[] => [
+  { name: `brain folder ${i + 1} pearl`, colour: `ring-${i + 1}`, surface: 'plate-top', use: 'non-text' },
+  { name: `brain folder ${i + 1} pearl, lit`, colour: `ring-${i + 1}`, surface: 'plate-top-lit', use: 'non-text' },
+  { name: `brain folder ${i + 1} arc`, colour: `ring-${i + 1}`, opacity: 0.45, surface: 'plate-top', use: 'decorative', why: "the arc only groups the folder's spokes; its pearl and the legend name it" },
+]);
+
 export const JARVIS_CONTRAST_ROWS: readonly ContrastRowSpec[] = [
   ...kindRows,
+  ...ringRows,
   // How the galaxy draws them below full strength.
   { name: 'catalogued star, faint', colour: 'kind-tool', opacity: GALAXY_LOOK.faint, surface: 'plate-top', use: 'non-text' },
   { name: 'cluster square', colour: 'kind-cluster', opacity: 0.85, surface: 'plate-top', use: 'non-text' },

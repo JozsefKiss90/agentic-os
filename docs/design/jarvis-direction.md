@@ -65,7 +65,7 @@ Each is drawn over the star, in its own shape and place, so it reads without col
 - Status (implemented, retired) surrounds the star; the live state (active, idle) and attention sit at its two upper corners, so a star can carry one of each without overlap.
 - Flare is the one colour the marks add: attention is the only mark that asks for a look. It is 0.134 or more from every kind and reserved colour.
 - Implemented takes `ink` rather than Signal Mint, because mint already means hover, selection and focus.
-- The marks are in `STATUS_MARK_REGISTRY` (`engine/graph/registry.ts`) with `drawn: false` for the three live ones, so the live readings switch them on without a design pass; `markPath()` in `components/g/jarvis/kinds.ts` draws all five.
+- The marks are in `STATUS_MARK_REGISTRY` (`engine/graph/registry.ts`) with `drawn: false` for the three live ones, so the live readings switch them on without a design pass; `markShape()` in `components/g/jarvis/kinds.ts` draws all five.
 
 ## Bar lists
 

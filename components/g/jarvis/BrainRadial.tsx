@@ -17,7 +17,8 @@
 
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { BrainRadial as BrainRadialData } from '@/engine/brain/radial';
-import { RING, VB, buildRing, folderColour, folderName, folderPoint, healthColour, pageName, pearlRadius, plural, ringOrder, sectorPath, stopKey, type RingStop } from './brain-ring';
+import { RING, VB, buildRing, folderColour, folderName, folderPoint, healthColour, pageName, pearlRadius, ringOrder, sectorPath, stopKey, type RingStop } from './brain-ring';
+import { plural } from './words';
 
 export type BrainRadialProps = {
   data: BrainRadialData;

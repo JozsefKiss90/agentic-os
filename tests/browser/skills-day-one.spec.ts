@@ -7,7 +7,8 @@ import { auditWithAlfa } from './jarvis';
 
 test('the catalogue says the skills folder is missing, and names it', async ({ page, request }) => {
   const listing = await (await request.get('/api/skills')).json();
-  expect(listing).toMatchObject({ found: false, skills: [] });
+  expect(listing).toMatchObject({ state: 'missing' });
+  expect(listing.skills).toBeUndefined();
 
   await page.goto('/');
   const missing = page.getByRole('region', { name: 'Skills catalogue', exact: true }).locator('[data-skills-missing]');

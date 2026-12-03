@@ -1,21 +1,18 @@
-// Adapted from FounderOS (https://github.com/Bennettxai/FounderOS), commit e26392c,
+// The skills folder's reader. Adapted from FounderOS
+// (https://github.com/Bennettxai/FounderOS), commit e26392c,
 // lib/skills-catalog.ts. MIT licence, Copyright (c) 2026 FounderOS: see THIRD-PARTY-NOTICES.md.
 //
 // What changed: only the read half is kept (the frontmatter reader, the
 // listing and the GROUP file); the new-skill intake, the placement guess and
-// the draft writer are left behind, and nothing here writes. The folder is a
-// setting, AGENTIC_OS_SKILLS_DIR, read on every request. FounderOS's slug
-// taxonomy, which encoded its operator's own skills, is replaced by a family
-// rule that works on any machine. One skill's text is read only by an id the
-// listing gave, never by a path made from the request. The answers are the
-// route answers of GET /api/skills and GET /api/skills/<id>, and a missing
-// folder is an answer that says so, not an error.
+// the draft writer are left behind, and nothing here writes. The folder is
+// passed in by the skills routes (engine/routes/skills.ts), which read it from
+// their setting. FounderOS's slug taxonomy, which encoded its operator's own
+// skills, is replaced by a family rule that works on any machine. One skill's
+// text is read only from the file the listing found, never from a path made
+// from a request. It lives in the read module because every file the engine
+// reads is read here, though the skills folder lies outside the repo.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import type { RouteAnswer } from '@/engine/routes/answer';
-
-const SKILLS_DIR_ENV = 'AGENTIC_OS_SKILLS_DIR';
 
 /** The group of a skill that names none and has no family. */
 export const UNGROUPED = 'Ungrouped';
@@ -31,23 +28,8 @@ export type CatalogSkill = {
   description: string;
 };
 
-/** The listing: the folder read, whether it exists, and its skills. */
-export type SkillsListing = {
-  folder: string;
-  /** False when the folder does not exist or cannot be read; then `skills` is empty and `reason` says why. */
-  found: boolean;
-  skills: CatalogSkill[];
-  reason?: string;
-};
-
-/** One skill's full text: its SKILL.md as it is on disk. */
-export type SkillText = CatalogSkill & { text: string };
-
-/** The skills folder: ~/.claude/skills, or the folder AGENTIC_OS_SKILLS_DIR names. */
-export function skillsDir(env: Readonly<Record<string, string | undefined>> = process.env): string {
-  const value = env[SKILLS_DIR_ENV]?.trim();
-  return value && value.length > 0 ? path.resolve(value) : path.join(os.homedir(), '.claude', 'skills');
-}
+/** A listed skill with the SKILL.md it was read from, which stays on the server. */
+export type ListedSkill = CatalogSkill & { file: string };
 
 /** Read one frontmatter field, handling inline, quoted, and block scalars (| / >). */
 function readField(frontmatter: string, key: string): string | undefined {
@@ -135,7 +117,7 @@ function readSkills(dir: string): Found[] | null {
  * its folder name when another skill without a GROUP file shares it
  * (writing-beats and writing-shape are `writing`); else Ungrouped.
  */
-function grouped(found: readonly Found[]): (CatalogSkill & { file: string })[] {
+function grouped(found: readonly Found[]): ListedSkill[] {
   const families = new Map<string, number>();
   for (const skill of found) {
     const word = skill.groupFile === null ? firstWord(skill.id) : null;
@@ -151,35 +133,17 @@ function grouped(found: readonly Found[]): (CatalogSkill & { file: string })[] {
     .sort((a, b) => Number(a.group === UNGROUPED) - Number(b.group === UNGROUPED) || a.group.localeCompare(b.group) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 
-function missing(folder: string): string {
-  return `The skills folder ${folder} does not exist or cannot be read. Set ${SKILLS_DIR_ENV} to the folder the agents' skills are installed in.`;
+/** The skills installed in `dir`, grouped and sorted; null when the folder cannot be read. */
+export function listSkills(dir: string): ListedSkill[] | null {
+  const found = readSkills(dir);
+  return found === null ? null : grouped(found);
 }
 
-/** GET /api/skills: the installed skills, or an answer that says the folder is missing. */
-export function skillsAnswer(env: Readonly<Record<string, string | undefined>> = process.env): RouteAnswer<SkillsListing> {
-  const folder = skillsDir(env);
-  const found = readSkills(folder);
-  if (found === null) return { status: 200, body: { folder, found: false, skills: [], reason: missing(folder) } };
-  return { status: 200, body: { folder, found: true, skills: grouped(found).map(({ file: _file, ...skill }) => skill) } };
-}
-
-/**
- * GET /api/skills/<id>: one skill's full SKILL.md. The id must be one the
- * listing gives; the file read is the one the listing found, so no path is
- * ever made from the request.
- */
-export function skillAnswer(id: string, env: Readonly<Record<string, string | undefined>> = process.env): RouteAnswer<SkillText> {
-  const folder = skillsDir(env);
-  const found = readSkills(folder);
-  if (found === null) return { status: 404, body: { error: missing(folder), path: folder } };
-  const skill = grouped(found).find((s) => s.id === id);
-  if (skill === undefined) return { status: 404, body: { error: `No installed skill is listed as "${id}".` } };
-  let text: string;
+/** A listed skill's SKILL.md as it is on disk; null when it cannot be read. */
+export function readSkillFile(skill: ListedSkill): string | null {
   try {
-    text = fs.readFileSync(skill.file, 'utf8');
+    return fs.readFileSync(skill.file, 'utf8');
   } catch {
-    return { status: 404, body: { error: `The skill "${id}" could not be read.` } };
+    return null;
   }
-  const { file: _file, ...listed } = skill;
-  return { status: 200, body: { ...listed, text } };
 }

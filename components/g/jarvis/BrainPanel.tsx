@@ -5,24 +5,29 @@
 // setting with no default (AGENTIC_OS_BRAIN_STORE); until one is set the panel
 // says the store is not configured, and a store that is not there, or holds
 // no markdown, is said plainly too, so an empty panel always has a reason.
-import { GEmpty, GErrorLine } from '../States';
+import { GEmpty } from '../States';
 import type { BrainAnswer } from '@/engine/routes/brain';
 import { BrainRadial } from './BrainRadial';
-import { folderColour, plural } from './brain-ring';
-import { useBrain } from './use-brain';
+import { folderColour } from './brain-ring';
+import { polledRoute } from './polled-route';
+import { PolledScroller } from './PolledScroller';
+import { plural } from './words';
+
+const BRAIN = polledRoute<BrainAnswer>('/api/brain', 'brain');
 
 export function BrainPanel() {
-  const { brain, error, reload } = useBrain();
-  if (brain === null) {
-    return error !== null ? <GErrorLine onRetry={reload}>{`The brain store could not be read: ${error}`}</GErrorLine> : <p className="jv-loading">Reading the brain store…</p>;
-  }
   return (
-    // The lower row is short, so the panel's contents scroll inside it; the
-    // scrolling box is a tab stop, so the keyboard can scroll it too.
-    <div className="jv-brain" data-brain={brain.state} role="group" aria-label="Brain store" tabIndex={0}>
-      {error !== null && <p className="jv-stale">{`The brain store could not be refreshed (${error}); this is the last answer read.`}</p>}
-      <BrainBody brain={brain} />
-    </div>
+    <PolledScroller
+      route={BRAIN}
+      subject="The brain store"
+      loading="Reading the brain store…"
+      last="answer read"
+      label="Brain store"
+      className="jv-brain"
+      attributes={(brain) => ({ 'data-brain': brain.state })}
+    >
+      {(brain) => <BrainBody brain={brain} />}
+    </PolledScroller>
   );
 }
 

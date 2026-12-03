@@ -16,7 +16,7 @@ import { GALAXY_LOOK, MARK_LOOK } from '@/design/obelisk-palette';
 import { NODE_KIND_REGISTRY, type StatusMark } from '@/engine/graph/registry';
 import type { GraphEdge, GraphNode, KnowledgeGraph } from '@/engine/schema/graph';
 import { GEOMETRY, galaxyLayout, neighbourhood, polar, ringPath, type Placed } from './galaxy-layout';
-import { edgeKind, markFill, markPath, nodeKind, shapePath, statusMark } from './kinds';
+import { edgeKind, markShape, nodeKind, shapePath, statusMark } from './kinds';
 import { useSvgCamera } from './useSvgCamera';
 
 const VIEW = 1000;
@@ -273,12 +273,12 @@ export function Galaxy({ graph, covered, focusId, onFocus }: GalaxyProps) {
 /** A status mark over a star of radius `r`, in its registry shape and colour. */
 function StatusMarkPath({ mark, r }: { mark: StatusMark; r: number }) {
   const look = statusMark(mark);
-  const filled = markFill(look.shape);
+  const { path, filled } = markShape(look.shape, r);
   return (
     <path
       data-mark={mark}
       data-mark-shape={look.shape}
-      d={markPath(look.shape, r)}
+      d={path}
       fill={filled ? look.colour : 'none'}
       stroke={filled ? undefined : look.colour}
       strokeWidth={filled ? undefined : MARK_LOOK.stroke}

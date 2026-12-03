@@ -37,5 +37,27 @@ export const MARK_COLOURS = {
 
 export type MarkColourName = keyof typeof MARK_COLOURS;
 
+/**
+ * The brain observatory's ring: one colour per folder, in turn. Its own six,
+ * so the ring takes none of the four decision-class colours, nor Signal Mint,
+ * Tally Yellow or Flare, which the kit's chart series still wear (finding F1
+ * of pass 1). Each holds 3:1 on the panel; a folder is also named in the
+ * legend beside the ring, so the colour only groups.
+ */
+export const RING_COLOURS = [
+  /** Peach */
+  '#E8A87C',
+  /** Sky */
+  '#8FCFEA',
+  /** Lime */
+  '#C6E48B',
+  /** Iris */
+  '#A9A2FF',
+  /** Ice */
+  '#D6F0F5',
+  /** Coral */
+  '#FF9EAA',
+] as const;
+
 /** The decision-class colours of DESIGN.md, which no Jarvis kind or mark may take. */
 export const DECISION_CLASS_TOKENS = ['mark-committed', 'mark-planned', 'mark-optional', 'mark-guarded'] as const;

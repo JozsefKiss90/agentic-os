@@ -8,12 +8,13 @@
 // environment variable that overrides it; a missing path gives an answer that
 // says so, never an error. A plan no source reported reads "not reported",
 // with the reason, never zero. It only reads: the transcripts through the
-// reader's 60-second cache (lib/usage.ts), and Ollama's status by a GET on
+// reader's 60-second cache (engine/read/agent-transcripts.ts), and Ollama's status by a GET on
 // the loopback address, and an address that is not loopback is not asked.
 import os from 'node:os';
 import path from 'node:path';
 import type { Env } from '../core/command-result';
-import { ollamaState, readLocalUsage, summarizeLanes, summarizeUsage, type BurnLane, type OllamaState, type PlanSummary, type UsagePlan, type UsageSources } from '@/lib/usage';
+import { envSetting } from '../core/setting';
+import { ollamaState, readLocalUsage, summarizeLanes, summarizeUsage, type BurnLane, type OllamaState, type PlanSummary, type UsagePlan, type UsageSources } from '../read/agent-transcripts';
 import type { RouteAnswer } from './answer';
 
 export const CLAUDE_PROJECTS_DIR_ENV = 'AGENTIC_OS_CLAUDE_PROJECTS_DIR';
@@ -27,17 +28,12 @@ export const USAGE_FOOTNOTE = 'Burn = input + output + cache writes. Cache reads
 /** The Usage route's settings, each overridden by its environment variable. */
 export type UsageSettings = UsageSources & { ollamaUrl: string };
 
-function setting(env: Env, name: string, fallback: string): string {
-  const value = env[name]?.trim();
-  return value && value.length > 0 ? value : fallback;
-}
-
 export function usageSettings(env: Env = process.env): UsageSettings {
   return {
-    claudeDir: path.resolve(setting(env, CLAUDE_PROJECTS_DIR_ENV, path.join(os.homedir(), '.claude', 'projects'))),
-    codexDir: path.resolve(setting(env, CODEX_SESSIONS_DIR_ENV, path.join(os.homedir(), '.codex', 'sessions'))),
-    ollamaUrl: setting(env, OLLAMA_URL_ENV, DEFAULT_OLLAMA_URL),
-    machine: setting(env, USAGE_MACHINE_ENV, os.hostname().replace(/\.local$/i, '')).slice(0, 120) || 'this machine',
+    claudeDir: path.resolve(envSetting(env, CLAUDE_PROJECTS_DIR_ENV) ?? path.join(os.homedir(), '.claude', 'projects')),
+    codexDir: path.resolve(envSetting(env, CODEX_SESSIONS_DIR_ENV) ?? path.join(os.homedir(), '.codex', 'sessions')),
+    ollamaUrl: envSetting(env, OLLAMA_URL_ENV) ?? DEFAULT_OLLAMA_URL,
+    machine: (envSetting(env, USAGE_MACHINE_ENV) ?? os.hostname().replace(/\.local$/i, '')).slice(0, 120) || 'this machine',
   };
 }
 
@@ -54,8 +50,11 @@ export type Usage = {
   range: 7 | 30;
   machine: string;
   sources: { claude: UsageSource; codex: UsageSource; ollama: OllamaSource };
-  /** false when no transcript folder was found. */
-  configured: boolean;
+  /**
+   * `read` when at least one transcript folder was found; `missing` when
+   * neither was, and then `message` names the folders looked in.
+   */
+  state: 'read' | 'missing';
   /** What a reader should know first: that no source was found; null otherwise. */
   message: string | null;
   plans: UsagePlanAnswer[];
@@ -105,19 +104,19 @@ export async function usageAnswer(url: string, env: Env = process.env): Promise<
     codex: { path: settings.codexDir, found: local.sources.codex },
     ollama,
   };
-  const configured = local.sources.claude || local.sources.codex;
+  const found = local.sources.claude || local.sources.codex;
   return {
     status: 200,
     body: {
       range,
       machine: local.machine,
       sources,
-      configured,
-      message: configured ? null : `No agent transcripts were found: there is no folder at ${settings.claudeDir} or at ${settings.codexDir}.`,
+      state: found ? 'read' : 'missing',
+      message: found ? null : `No agent transcripts were found: there is no folder at ${settings.claudeDir} or at ${settings.codexDir}.`,
       plans: summary.plans.map((plan) => ({ ...plan, reason: reasonFor(plan, sources, range) })),
       totalBurn: summary.totalBurn,
       topBurner: summary.topBurner,
-      lanes: configured ? summarizeLanes({ lanes: local.lanes, range, now }) : null,
+      lanes: found ? summarizeLanes({ lanes: local.lanes, range, now }) : null,
       readAt: local.readAt,
       footnote: USAGE_FOOTNOTE,
     },

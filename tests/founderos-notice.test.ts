@@ -27,8 +27,23 @@ const COPIED_INTO_JARVIS = [
   'components/g/jarvis/BrainRadial.tsx',
 ];
 
-/** The brain observatory's server half, copied or adapted from FounderOS's gbrain connector. */
-const COPIED_INTO_ENGINE = ['engine/read/brain-store.ts', 'engine/brain/brain-graph.ts', 'engine/brain/radial.ts'];
+/**
+ * The server halves of the lower row, adapted from FounderOS: Usage's reader
+ * and answer, the skills catalogue's answer, and the brain observatory's from
+ * the gbrain connector.
+ */
+const COPIED_INTO_ENGINE = [
+  'engine/read/agent-transcripts.ts',
+  'engine/routes/usage.ts',
+  'engine/read/skills-folder.ts',
+  'engine/routes/skills.ts',
+  'engine/read/brain-store.ts',
+  'engine/brain/brain-graph.ts',
+  'engine/brain/radial.ts',
+];
+
+/** The routes adapted from FounderOS. */
+const COPIED_INTO_APP = ['app/api/skills/[id]/route.ts'];
 
 /** The copied files: the kit's folders hold nothing else, but for Jarvis's own folder. */
 const COPIED = [
@@ -37,8 +52,7 @@ const COPIED = [
   ...COPIED_INTO_ENGINE,
   ...filesIn('components/ui'),
   ...filesIn('lib'),
-  'engine/routes/usage.ts',
-  'app/api/skills/[id]/route.ts',
+  ...COPIED_INTO_APP,
   'app/g-kit.css',
   'app/g-kit-base.css',
   'tailwind.config.ts',
@@ -58,9 +72,11 @@ test("a file in Jarvis's own folder that names FounderOS is one of the listed co
   expect(naming.sort()).toEqual([...COPIED_INTO_JARVIS].sort());
 });
 
-test('the licence notices list each copied file of the brain observatory', () => {
+test("the licence notices list by name each copied file outside the kit's folders: Usage's, the skills catalogue's and the brain observatory's", () => {
   const notices = fs.readFileSync(path.join(ROOT, 'THIRD-PARTY-NOTICES.md'), 'utf8');
-  for (const file of [...COPIED_INTO_ENGINE, 'components/g/jarvis/brain-ring.ts', 'components/g/jarvis/BrainRadial.tsx']) expect(notices).toContain(`\`${file}\``);
+  const named = [...COPIED_INTO_JARVIS, ...COPIED_INTO_ENGINE, ...COPIED_INTO_APP];
+  expect(named).toEqual(expect.arrayContaining(['engine/read/agent-transcripts.ts', 'engine/routes/usage.ts', 'engine/read/skills-folder.ts', 'engine/routes/skills.ts', 'components/g/jarvis/SkillsCatalogue.tsx']));
+  expect(named.filter((file) => !notices.includes(`\`${file}\``))).toEqual([]);
 });
 
 test('the licence notices name FounderOS with the MIT licence text, and the Geist fonts with the OFL', () => {

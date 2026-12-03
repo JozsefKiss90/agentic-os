@@ -65,7 +65,7 @@ describe('the skills listing', () => {
 
     expect(status).toBe(200);
     expect(body.folder).toBe(dir);
-    expect(body.found).toBe(true);
+    expect(body.state).toBe('read');
     expect(body.skills).toEqual([
       { id: 'deck-dna', name: 'deck-dna', group: 'Design/Decks', description: 'Read a deck.' },
       { id: 'writing-beats', name: 'writing-beats', group: 'writing', description: 'Find the beats of a draft.' },
@@ -84,7 +84,7 @@ describe('a missing skills folder', () => {
     const { status, body } = await listing();
 
     expect(status).toBe(200);
-    expect(body).toMatchObject({ folder: dir, found: false, skills: [] });
+    expect(body).toEqual({ state: 'missing', folder: dir, reason: expect.any(String) });
     expect(body.reason).toContain(dir);
     expect(body.reason).toContain('does not exist');
     expect(body.reason).toContain('AGENTIC_OS_SKILLS_DIR');

@@ -12,11 +12,14 @@ const reader = (page: Page): Locator => page.getByRole('dialog', { name: 'pen-be
 
 test('lists the fixture skills by group, each with its description, as the skills route lists them', async ({ page, request }) => {
   const listing = await (await request.get('/api/skills')).json();
-  expect(listing.found).toBe(true);
+  expect(listing.state).toBe('read');
   expect(listing.skills.map((s: { id: string; group: string }) => `${s.group}/${s.id}`)).toEqual(['pen/pen-beats', 'pen/pen-shape', 'Ungrouped/tdd']);
 
   await page.goto('/');
   await expect(catalogue(page)).toContainText('3 skills in 2 groups');
+  // The group counts are a bar list, in the listing's order (Ungrouped last).
+  const perGroup = catalogue(page).getByRole('list', { name: 'Skills per group' }).getByRole('listitem');
+  await expect(perGroup).toHaveText([/pen\s*2/, /Ungrouped\s*1/]);
   const pen = catalogue(page).getByRole('list', { name: 'Skills in pen' });
   await expect(pen.getByRole('listitem')).toHaveCount(2);
   await expect(pen.getByRole('listitem').nth(0)).toContainText('pen-beats');
@@ -66,6 +69,16 @@ test("opens a skill's full text from the keyboard, read-only and as text, and cl
   await page.keyboard.press('Enter');
   await expect(reader(page)).toHaveCount(0);
   await expect(row).toBeFocused();
+});
+
+test('the catalogue scrolls inside the panel in a box that is a tab stop, before its skills in the tab order', async ({ page }) => {
+  await page.goto('/');
+  const scroller = catalogue(page).getByRole('group', { name: 'Installed skills' });
+  await expect(scroller).toHaveAttribute('tabindex', '0');
+  await scroller.focus();
+  expect(await scroller.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
+  await page.keyboard.press('Tab');
+  await expect(catalogue(page).getByRole('button', { name: /pen-beats/ })).toBeFocused();
 });
 
 test('the skills route gives no text for a name it did not list', async ({ request }) => {

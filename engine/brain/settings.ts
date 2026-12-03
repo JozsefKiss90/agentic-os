@@ -4,15 +4,13 @@
 // variable names a folder, the brain route says the store is not configured.
 // A relative path is taken from the working folder, as the vault's is.
 import path from 'node:path';
+import type { Env } from '../core/command-result';
+import { envSetting } from '../core/setting';
 
 export const BRAIN_STORE_ENV = 'AGENTIC_OS_BRAIN_STORE';
 
-/** The store's default: none. */
-const DEFAULT_BRAIN_STORE: string | null = null;
-
 /** The configured store as an absolute path, or null when none is set. */
-export function brainStoreDir(env: Readonly<Record<string, string | undefined>> = process.env): string | null {
-  const override = env[BRAIN_STORE_ENV]?.trim();
-  const chosen = override && override.length > 0 ? override : DEFAULT_BRAIN_STORE;
+export function brainStoreDir(env: Env = process.env): string | null {
+  const chosen = envSetting(env, BRAIN_STORE_ENV);
   return chosen === null ? null : path.resolve(chosen);
 }

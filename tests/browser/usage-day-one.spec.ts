@@ -9,7 +9,7 @@ const usagePanel = (page: Page) => page.getByRole('region', { name: 'Usage', exa
 
 test('the panel says no usage source was found, names the folders, and reports no plan as zero', async ({ page, request }) => {
   const usage = await (await request.get('/api/usage')).json();
-  expect(usage).toMatchObject({ configured: false, totalBurn: null, lanes: null });
+  expect(usage).toMatchObject({ state: 'missing', totalBurn: null, lanes: null });
 
   await page.goto('/');
   const panel = usagePanel(page);
@@ -24,6 +24,8 @@ test('the panel says no usage source was found, names the folders, and reports n
   await expect(panel.locator('[data-plan="codex"]')).toContainText('No Codex sessions folder at');
   await expect(panel.getByText('No burn reported for the last 7 days.')).toBeVisible();
   await expect(panel.getByRole('list', { name: 'Burn per model' })).toHaveCount(0);
+  // No plan was reported, so there is no bar list of plans, not a list of zero bars.
+  await expect(panel.getByRole('list', { name: 'Burn per plan' })).toHaveCount(0);
 });
 
 test('Siteimprove Alfa passes with the Usage source missing', async ({ page }) => {

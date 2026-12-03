@@ -7,7 +7,7 @@
 // item states, the viz ink and HUD, the diff fills) follow from these and are
 // not set here.
 import { OBELISK_TOKENS, type ObeliskColour } from './obelisk-tokens';
-import { KIND_COLOURS, MARK_COLOURS } from './jarvis-tokens';
+import { KIND_COLOURS, MARK_COLOURS, RING_COLOURS } from './jarvis-tokens';
 
 /** The kit's UI style: its CSS applies only under data-ui="glados" on <html>. */
 export const GLADOS_UI = 'glados';
@@ -208,13 +208,20 @@ function resolve(slot: Slot): string {
 
 /**
  * Jarvis's own colours (design/jarvis-tokens.ts), as the custom properties
- * slotColour() names: --jv-kind-<kind> for the five node kinds and
- * --jv-mark-<mark> for a status mark's colour. They are not kit slots.
+ * slotColour() and ringColour() name: --jv-kind-<kind> for the five node
+ * kinds, --jv-mark-<mark> for a status mark's colour and --jv-ring-<n> for
+ * the brain ring's folders. They are not kit slots.
  */
 export const JARVIS_PROPERTIES: Readonly<Record<string, string>> = {
   ...Object.fromEntries(Object.entries(KIND_COLOURS).map(([kind, colour]) => [`--jv-kind-${kind}`, colour])),
   ...Object.fromEntries(Object.entries(MARK_COLOURS).map(([mark, colour]) => [`--jv-mark-${mark}`, colour])),
+  ...Object.fromEntries(RING_COLOURS.map((colour, i) => [`--jv-ring-${i + 1}`, colour])),
 };
+
+/** The colour of the brain ring's folder `index` (from 0): the ring's own colours, in turn. */
+export function ringColour(index: number): string {
+  return `var(--jv-ring-${(index % RING_COLOURS.length) + 1}, var(--g-ink))`;
+}
 
 /**
  * The palette as one CSS rule under OBELISK_SCOPE: the kit's slots, then

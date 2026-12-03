@@ -292,6 +292,18 @@ body {
   color: var(--g-muted);
   font-size: 12px;
 }
+/* A lower-row panel's scrolling box (PolledScroller.tsx): the row is short, so
+   the answer scrolls inside the panel, and the box is a tab stop. */
+.jv-scroll {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+.jv-scroll:focus-visible {
+  outline: 2px solid var(--g-ring);
+  outline-offset: 2px;
+}
 
 /* Top strip and tier cards. The strip: the page's title and the counts on one line, so the three
    columns stay on the first screen. */
@@ -643,16 +655,9 @@ body {
 /* Usage (ticket 34) */
 .jv-usage {
   display: flex;
-  flex: 1;
   flex-direction: column;
   gap: 12px;
-  min-height: 0;
-  overflow: auto;
   padding-right: 4px;
-}
-.jv-usage:focus-visible {
-  outline: 2px solid var(--g-ring);
-  outline-offset: 2px;
 }
 .jv-usage-summary {
   margin: 0;
@@ -669,8 +674,17 @@ body {
   font-weight: 600;
   color: var(--g-muted);
 }
-.jv-usage-plans dd {
-  text-align: right;
+.jv-usage-unreported {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.jv-usage-plan {
+  font-weight: 500;
 }
 .jv-usage-reason {
   display: block;
@@ -690,7 +704,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  min-width: 0;
+  padding-right: 4px;
 }
 .jv-skills-quiet {
   margin: 0;
@@ -700,22 +714,15 @@ body {
 .jv-skills-folder {
   overflow-wrap: anywhere;
 }
-/* The list scrolls inside the panel, so a long catalogue does not stretch the lower row. */
 .jv-skills-groups {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-height: 420px;
-  overflow: auto;
 }
 .jv-skills-group-name {
   margin: 0;
   font-size: 13px;
   font-weight: 500;
-}
-.jv-skills-count {
-  color: var(--g-muted);
-  font-variant-numeric: tabular-nums;
 }
 /* The description wraps to two lines instead of one clipped line. */
 .jv-skills-row .g-row-meta {
@@ -743,20 +750,14 @@ body {
 /* Brain observatory (ticket 36): the radial of the brain store in the lower
    row, a line of totals above it, the folders beside it, then what was
    picked and where the store is read from. The lower row is short, so the
-   contents scroll inside the panel. Colours are the kit's slots; the design
-   direction (ticket 37) sets the final look. */
+   contents scroll inside the panel (.jv-scroll). The health bars wear the
+   kit's status slots and the folders the ring's own colours
+   (design/jarvis-tokens.ts), none of them a decision-class colour or Signal
+   Mint. */
 .jv-brain {
   display: flex;
-  flex: 1;
   flex-direction: column;
   gap: 6px;
-  min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-}
-.jv-brain:focus-visible {
-  outline: 2px solid var(--g-ring);
-  outline-offset: 2px;
 }
 .jv-brain-summary,
 .jv-brain-store {

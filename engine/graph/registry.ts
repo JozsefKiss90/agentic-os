@@ -81,6 +81,12 @@ export const NODE_KIND_REGISTRY: Readonly<Record<NodeKind, KindEntry>> = {
 /** The marks drawn over a tool's star: its status, and the live state that joins later. */
 export type StatusMark = 'implemented' | 'retired' | 'attention' | 'active' | 'idle';
 
+/** The forms a status mark can take, each of which the galaxy knows how to draw (components/g/jarvis/kinds.ts). */
+export type MarkShape = 'ring' | 'cross' | 'notch' | 'dot' | 'hollow-dot';
+
+/** A status mark's entry: a kind entry whose shape is one the galaxy draws. */
+export type StatusMarkEntry = KindEntry & { shape: MarkShape };
+
 /**
  * The status marks, chosen in the direction stage like the kinds. Implemented
  * and retired are drawn now. Attention, active and idle are defined here so
@@ -90,7 +96,7 @@ export type StatusMark = 'implemented' | 'retired' | 'attention' | 'active' | 'i
  * status marks surround the star, attention sits at its upper right and the
  * live state at its upper left.
  */
-export const STATUS_MARK_REGISTRY: Readonly<Record<StatusMark, KindEntry>> = {
+export const STATUS_MARK_REGISTRY: Readonly<Record<StatusMark, StatusMarkEntry>> = {
   implemented: {
     label: 'Implemented',
     colourSlot: 'ink',

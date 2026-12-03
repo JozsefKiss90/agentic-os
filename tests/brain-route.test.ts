@@ -74,6 +74,15 @@ describe('the brain route', () => {
     expect(body).toEqual({ state: 'not-configured', setting: 'AGENTIC_OS_BRAIN_STORE' });
   });
 
+  test('a setting of only spaces is no store, and a store named with spaces round it is read from that folder', async () => {
+    vi.stubEnv('AGENTIC_OS_BRAIN_STORE', '   ');
+    expect((await brain()).body).toEqual({ state: 'not-configured', setting: 'AGENTIC_OS_BRAIN_STORE' });
+
+    const missing = path.join(makeTempDir('brain'), 'no-such-store');
+    vi.stubEnv('AGENTIC_OS_BRAIN_STORE', `  ${missing}  `);
+    expect((await brain()).body).toEqual({ state: 'missing', store: missing });
+  });
+
   test('with a store that is not there, says it is missing, and names the path it looked at', async () => {
     const missing = path.join(makeTempDir('brain'), 'no-such-store');
     vi.stubEnv('AGENTIC_OS_BRAIN_STORE', missing);

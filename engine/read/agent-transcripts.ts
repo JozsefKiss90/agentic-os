@@ -10,7 +10,8 @@
 // isSidechain; the readings carry no push time and the summary no pushed
 // machines, since nothing is pushed here; Ollama's status takes its address
 // from the caller; and an indexed read the strict check cannot see is in
-// range carries a fallback.
+// range carries a fallback. It lives in the read module because every file
+// the engine reads is read here, though the transcripts lie outside the repo.
 
 /**
  * Token burn per plan (Claude, ChatGPT/Codex, Ollama), per model and per

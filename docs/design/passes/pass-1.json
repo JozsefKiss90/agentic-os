@@ -90,7 +90,8 @@
       "viewport": "1024x768",
       "fixture": "vault",
       "image": "pass-1/network-1024.png",
-      "reference": ""
+      "reference": "",
+      "retaken": "2026-12-03, after ticket 38 built the 1024 px layout"
     },
     {
       "view": "network-focus-tool",
@@ -104,7 +105,8 @@
       "viewport": "1024x768",
       "fixture": "vault",
       "image": "pass-1/network-focus-tool-1024.png",
-      "reference": ""
+      "reference": "",
+      "retaken": "2026-12-03, after ticket 38 built the 1024 px layout"
     },
     {
       "view": "network-focus-need",
@@ -118,7 +120,8 @@
       "viewport": "1024x768",
       "fixture": "vault",
       "image": "pass-1/network-focus-need-1024.png",
-      "reference": ""
+      "reference": "",
+      "retaken": "2026-12-03, after ticket 38 built the 1024 px layout"
     },
     {
       "view": "network-focus-tier",
@@ -132,7 +135,8 @@
       "viewport": "1024x768",
       "fixture": "vault",
       "image": "pass-1/network-focus-tier-1024.png",
-      "reference": ""
+      "reference": "",
+      "retaken": "2026-12-03, after ticket 38 built the 1024 px layout"
     },
     {
       "view": "matrix",
@@ -146,7 +150,8 @@
       "viewport": "1024x768",
       "fixture": "vault",
       "image": "pass-1/matrix-1024.png",
-      "reference": ""
+      "reference": "",
+      "retaken": "2026-12-03, after ticket 38 built the 1024 px layout"
     },
     {
       "view": "timeline",
@@ -160,7 +165,8 @@
       "viewport": "1024x768",
       "fixture": "vault",
       "image": "pass-1/timeline-1024.png",
-      "reference": ""
+      "reference": "",
+      "retaken": "2026-12-03, after ticket 38 built the 1024 px layout"
     },
     {
       "view": "ranking",
@@ -174,7 +180,8 @@
       "viewport": "1024x768",
       "fixture": "vault",
       "image": "pass-1/ranking-1024.png",
-      "reference": ""
+      "reference": "",
+      "retaken": "2026-12-03, after ticket 38 built the 1024 px layout"
     },
     {
       "view": "findings",
@@ -188,7 +195,8 @@
       "viewport": "1024x768",
       "fixture": "vault",
       "image": "pass-1/findings-1024.png",
-      "reference": ""
+      "reference": "",
+      "retaken": "2026-12-03, after ticket 38 built the 1024 px layout"
     },
     {
       "view": "note-open",
@@ -202,7 +210,8 @@
       "viewport": "1024x768",
       "fixture": "vault",
       "image": "pass-1/note-open-1024.png",
-      "reference": ""
+      "reference": "",
+      "retaken": "2026-12-03, after ticket 38 built the 1024 px layout"
     },
     {
       "view": "network-day-one",
@@ -216,7 +225,8 @@
       "viewport": "1024x768",
       "fixture": "day-one",
       "image": "pass-1/network-day-one-1024.png",
-      "reference": ""
+      "reference": "",
+      "retaken": "2026-12-03, after ticket 38 built the 1024 px layout"
     }
   ],
   "checks": {
@@ -249,8 +259,8 @@
       "owner": "code",
       "rule": "The Jarvis spec, Layout: two columns from 1024 px up to the wide layout. At 1024 px the three columns are still squeezed",
       "evidence": "pass-1/network-1024.png",
-      "status": "open",
-      "note": "Ticket 38, with the brain observatory where this pass decided."
+      "status": "fixed",
+      "note": "Ticket 38 built the 1024 px layout: from 1279 px down to 1024 px the focus panel and the stack findings share a 300 px left column, the centre fills the right, and the brain observatory has a full-width row under Usage and the skills catalogue, where this pass decided. The 1024 px captures were re-taken on 2026-12-03 after ticket 38 and show the two columns, no longer squeezed."
     },
     {
       "id": "F4",

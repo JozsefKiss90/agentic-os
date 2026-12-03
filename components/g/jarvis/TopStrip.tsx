@@ -9,12 +9,12 @@ import type { ReactNode } from 'react';
 import { stripNumbers } from './strip-numbers';
 import { useGraph } from './use-graph';
 import { useSummary } from './use-summary';
+import { plural } from './words';
 
 /** What a number shows until its route has answered. */
 const NOT_READ = '…';
 
 const count = (n: number | null): string => (n === null ? NOT_READ : String(n));
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 function Stat({ name, label, children, title }: { name: string; label: string; children: ReactNode; title?: string }) {
   return (

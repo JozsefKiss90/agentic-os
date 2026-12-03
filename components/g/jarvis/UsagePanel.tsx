@@ -4,14 +4,19 @@
 // the last seven days per plan, per model and per machine, and where on this
 // machine it burned, from GET /api/usage. A plan no source reported reads
 // "Not reported" with the reason, never zero, and when no transcript folder
-// is found the panel says so plainly, naming the folders it looked in.
+// is found the panel says so plainly, naming the folders it looked in. Each
+// counted list (per plan, model, machine and lane) is the kit's bar list, as
+// the design direction decided (docs/design/jarvis-direction.md, item 7).
 // Nothing here acts.
 import { formatCompact, formatFull } from '@/lib/format-number';
-import type { OllamaSource, Usage } from '@/engine/routes/usage';
+import type { OllamaSource, Usage, UsagePlanAnswer } from '@/engine/routes/usage';
 import { GDriverBars } from '../GDriverBars';
-import { GKeyValue } from '../Lists';
-import { GEmpty, GErrorLine } from '../States';
-import { useUsage } from './use-usage';
+import { GEmpty } from '../States';
+import { polledRoute } from './polled-route';
+import { PolledScroller } from './PolledScroller';
+
+// The route keeps its own 60-second cache, so a poll costs it a stat.
+const USAGE = polledRoute<Usage>('/api/usage', 'usage');
 
 export const NOT_REPORTED = 'Not reported';
 
@@ -36,17 +41,20 @@ function models(usage: Usage): { model: string; burn: number }[] {
 }
 
 export function UsagePanel() {
-  const { usage, error, reload } = useUsage();
-  if (usage === null) {
-    return error !== null ? <GErrorLine onRetry={reload}>{`Usage could not be read: ${error}`}</GErrorLine> : <p className="jv-loading">Reading the agent transcripts…</p>;
-  }
-  const days = `the last ${usage.range} days`;
   return (
-    // The lower row is short, so the readings scroll inside the panel; the
-    // scroller takes the keyboard's focus, so it can be scrolled without a mouse.
-    <div className="jv-usage" data-usage="" tabIndex={0} role="group" aria-label="Usage readings">
-      {error !== null && <p className="jv-stale">{`Usage could not be refreshed (${error}); this is the last reading.`}</p>}
-      {!usage.configured && (
+    <PolledScroller route={USAGE} subject="Usage" loading="Reading the agent transcripts…" last="reading" label="Usage readings" className="jv-usage" attributes={() => ({ 'data-usage': '' })}>
+      {(usage) => <UsageBody usage={usage} />}
+    </PolledScroller>
+  );
+}
+
+function UsageBody({ usage }: { usage: Usage }) {
+  const days = `the last ${usage.range} days`;
+  const reported = usage.plans.filter((plan): plan is UsagePlanAnswer & { burn: number } => plan.burn !== null);
+  const unreported = usage.plans.filter((plan) => plan.burn === null);
+  return (
+    <>
+      {usage.state === 'missing' && (
         <div data-usage-missing="">
           <GEmpty inline title="No usage source found" body={usage.message} />
         </div>
@@ -56,26 +64,43 @@ export function UsagePanel() {
       </p>
       <div className="jv-usage-block">
         <h3 className="jv-usage-heading">Per plan</h3>
-        <GKeyValue
-          className="jv-usage-plans"
-          items={usage.plans.map((plan) => ({
-            key: plan.plan,
-            label: plan.label,
-            title: plan.burn === null ? (plan.reason ?? NOT_REPORTED) : `${formatFull(plan.burn)} tokens`,
-            value:
-              plan.burn === null ? (
-                <span data-plan={plan.plan} data-reported="false">
-                  {NOT_REPORTED}
-                  {plan.reason !== null && <span className="jv-usage-reason">{plan.reason}</span>}
-                </span>
-              ) : (
+        {/* The bar list of the design direction (item 7): a bar only for a plan a source reported, never a zero bar. */}
+        {reported.length > 0 && (
+          <GDriverBars
+            label="Burn per plan"
+            labelWidth={132}
+            rows={reported.map((plan) => ({
+              id: plan.plan,
+              label: plan.label,
+              value: plan.burn,
+              title: `${plan.label}: ${formatFull(plan.burn)} tokens`,
+              display: (
                 <span data-plan={plan.plan} data-reported="true" data-burn={plan.burn}>
-                  {tokens(plan.burn)}
-                  {plan.official?.weekly && <span className="jv-usage-reason">{`Weekly limit ${plan.official.weekly.usedPercent} % used, as Codex reports it.`}</span>}
+                  {formatCompact(plan.burn)}
                 </span>
               ),
-          }))}
-        />
+            }))}
+          />
+        )}
+        {reported.map(
+          (plan) =>
+            plan.official?.weekly && (
+              <p key={plan.plan} className="jv-usage-reason" data-plan-limit={plan.plan}>
+                {`${plan.label}: weekly limit ${plan.official.weekly.usedPercent} % used, as Codex reports it.`}
+              </p>
+            ),
+        )}
+        {unreported.length > 0 && (
+          <ul className="jv-usage-unreported" aria-label="Plans not reported">
+            {unreported.map((plan) => (
+              <li key={plan.plan} data-plan={plan.plan} data-reported="false">
+                <span className="jv-usage-plan">{plan.label}</span>
+                {` ${NOT_REPORTED}`}
+                {plan.reason !== null && <span className="jv-usage-reason">{plan.reason}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
         <p className="jv-usage-reason" data-ollama={usage.sources.ollama.state}>
           {ollamaLine(usage.sources.ollama)}
         </p>
@@ -88,7 +113,7 @@ export function UsagePanel() {
       )}
       {usage.lanes !== null && usage.totalBurn !== null && <Bars title="Where it burned" label="Burn per lane" rows={usage.lanes.map((l) => ({ id: l.lane, label: l.label, value: l.burn }))} />}
       <p className="jv-usage-note">{usage.footnote}</p>
-    </div>
+    </>
   );
 }
 

@@ -4,11 +4,11 @@
 // lib/gbrain-observatory.ts (`buildObservatoryData` and `pageHealth`).
 // MIT licence, Copyright (c) 2026 FounderOS: see THIRD-PARTY-NOTICES.md.
 //
-// Changed here: FounderOS's two demo-mode helpers are gone. `isFilming()`
-// chose a scripted context health while filming, and the "not mounted" status
-// stood in for a store it could not find; here the health is always the
-// store's own, and a store that is not configured, missing or empty is the
-// route's answer (engine/routes/brain.ts), never invented data. The cluster
+// Changed here: FounderOS's two demo-mode helpers, `isFilming` and
+// `demoContextHealth` from its lib/demo-mode, are gone: while filming they put
+// a scripted context health in place of the store's. Here the health is
+// always the store's own, and a store that is not configured, missing or
+// empty is the route's answer (engine/routes/brain.ts), never invented data. The cluster
 // colours, the status line and the canvas's per-note dot budget are left to
 // the page, which draws them; the age of a page is counted in calendar days
 // to the day the engine counts from (AGENTIC_OS_TODAY), so it is the same in

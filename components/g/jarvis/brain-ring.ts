@@ -4,11 +4,14 @@
 //
 // Changed here: the ring's geometry is lifted out of the component into pure
 // functions over the brain route's answer, every spoke carries the polar
-// position of its pearl, the colours are the kit's status slots instead of
-// FounderOS's mint and amber, and the keyboard order (each folder, then its
+// position of its pearl, the health colours are the kit's status slots
+// instead of FounderOS's mint and amber, the folders take the ring's own
+// colours (design/jarvis-tokens.ts), and the keyboard order (each folder, then its
 // pages round the ring) is derived beside the geometry. The viewBox is
 // widened so the outermost pearls lie inside the panel.
 import type { BrainPage, BrainRadial } from '@/engine/brain/radial';
+import { ringColour } from '@/design/obelisk-palette';
+import { plural } from './words';
 
 /** Outer-ring pearl budget: the largest pages of each folder, in proportion. */
 export const SHOW_MAX = 66;
@@ -100,8 +103,8 @@ export function sectorPath(sector: Sector, r: number = RING.sectorArc): string {
   return `M ${(Math.cos(a0) * r).toFixed(1)} ${(Math.sin(a0) * r).toFixed(1)} A ${r} ${r} 0 ${large} 1 ${(Math.cos(a1) * r).toFixed(1)} ${(Math.sin(a1) * r).toFixed(1)}`;
 }
 
-/** A folder's colour: the kit's chart series, in turn. */
-export const folderColour = (c: number): string => `var(--g-series-${(c % 6) + 1})`;
+/** A folder's colour: the ring's own colours, in turn, none a decision-class colour or Signal Mint. */
+export const folderColour = (c: number): string => ringColour(c);
 
 /** Context health: green above half, then amber, then red. */
 export function healthColour(health: number): string {
@@ -130,8 +133,6 @@ export function ringOrder(ring: Ring): RingStop[] {
   return order;
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
 /** What a partner hears for a page. */
 export function pageName(page: BrainPage, folder: string): string {
   return `Page ${page.title} (${page.t}) in ${folder}: ${plural(page.words, 'word')}, ${plural(page.chunks, 'chunk')}, ${plural(page.links, 'link')}, ${freshLabel(page.days)}, context health ${page.health}%`;
@@ -142,4 +143,3 @@ export function folderName(name: string, pages: number): string {
   return `Folder ${name}: ${plural(pages, 'page')}`;
 }
 
-export { plural };

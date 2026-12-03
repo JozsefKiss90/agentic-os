@@ -8,6 +8,9 @@
 // them there throws. (The `server-only` package is not installed, so the guard
 // is a runtime check.)
 
+import type { Env } from '@/engine/core/command-result';
+import { envSetting } from '@/engine/core/setting';
+
 /** Obsidian names a vault after its folder: the repo's vault is `vault/`. */
 const DEFAULT_OBSIDIAN_VAULT = 'vault';
 const OBSIDIAN_VAULT_ENV = 'AGENTIC_OS_OBSIDIAN_VAULT';
@@ -29,22 +32,17 @@ export type JarvisSettings = {
   matrixInlineClusters: number;
 };
 
-function setting(env: Readonly<Record<string, string | undefined>>, name: string, fallback: string): string {
-  const value = env[name]?.trim();
-  return value && value.length > 0 ? value : fallback;
-}
-
 /** A whole number above 0 from the environment, or the fallback for anything else. */
-function countSetting(env: Readonly<Record<string, string | undefined>>, name: string, fallback: number): number {
-  const value = env[name]?.trim() ?? '';
+function countSetting(env: Env, name: string, fallback: number): number {
+  const value = envSetting(env, name) ?? '';
   return /^[1-9][0-9]*$/.test(value) ? Number(value) : fallback;
 }
 
-export function jarvisSettings(env: Readonly<Record<string, string | undefined>> = process.env): JarvisSettings {
+export function jarvisSettings(env: Env = process.env): JarvisSettings {
   if (typeof window !== 'undefined') throw new Error("Jarvis's settings are read on the server; pass them to client components as props.");
   return {
-    obsidianVault: setting(env, OBSIDIAN_VAULT_ENV, DEFAULT_OBSIDIAN_VAULT),
-    frameworkMapUrl: setting(env, FRAMEWORK_MAP_URL_ENV, DEFAULT_FRAMEWORK_MAP_URL),
+    obsidianVault: envSetting(env, OBSIDIAN_VAULT_ENV) ?? DEFAULT_OBSIDIAN_VAULT,
+    frameworkMapUrl: envSetting(env, FRAMEWORK_MAP_URL_ENV) ?? DEFAULT_FRAMEWORK_MAP_URL,
     matrixInlineClusters: countSetting(env, MATRIX_INLINE_CLUSTERS_ENV, DEFAULT_MATRIX_INLINE_CLUSTERS),
   };
 }

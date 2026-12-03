@@ -10,14 +10,24 @@
 // search, the hierarchy, the domain tabs and the seeded fallback are left
 // behind. The reader is the same kit drawer and the same on-demand fetch, but
 // it shows the text as it is, as plain text with its lines kept, instead of FounderOS's markdown
-// pass, and an opened skill is local state, not a `?skill=` parameter. A
-// missing folder is said in the panel, with the folder's path.
+// pass, and an opened skill is local state, not a `?skill=` parameter. The
+// group counts are the kit's bar list, as the design direction decided
+// (docs/design/jarvis-direction.md, item 7), and the catalogue scrolls inside
+// the lower row in a box the keyboard can reach, as Usage and the brain
+// observatory do (PolledScroller.tsx). A missing folder is said in the panel,
+// with the folder's path.
 import { useEffect, useState } from 'react';
+import { GDriverBars } from '../GDriverBars';
 import { GList, GRow } from '../Lists';
 import { GDrawer } from '../Overlays';
 import { GEmpty, GErrorLine, GProgress } from '../States';
-import type { CatalogSkill, SkillText } from '@/lib/skills-catalog';
-import { useSkills } from './use-skills';
+import type { CatalogSkill, SkillText, SkillsListing } from '@/engine/routes/skills';
+import { polledRoute } from './polled-route';
+import { PolledScroller } from './PolledScroller';
+import { plural } from './words';
+
+// Polled like every route, so a skill installed while the page is open shows without anything watching files.
+const SKILLS = polledRoute<SkillsListing>('/api/skills', 'skills');
 
 /** The skills of the listing in groups, in the listing's order (Ungrouped last). */
 function byGroup(skills: readonly CatalogSkill[]): [string, CatalogSkill[]][] {
@@ -26,58 +36,73 @@ function byGroup(skills: readonly CatalogSkill[]): [string, CatalogSkill[]][] {
   return [...groups.entries()];
 }
 
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
-
 export function SkillsCatalogue() {
-  const { listing, error, reload } = useSkills();
   const [reading, setReading] = useState<CatalogSkill | null>(null);
+  return (
+    <>
+      <PolledScroller
+        route={SKILLS}
+        subject="The skills"
+        loading="Reading the skills…"
+        last="listing read"
+        label="Installed skills"
+        className="jv-skills"
+        attributes={(listing) => ({ 'data-source': 'skills', 'data-skills': listing.state })}
+      >
+        {(listing) => <Listing listing={listing} reading={reading} onOpen={setReading} />}
+      </PolledScroller>
+      <Reader skill={reading} onClose={() => setReading(null)} />
+    </>
+  );
+}
 
-  if (listing === null) {
-    return error !== null ? <GErrorLine onRetry={reload}>{`The skills could not be read: ${error}`}</GErrorLine> : <p className="jv-skills-quiet">Reading the skills…</p>;
-  }
-  if (!listing.found) {
+function Listing({ listing, reading, onOpen }: { listing: SkillsListing; reading: CatalogSkill | null; onOpen: (skill: CatalogSkill) => void }) {
+  if (listing.state === 'missing') {
     return (
-      <div data-skills-missing="" className="jv-skills">
-        <GEmpty inline title="No skills folder" body={listing.reason ?? `The skills folder ${listing.folder} was not found.`} />
+      <div data-skills-missing="">
+        <GEmpty inline title="No skills folder" body={listing.reason} />
       </div>
     );
   }
   const groups = byGroup(listing.skills);
   return (
-    <div className="jv-skills" data-source="skills">
+    <>
       <p className="jv-skills-quiet">
-        {`${plural(listing.skills.length, 'skill', 'skills')} in ${plural(groups.length, 'group', 'groups')}, read from `}
+        {`${plural(listing.skills.length, 'skill')} in ${plural(groups.length, 'group')}, read from `}
         <span className="jv-skills-folder">{listing.folder}</span>
       </p>
-      {error !== null && <p className="jv-skills-quiet">{`The skills could not be refreshed (${error}); this is the last listing read.`}</p>}
       {listing.skills.length === 0 ? (
         <GEmpty inline title="No skills installed" body={`The folder ${listing.folder} holds no skill: no folder in it has a SKILL.md.`} />
       ) : (
-        <div className="jv-skills-groups">
-          {groups.map(([group, skills]) => (
-            <section key={group} className="jv-skills-group" aria-label={`${group}, ${plural(skills.length, 'skill', 'skills')}`} data-skill-group={group}>
-              <h3 className="jv-skills-group-name">
-                {group} <span className="jv-skills-count">{skills.length}</span>
-              </h3>
-              <GList divided label={`Skills in ${group}`}>
-                {skills.map((skill) => (
-                  <GRow
-                    key={skill.id}
-                    className="jv-skills-row"
-                    title={skill.name}
-                    meta={skill.description === '' ? 'No description.' : skill.description}
-                    selected={reading?.id === skill.id}
-                    hint={`${skill.name}: open its SKILL.md`}
-                    onClick={() => setReading(skill)}
-                  />
-                ))}
-              </GList>
-            </section>
-          ))}
-        </div>
+        <>
+          <GDriverBars
+            label="Skills per group"
+            labelWidth={132}
+            rows={groups.map(([group, skills]) => ({ id: group, label: group, value: skills.length, title: `${group}: ${plural(skills.length, 'skill')}` }))}
+          />
+          <div className="jv-skills-groups">
+            {groups.map(([group, skills]) => (
+              <section key={group} className="jv-skills-group" aria-label={`${group}, ${plural(skills.length, 'skill')}`} data-skill-group={group}>
+                <h3 className="jv-skills-group-name">{group}</h3>
+                <GList divided label={`Skills in ${group}`}>
+                  {skills.map((skill) => (
+                    <GRow
+                      key={skill.id}
+                      className="jv-skills-row"
+                      title={skill.name}
+                      meta={skill.description === '' ? 'No description.' : skill.description}
+                      selected={reading?.id === skill.id}
+                      hint={`${skill.name}: open its SKILL.md`}
+                      onClick={() => onOpen(skill)}
+                    />
+                  ))}
+                </GList>
+              </section>
+            ))}
+          </div>
+        </>
       )}
-      <Reader skill={reading} onClose={() => setReading(null)} />
-    </div>
+    </>
   );
 }
 

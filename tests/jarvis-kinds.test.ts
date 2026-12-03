@@ -3,11 +3,12 @@
 // "Drawing status", held on the registry and the tokens.
 import { describe, expect, test } from 'vitest';
 import { contrast, composite, parseColour } from '@/design/contrast';
-import { DECISION_CLASS_TOKENS, KIND_COLOURS, MARK_COLOURS } from '@/design/jarvis-tokens';
+import { DECISION_CLASS_TOKENS, KIND_COLOURS, MARK_COLOURS, RING_COLOURS } from '@/design/jarvis-tokens';
 import { JARVIS_PROPERTIES, slotColour } from '@/design/obelisk-palette';
 import { OBELISK_TOKENS } from '@/design/obelisk-tokens';
 import { NODE_KIND_REGISTRY, STATUS_MARK_REGISTRY } from '@/engine/graph/registry';
-import { markFill, markPath, shapePath } from '@/components/g/jarvis/kinds';
+import { markShape, shapePath } from '@/components/g/jarvis/kinds';
+import { folderColour } from '@/components/g/jarvis/brain-ring';
 
 const colours = OBELISK_TOKENS.tokens.colors;
 const kinds = Object.entries(NODE_KIND_REGISTRY);
@@ -65,13 +66,16 @@ describe('the status marks', () => {
   test('differ by shape, and the two that share a place differ by fill', () => {
     const marks = Object.values(STATUS_MARK_REGISTRY);
     expect(new Set(marks.map((e) => e.shape)).size).toBe(marks.length);
-    expect(markFill(STATUS_MARK_REGISTRY.active.shape)).toBe(true);
-    expect(markFill(STATUS_MARK_REGISTRY.idle.shape)).toBe(false);
+    expect(markShape(STATUS_MARK_REGISTRY.active.shape, 4).filled).toBe(true);
+    expect(markShape(STATUS_MARK_REGISTRY.idle.shape, 4).filled).toBe(false);
+    expect(markShape(STATUS_MARK_REGISTRY.active.shape, 4).path).toBe(markShape(STATUS_MARK_REGISTRY.idle.shape, 4).path);
   });
 
-  test('each has a path round a star, and an unknown shape is refused', () => {
-    for (const e of Object.values(STATUS_MARK_REGISTRY)) expect(markPath(e.shape, 4)).toMatch(/^M/);
-    expect(() => markPath('halo', 4)).toThrow('cannot draw: halo');
+  test('each is drawn as its own path round a star', () => {
+    const paths = Object.values(STATUS_MARK_REGISTRY).map((e) => markShape(e.shape, 4));
+    for (const { path } of paths) expect(path).toMatch(/^M/);
+    // active and idle share a path and differ by fill; the rest differ by path.
+    expect(new Set(paths.map(({ path, filled }) => `${path} ${filled}`)).size).toBe(paths.length);
   });
 
   test('take their colour from the Obelisk ink and muted, and attention from its own token', () => {
@@ -79,5 +83,19 @@ describe('the status marks', () => {
     expect(STATUS_MARK_REGISTRY.retired.colourSlot).toBe('muted');
     expect(slotColour(STATUS_MARK_REGISTRY.attention.colourSlot)).toBe('var(--jv-mark-attention, var(--g-ink))');
     expect(JARVIS_PROPERTIES['--jv-mark-attention']).toBe(MARK_COLOURS.attention);
+  });
+});
+
+describe("the brain ring's folder colours", () => {
+  test('are its own, which the palette puts on the page, in turn', () => {
+    RING_COLOURS.forEach((colour, i) => expect(JARVIS_PROPERTIES[`--jv-ring-${i + 1}`]).toBe(colour));
+    expect(folderColour(0)).toBe('var(--jv-ring-1, var(--g-ink))');
+    expect(folderColour(RING_COLOURS.length)).toBe(folderColour(0));
+  });
+
+  test('take none of the four decision-class colours, nor Signal Mint, Tally Yellow or Flare, and differ from each other', () => {
+    const reserved = [...[...DECISION_CLASS_TOKENS, 'accent', 'count'].map((t) => colours[t as keyof typeof colours]), MARK_COLOURS.attention];
+    for (const value of RING_COLOURS) for (const taken of reserved) expect(distinct(value, taken), `${value} against ${taken}`).toBe(true);
+    for (const a of RING_COLOURS) for (const b of RING_COLOURS) if (a !== b) expect(distinct(a, b), `${a} and ${b}`).toBe(true);
   });
 });

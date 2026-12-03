@@ -11,6 +11,7 @@ import { GButton, GTag } from '../Controls';
 import { GKeyValue } from '../Lists';
 import { isTool, servingTools } from './graph-facts';
 import { readingsOf, type Health, type LiveReadings, type ToolNode } from './reading';
+import { plural } from './words';
 
 export type FocusPanelProps = {
   graph: KnowledgeGraph | null;
@@ -36,7 +37,6 @@ const NOT_CHECKED = 'not checked';
 const yesNo = (value: boolean) => (value ? 'yes' : 'no');
 const healthWords = (health: Health) => (health === 'not-checked' ? NOT_CHECKED : health);
 const activeWords = (active: boolean | null) => (active === null ? NOT_CHECKED : yesNo(active));
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** Catalogued, implemented and retired among `tools`; a tool whose note has no status is not counted. */
 function counts(tools: ToolNode[]): Row[] {

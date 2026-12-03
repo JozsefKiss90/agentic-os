@@ -116,7 +116,7 @@ describe('the usage route', () => {
     expect(plan(body, 'codex').reason).toBe(`No Codex sessions folder at ${codexDir}.`);
     expect(plan(body, 'claude').burn).toBe(290);
     expect(body.sources.ollama).toMatchObject({ state: 'down', models: [], error: expect.stringContaining('ECONNREFUSED') });
-    expect(body.configured).toBe(true);
+    expect(body.state).toBe('read');
   });
 
   test('with every transcript path missing, the answer says no source was found and reports nothing as zero', async () => {
@@ -127,7 +127,7 @@ describe('the usage route', () => {
     const { status, body } = await usage();
 
     expect(status).toBe(200);
-    expect(body.configured).toBe(false);
+    expect(body.state).toBe('missing');
     expect(body.message).toBe(`No agent transcripts were found: there is no folder at ${path.join(root, 'no-claude')} or at ${path.join(root, 'no-codex')}.`);
     expect(body.plans.map((p: any) => [p.plan, p.reported, p.burn])).toEqual([
       ['claude', false, null],
@@ -147,7 +147,7 @@ describe('the usage route', () => {
 
     const { body } = await usage();
 
-    expect(body.configured).toBe(true);
+    expect(body.state).toBe('read');
     expect(plan(body, 'claude')).toMatchObject({ reported: false, burn: null, reason: 'No Claude Code usage in the last 7 days.' });
   });
 

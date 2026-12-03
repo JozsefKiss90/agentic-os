@@ -5,7 +5,7 @@
 // Jarvis's own colours from design/jarvis-tokens.ts. The kinds' colours and
 // shapes and the status marks were chosen in the direction stage for Jarvis
 // (ticket 37, docs/design/jarvis-direction.md).
-import { EDGE_KIND_REGISTRY, NODE_KIND_REGISTRY, STATUS_MARK_REGISTRY, type KindEntry, type StatusMark } from '@/engine/graph/registry';
+import { EDGE_KIND_REGISTRY, NODE_KIND_REGISTRY, STATUS_MARK_REGISTRY, type KindEntry, type MarkShape, type StatusMark, type StatusMarkEntry } from '@/engine/graph/registry';
 import type { EdgeKind, NodeKind } from '@/engine/schema/graph';
 import { GALAXY_LOOK, MARK_LOOK, slotColour } from '@/design/obelisk-palette';
 
@@ -19,41 +19,59 @@ export function edgeKind(kind: EdgeKind): KindEntry & { colour: string; dash: st
   return { ...entry, colour: slotColour(entry.colourSlot), dash: GALAXY_LOOK.dash[entry.shape] };
 }
 
-export function statusMark(mark: StatusMark): KindEntry & { colour: string } {
+export function statusMark(mark: StatusMark): StatusMarkEntry & { colour: string } {
   const entry = STATUS_MARK_REGISTRY[mark];
   return { ...entry, colour: slotColour(entry.colourSlot) };
 }
 
 /**
- * A status mark of `shape` round a star of radius `r` centred on 0,0, as one
- * path: `ring` and `cross` surround the star, `notch` sits at its upper right
- * and `dot` and `hollow-dot` at its upper left. Whether it is stroked or
- * filled is markFill()'s answer.
+ * How a status mark of each shape is drawn round a star of radius `r` centred
+ * on 0,0: its outline as one path, and whether it is filled with its colour
+ * (true) or stroked with it. `ring` and `cross` surround the star, `notch`
+ * sits at its upper right and `dot` and `hollow-dot` at its upper left.
  */
-export function markPath(shape: string, r: number): string {
-  const f = (n: number) => n.toFixed(2);
-  const out = r + MARK_LOOK.reach;
+const MARK_SHAPES: Readonly<Record<MarkShape, { path: (r: number) => string; filled: boolean }>> = {
+  ring: {
+    path: (r) => {
+      const out = f(r + MARK_LOOK.reach);
+      return `M-${out},0A${out},${out} 0 1 0 ${out},0A${out},${out} 0 1 0 -${out},0Z`;
+    },
+    filled: false,
+  },
+  cross: {
+    path: (r) => {
+      const out = f(r + MARK_LOOK.reach);
+      return `M-${out},-${out}L${out},${out}M-${out},${out}L${out},-${out}`;
+    },
+    filled: false,
+  },
+  notch: {
+    path: (r) => {
+      const b = MARK_LOOK.badge;
+      const c = corner(r);
+      return `M${f(c)},${f(-c - b)}L${f(c + b)},${f(-c + b * 0.8)}L${f(c - b)},${f(-c + b * 0.8)}Z`;
+    },
+    filled: true,
+  },
+  dot: { path: (r) => dot(-corner(r), -corner(r)), filled: true },
+  'hollow-dot': { path: (r) => dot(-corner(r), -corner(r)), filled: false },
+};
+
+const f = (n: number): string => n.toFixed(2);
+
+/** Where a badge mark's centre sits from a star of radius `r`, along each axis. */
+const corner = (r: number): number => r * 0.7 + MARK_LOOK.badge + 1;
+
+/** A badge dot centred on cx,cy, as one path. */
+function dot(cx: number, cy: number): string {
   const b = MARK_LOOK.badge;
-  const corner = r * 0.7 + b + 1;
-  const dot = (cx: number, cy: number) => `M${f(cx - b)},${f(cy)}A${f(b)},${f(b)} 0 1 0 ${f(cx + b)},${f(cy)}A${f(b)},${f(b)} 0 1 0 ${f(cx - b)},${f(cy)}Z`;
-  switch (shape) {
-    case 'ring':
-      return `M${f(-out)},0A${f(out)},${f(out)} 0 1 0 ${f(out)},0A${f(out)},${f(out)} 0 1 0 ${f(-out)},0Z`;
-    case 'cross':
-      return `M${f(-out)},${f(-out)}L${f(out)},${f(out)}M${f(-out)},${f(out)}L${f(out)},${f(-out)}`;
-    case 'notch':
-      return `M${f(corner)},${f(-corner - b)}L${f(corner + b)},${f(-corner + b * 0.8)}L${f(corner - b)},${f(-corner + b * 0.8)}Z`;
-    case 'dot':
-    case 'hollow-dot':
-      return dot(-corner, -corner);
-    default:
-      throw new Error(`the registry names a status mark shape the galaxy cannot draw: ${shape}`);
-  }
+  return `M${f(cx - b)},${f(cy)}A${f(b)},${f(b)} 0 1 0 ${f(cx + b)},${f(cy)}A${f(b)},${f(b)} 0 1 0 ${f(cx - b)},${f(cy)}Z`;
 }
 
-/** Whether a status mark of `shape` is filled with its colour (true) or stroked with it. */
-export function markFill(shape: string): boolean {
-  return shape === 'notch' || shape === 'dot';
+/** A status mark of `shape` round a star of radius `r`: its path, and whether it is filled or stroked. */
+export function markShape(shape: MarkShape, r: number): { path: string; filled: boolean } {
+  const look = MARK_SHAPES[shape];
+  return { path: look.path(r), filled: look.filled };
 }
 
 /**
@@ -62,7 +80,6 @@ export function markFill(shape: string): boolean {
  * changes moves every node of that kind.
  */
 export function shapePath(shape: string, r: number): string {
-  const f = (n: number) => n.toFixed(2);
   switch (shape) {
     case 'square':
       return `M${f(-r)},${f(-r)}H${f(r)}V${f(r)}H${f(-r)}Z`;
