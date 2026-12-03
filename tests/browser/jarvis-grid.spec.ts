@@ -3,9 +3,7 @@
 // control reachable by keyboard with focus visible, and Siteimprove Alfa
 // passing on the page.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { Audit, Outcome } from '@siteimprove/alfa-act';
-import { Playwright } from '@siteimprove/alfa-playwright';
-import rules from '@siteimprove/alfa-rules';
+import { AAA_ONLY_RULES, auditWithAlfa } from './jarvis';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -26,6 +24,8 @@ function region(page: Page, role: 'region' | 'navigation', name: string): Locato
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
+  // The centre draws once the graph route has answered.
+  await expect(page.locator('svg[data-galaxy] [data-node]').first()).toBeVisible();
 });
 
 test('the G kit is styled under data-ui="glados" with the Obelisk palette', async ({ page }) => {
@@ -102,8 +102,8 @@ test('the seven regions are present, labelled and placed as the layout table say
     expect(boxes[i]?.y).toBeCloseTo(boxes[0]?.y ?? 0, 0);
   }
 
-  // Each region is labelled and, for now, empty.
-  for (const name of ['Focus', 'Centre', 'Stack findings', 'Usage', 'Skills catalogue', 'Brain observatory']) {
+  // Each region not built yet is labelled and empty.
+  for (const name of ['Stack findings', 'Usage', 'Skills catalogue', 'Brain observatory']) {
     await expect(region(page, 'region', name).getByText('Not built yet')).toBeVisible();
   }
 });
@@ -152,52 +152,11 @@ test('every control is reachable by keyboard, with focus visible', async ({ page
   expect(reached.sort()).toEqual([...expected].sort());
 });
 
-/**
- * Alfa's DOM reader (@siteimprove/alfa-dom 0.120.0) has no case for
- * CSSContainerRule: it throws on the first @container rule and drops the whole
- * stylesheet, so every rule would then be audited against default black on
- * white. The kit's CSS has six @container rules, and none applies to this page
- * at 1440 px (the three-col GPage layout, containers under 760 px, and .g-stat
- * and .g-seg-opt, which the page does not have). So they are deleted from the
- * live page before Alfa reads it, and the test checks it found exactly those.
- * Remove this when Alfa reads container rules.
- */
-async function withoutContainerRules(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const removed: string[] = [];
-    for (const sheet of document.styleSheets) {
-      for (let i = sheet.cssRules.length - 1; i >= 0; i -= 1) {
-        const rule = sheet.cssRules[i];
-        if (rule instanceof CSSContainerRule) {
-          removed.push(rule.conditionText);
-          sheet.deleteRule(i);
-        }
-      }
-    }
-    return removed.sort();
-  });
-}
-
-test('Siteimprove Alfa passes on the page', async ({ page }) => {
-  expect(await withoutContainerRules(page)).toEqual([
-    '(max-width: 260px)',
-    '(max-width: 559px)',
-    '(max-width: 759px)',
-    'g-page (max-width: 759px)',
-    'g-page (min-width: 1100px)',
-    'g-page (min-width: 760px)',
-  ]);
-  const document = await page.evaluateHandle(() => window.document);
-  const alfaPage = await Playwright.toPage(document);
-  // Alfa read the kit's stylesheet, not only the palette's one rule.
-  const read = [...alfaPage.document.style].reduce((n, sheet) => n + [...sheet.children()].length, 0);
-  expect(read).toBeGreaterThan(100);
-  const outcomes = await Audit.of(alfaPage, rules).evaluate();
-  const failed = [...outcomes]
-    .filter((outcome) => Outcome.isFailed(outcome))
-    .map((outcome) => {
-      const json = outcome.toJSON() as { rule: { uri: string }; target?: unknown };
-      return `${json.rule.uri}: ${JSON.stringify(json.target).slice(0, 200)}`;
-    });
-  expect(failed).toEqual([]);
+test('Siteimprove Alfa passes on the page, at WCAG 2.2 A and AA', async ({ page }) => {
+  // The rules left out check only AAA criteria: enhanced contrast and enhanced target size among them.
+  expect(AAA_ONLY_RULES).toContain('https://alfa.siteimprove.com/rules/sia-r66');
+  expect(AAA_ONLY_RULES).toContain('https://alfa.siteimprove.com/rules/sia-r111');
+  expect(AAA_ONLY_RULES).not.toContain('https://alfa.siteimprove.com/rules/sia-r69'); // contrast at AA and AAA: kept
+  expect(AAA_ONLY_RULES).not.toContain('https://alfa.siteimprove.com/rules/sia-r113'); // 24 px targets, AA: kept
+  expect(await auditWithAlfa(page)).toEqual([]);
 });

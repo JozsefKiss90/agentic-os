@@ -85,3 +85,99 @@ body {
 .jarvis-panel > .g-empty {
   flex: 1;
 }
+
+/* The centre: the current section fills the panel under its heading. */
+.jv-centre {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.jv-loading {
+  margin: 0;
+  color: var(--g-muted);
+}
+
+/* The Network section: the galaxy above its legend. */
+.jv-galaxy {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.jv-galaxy > svg {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+.jv-node {
+  cursor: pointer;
+}
+/* Keyboard focus on a node: the kit's ring. A click focuses the node too, so the ring also marks the last one picked. */
+.jv-node:focus {
+  outline: 2px solid var(--g-ring);
+  outline-offset: 2px;
+}
+.jv-tier-label {
+  fill: var(--g-ink);
+  font-size: 15px;
+}
+.jv-node-label {
+  fill: var(--g-ink);
+  pointer-events: none;
+}
+.jv-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--g-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.jv-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The focus panel. */
+.jv-focus {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow: auto;
+}
+.jv-focus p {
+  margin: 0;
+}
+.jv-focus-empty,
+.jv-focus-summary {
+  color: var(--g-muted);
+}
+.jv-focus-missing {
+  color: var(--g-ink);
+}
+.jv-focus-subhead {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.jv-focus-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.jv-focus-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

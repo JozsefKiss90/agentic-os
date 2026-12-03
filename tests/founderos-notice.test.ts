@@ -14,9 +14,20 @@ function filesIn(dir: string): string[] {
     .map((entry) => path.relative(ROOT, path.join(entry.parentPath, entry.name)));
 }
 
-/** The copied files: the kit's folders hold nothing else. */
+/** Jarvis's own parts of the kit, written here; a file in it copied or adapted from FounderOS is listed below. */
+const JARVIS = 'components/g/jarvis';
+
+/** The files in components/g/jarvis/ copied or adapted from FounderOS. */
+const COPIED_INTO_JARVIS = [
+  'components/g/jarvis/useSvgCamera.ts',
+  'components/g/jarvis/galaxy-layout.ts',
+  'components/g/jarvis/Galaxy.tsx',
+];
+
+/** The copied files: the kit's folders hold nothing else, but for Jarvis's own folder. */
 const COPIED = [
-  ...filesIn('components/g'),
+  ...filesIn('components/g').filter((file) => !file.startsWith(`${JARVIS}/`)),
+  ...COPIED_INTO_JARVIS,
   ...filesIn('components/ui'),
   ...filesIn('lib'),
   'app/g-kit.css',
@@ -28,9 +39,14 @@ test('every copied file names FounderOS, its commit and the MIT licence in its h
   expect(COPIED.length).toBeGreaterThanOrEqual(60);
   const without = COPIED.filter((file) => {
     const head = fs.readFileSync(path.join(ROOT, file), 'utf8').slice(0, 600);
-    return !(head.includes('Copied from FounderOS') && head.includes('e26392c') && head.includes('MIT licence') && head.includes('THIRD-PARTY-NOTICES.md'));
+    return !(/(Copied|Adapted) from FounderOS/.test(head) && head.includes('e26392c') && head.includes('MIT licence') && head.includes('THIRD-PARTY-NOTICES.md'));
   });
   expect(without).toEqual([]);
+});
+
+test("a file in Jarvis's own folder that names FounderOS is one of the listed copies", () => {
+  const naming = filesIn(JARVIS).filter((file) => fs.readFileSync(path.join(ROOT, file), 'utf8').slice(0, 600).includes('from FounderOS'));
+  expect(naming.sort()).toEqual([...COPIED_INTO_JARVIS].sort());
 });
 
 test('the licence notices name FounderOS with the MIT licence text, and the Geist fonts with the OFL', () => {

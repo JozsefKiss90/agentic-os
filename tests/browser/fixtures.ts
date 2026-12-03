@@ -1,0 +1,53 @@
+// The two vaults the browser checks serve: the fixture vault, with a tool
+// implemented, one retired and a free note, and the day-one vault generated
+// from the same matrix, where every tool is catalogued and every need
+// uncovered. Each is built in a temp folder; the caller removes it.
+import { runCli } from '@/engine/cli';
+import { makeGitVault } from '../fixture-git-vault';
+import { CLUSTERS, NEEDS, makeRepo, readNote, row, writeNote, type FixtureMatrix } from '../fixture-vault';
+
+export const FIXTURES = ['vault', 'day-one'] as const;
+export type FixtureName = (typeof FIXTURES)[number];
+
+/**
+ * Five tools in two tiers. alpha and beta (0A) serve N01, alpha as the best
+ * fit; alpha implements 0B and shares the overlap group `pair` with gamma
+ * (1A). gamma and epsilon (1A) serve N02, epsilon as the best fit. delta (0B)
+ * has no cross-reference.
+ */
+export const MATRIX: FixtureMatrix = {
+  rows: [
+    row({ Needs: 'N01', 'Best fit': 'Yes', 'Implements cluster': '0B' }),
+    row({ ID: 'beta', Tool: 'Beta', Capability: 'Does beta things', Needs: 'N01', Kind: 'MCP server' }),
+    row({ ID: 'gamma', Tool: 'Gamma', Capability: 'Does gamma things', Tier: 'T1', Cluster: 'Skills', 'Cluster ID': '1A', 'Decision class': 'Optional', Needs: 'N02' }),
+    row({ ID: 'delta', Tool: 'Delta', Capability: 'Does delta things', Cluster: 'Hosts', 'Cluster ID': '0B' }),
+    row({ ID: 'epsilon', Tool: 'Epsilon', Capability: 'Does epsilon things', Tier: 'T1', Cluster: 'Skills', 'Cluster ID': '1A', Needs: 'N02', 'Best fit': 'Yes' }),
+  ],
+  clusters: CLUSTERS,
+  needs: [...NEEDS, { ...NEEDS[0], id: 'N02', label: 'Deploy', home_cluster: '0B' }],
+  overlaps: { pair: ['alpha', 'gamma'] },
+};
+
+const IDEA = ['---', 'type: note', 'title: An idea', '---', '', 'It needs [[alpha|the alpha tool]].', ''].join('\n');
+
+function run(env: Record<string, string>, ...argv: string[]): void {
+  const result = runCli(argv, env);
+  if (result.exitCode !== 0) throw new Error(`${argv[0]} failed in the fixture: ${result.stderr}`);
+}
+
+/** The environment that points the engine at the named fixture, built in a temp folder. */
+export function buildFixture(name: FixtureName): Record<string, string> {
+  if (name === 'day-one') {
+    const { env } = makeRepo(MATRIX);
+    run(env, 'generate');
+    return env;
+  }
+  const { env, vaultDir } = makeGitVault(MATRIX);
+  run(env, 'promote', 'beta', '--evidence', 'path:/usr/lib/beta', '--active-declared', 'yes', '--attest', '--', 'beta', '--version');
+  run(env, 'promote', 'gamma', '--evidence', 'path:/usr/lib/gamma', '--attest', '--', 'gamma', '--version');
+  run(env, 'retire', 'beta', '--reason', 'Superseded by gamma', '--replaced-by', 'gamma');
+  writeNote(vaultDir, 'notes/Idea.md', IDEA);
+  // A hand link outside alpha's generated block, so the free note is linked both ways.
+  writeNote(vaultDir, 'tools/alpha.md', readNote(vaultDir, 'tools/alpha.md').replace('# Alpha', '# Alpha\n\nSee [[Idea]].'));
+  return env;
+}
