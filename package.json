@@ -9,7 +9,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.strict.json",
     "test": "vitest run",
     "lint": "tsx engine/bin.ts lint",
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
@@ -21,11 +21,14 @@
     "sync-matrix": "tsx engine/bin.ts sync-matrix",
     "generate": "tsx engine/bin.ts generate",
     "export-state": "tsx engine/bin.ts export-state",
-    "export-schemas": "tsx engine/bin.ts export-schemas"
+    "export-schemas": "tsx engine/bin.ts export-schemas",
+    "test:browser": "next build && playwright test",
+    "check-tokens": "AGENTIC_OS_DESIGN_MD=${AGENTIC_OS_DESIGN_MD:-../roadmap/DESIGN.md} vitest run tests/obelisk-tokens.test.ts"
   },
   "dependencies": {
     "@quartz-community/remark-obsidian": "2.2.6",
     "hast-util-to-mdast": "10.1.4",
+    "lucide-react": "0.441.0",
     "next": "14.2.35",
     "react": "18.3.1",
     "react-dom": "18.3.1",
@@ -41,6 +44,12 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@siteimprove/alfa-act": "0.120.0",
+    "@siteimprove/alfa-dom": "0.120.0",
+    "@siteimprove/alfa-playwright": "0.84.4",
+    "@siteimprove/alfa-rules": "0.120.0",
+    "@siteimprove/alfa-web": "0.120.0",
     "@types/hast": "3.0.5",
     "@types/mdast": "4.0.4",
     "@types/node": "22.20.7",
@@ -48,6 +57,7 @@
     "@types/react-dom": "18.3.7",
     "autoprefixer": "10.7.1",
     "fast-check": "4.11.0",
+    "playwright": "1.65.2",
     "postcss": "8.5.34",
     "tailwindcss": "3.4.19",
     "tsx": "4.23.15",

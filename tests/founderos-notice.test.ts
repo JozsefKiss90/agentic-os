@@ -1,0 +1,39 @@
+// Every file copied from FounderOS keeps the MIT notice, and the repo's
+// licence notices name FounderOS with its licence text.
+import fs from 'node:fs';
+import path from 'node:path';
+import { expect, test } from 'vitest';
+
+const ROOT = path.resolve(__dirname, '..');
+
+function filesIn(dir: string): string[] {
+  return fs.readdirSync(path.join(ROOT, dir)).map((name) => path.join(dir, name));
+}
+
+/** The copied files: the kit's folders hold nothing else. */
+const COPIED = [
+  ...filesIn('components/g'),
+  ...filesIn('components/ui'),
+  ...filesIn('lib'),
+  'app/g-kit.css',
+  'app/g-kit-base.css',
+  'tailwind.config.ts',
+];
+
+test('every copied file names FounderOS, its commit and the MIT licence in its header', () => {
+  expect(COPIED.length).toBeGreaterThanOrEqual(60);
+  const without = COPIED.filter((file) => {
+    const head = fs.readFileSync(path.join(ROOT, file), 'utf8').slice(0, 600);
+    return !(head.includes('Copied from FounderOS') && head.includes('e26392c') && head.includes('MIT licence') && head.includes('THIRD-PARTY-NOTICES.md'));
+  });
+  expect(without).toEqual([]);
+});
+
+test('the licence notices name FounderOS with the MIT licence text, and the Geist fonts with the OFL', () => {
+  const notices = fs.readFileSync(path.join(ROOT, 'THIRD-PARTY-NOTICES.md'), 'utf8');
+  expect(notices).toContain('https://github.com/Bennettxai/FounderOS');
+  expect(notices).toContain('Copyright (c) 2026 FounderOS');
+  expect(notices).toContain('Permission is hereby granted, free of charge');
+  expect(notices).toContain('Copyright 2024 The Geist Project Authors');
+  expect(notices).toContain('SIL OPEN FONT LICENSE Version 1.1');
+});

@@ -10,3 +10,7 @@ vault/.obsidian/*
 # Local tool output: the code graph and the Serena index.
 graphify-out/
 .serena/
+
+# Playwright's output.
+test-results/
+playwright-report/

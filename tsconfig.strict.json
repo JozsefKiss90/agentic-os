@@ -1,0 +1,10 @@
+{
+  "//": "The engine, its routes, the tests and Jarvis's own design code are checked with noUncheckedIndexedAccess. tsconfig.json leaves it off because the G kit copied from FounderOS (components/g, components/ui, lib) was written without it and is kept as copied. npm run typecheck runs both.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noUncheckedIndexedAccess": true,
+    "incremental": false
+  },
+  "include": ["next-env.d.ts", "engine/**/*.ts", "tests/**/*.ts", "app/api/**/*.ts", "design/**/*.ts"],
+  "exclude": ["node_modules"]
+}
