@@ -8,14 +8,20 @@
 // not set here.
 import { OBELISK_TOKENS, type ObeliskColour } from './obelisk-tokens';
 
-/** Jarvis sets data-accent="obelisk" on <html>, beside data-ui="glados". */
+/** The kit's UI style: its CSS applies only under data-ui="glados" on <html>. */
+export const GLADOS_UI = 'glados';
+
+/** The palette Jarvis names in data-accent on <html>. */
 export const OBELISK_ACCENT = 'obelisk';
 
+/** The Obelisk is drawn dark; Jarvis sets data-mode="dark" on <html>. */
+export const OBELISK_MODE = 'dark';
+
 /**
- * Two attributes and :root, so it outranks the kit's own palettes, the
+ * Three attributes and :root, so it outranks the kit's own palettes, the
  * strongest of which is :root[data-ui='glados']:not([data-accent]).
  */
-export const OBELISK_SCOPE = `:root[data-ui='glados'][data-accent='${OBELISK_ACCENT}']`;
+export const OBELISK_SCOPE = `:root[data-ui='${GLADOS_UI}'][data-accent='${OBELISK_ACCENT}'][data-mode='${OBELISK_MODE}']`;
 
 type Slot =
   | { colour: ObeliskColour }
@@ -25,6 +31,70 @@ type Slot =
   /** A value the Obelisk has no token for, with the reason. */
   | { value: string; why: string };
 
+/** The kit's slots this palette sets. A slot not listed here cannot be set by mistake. */
+export type KitSlot =
+  | '--g-bg'
+  | '--g-bg-lift'
+  | '--g-card'
+  | '--g-card-2'
+  | '--g-well'
+  | '--g-viz-stage'
+  | '--g-scrim'
+  | '--g-shadow'
+  | '--g-shadow-sm'
+  | '--g-hero-a'
+  | '--g-hero-b'
+  | '--g-hero-c'
+  | '--g-ink'
+  | '--g-ink-inverse'
+  | '--g-muted'
+  | '--g-dim'
+  | '--g-line'
+  | '--g-ring'
+  | '--g-track'
+  | '--g-track-soft'
+  | '--g-hero-a-ink'
+  | '--g-hero-b-ink'
+  | '--g-hero-c-ink'
+  | '--g-on-hero'
+  | '--g-on-hero-dim'
+  | '--g-on-hero-faint'
+  | '--g-accent'
+  | '--g-accent-rgb'
+  | '--g-accent-2'
+  | '--g-badge'
+  | '--g-badge-ink'
+  | '--g-ok'
+  | '--g-warn'
+  | '--g-err'
+  | '--g-diff-add-fg'
+  | '--g-diff-del-fg'
+  | '--g-series-1'
+  | '--g-series-2'
+  | '--g-series-3'
+  | '--g-series-4'
+  | '--g-series-5'
+  | '--g-series-6'
+  | '--g-cat-7'
+  | '--g-cat-8'
+  | '--g-cat-9'
+  | '--g-cat-10'
+  | '--g-cat-11'
+  | '--g-r-card'
+  | '--g-r-well'
+  | '--g-r-input'
+  | '--g-r-pill'
+  | '--gl-r-well'
+  | '--solid-bg'
+  | '--launcher-clear'
+  | '--g-fs-display'
+  | '--g-fs-section'
+  | '--g-fs-title'
+  | '--g-fs-card'
+  | '--g-fs-body'
+  | '--g-fs-cap'
+  | '--g-fs-faint';
+
 const FLAT = 'DESIGN.md: the panels stay flat, no shadow, no glow, no gradient';
 
 /**
@@ -32,7 +102,7 @@ const FLAT = 'DESIGN.md: the panels stay flat, no shadow, no glow, no gradient';
  * categorical colours 7 to 11 are placeholders until the design loop's
  * direction stage chooses the chart and kind colours.
  */
-export const OBELISK_PALETTE: Readonly<Record<string, Slot>> = {
+export const OBELISK_PALETTE: Readonly<Record<KitSlot, Slot>> = {
   // Ground and surfaces.
   '--g-bg': { colour: 'stage' },
   '--g-bg-lift': { value: 'transparent', why: FLAT },

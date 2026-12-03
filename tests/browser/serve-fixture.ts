@@ -3,6 +3,7 @@
 // removed when the server stops. Playwright's webServer runs this; run
 // `next build` first (npm run test:browser does).
 import { spawn } from 'node:child_process';
+import path from 'node:path';
 import { runCli } from '@/engine/cli';
 import { removeTempDirs } from '../fixture-roadmap';
 import { makeRepo } from '../fixture-vault';
@@ -16,7 +17,10 @@ if (generated.exitCode !== 0) {
   process.exit(1);
 }
 
-const server = spawn('npx', ['next', 'start', '--port', port], {
+// next itself, not through npx, so the SIGTERM Playwright sends reaches the
+// server and the port is freed.
+const next = path.resolve(__dirname, '..', '..', 'node_modules', '.bin', 'next');
+const server = spawn(next, ['start', '--port', port], {
   env: { ...process.env, ...repo.env },
   stdio: 'inherit',
 });

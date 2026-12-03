@@ -6,8 +6,12 @@ import { expect, test } from 'vitest';
 
 const ROOT = path.resolve(__dirname, '..');
 
+/** Every file under `dir`, at any depth. */
 function filesIn(dir: string): string[] {
-  return fs.readdirSync(path.join(ROOT, dir)).map((name) => path.join(dir, name));
+  return fs
+    .readdirSync(path.join(ROOT, dir), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.relative(ROOT, path.join(entry.parentPath, entry.name)));
 }
 
 /** The copied files: the kit's folders hold nothing else. */

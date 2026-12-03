@@ -108,6 +108,19 @@ test('the seven regions are present, labelled and placed as the layout table say
   }
 });
 
+test('at 1440 by 900 the page scrolls a little: the lower row and the tier cards sit below the first screen', async ({ page }) => {
+  const viewport = page.viewportSize();
+  if (viewport === null) throw new Error('no viewport');
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  expect(height).toBeGreaterThan(viewport.height);
+  expect(height).toBeLessThan(viewport.height * 1.75); // a little: well under two screens
+  // The three columns are on the first screen, the lower row does not fit on
+  // it, and the tier cards are wholly below it.
+  for (const name of ['Focus', 'Centre', 'Stack findings']) expect(bottom(await box(region(page, 'region', name)))).toBeLessThanOrEqual(viewport.height);
+  for (const name of ['Usage', 'Skills catalogue', 'Brain observatory']) expect(bottom(await box(region(page, 'region', name)))).toBeGreaterThan(viewport.height);
+  expect((await box(region(page, 'region', 'Tiers'))).y).toBeGreaterThanOrEqual(viewport.height);
+});
+
 /** Every element the page lets the keyboard reach, in DOM order. */
 async function tabbable(page: Page): Promise<string[]> {
   return page.evaluate(() => {

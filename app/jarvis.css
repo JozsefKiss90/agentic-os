@@ -35,10 +35,12 @@ body {
 }
 
 .jarvis-grid {
+  /* The three columns: focus, centre, stack findings. The lower row keeps them. */
+  --jarvis-columns: 300px minmax(0, 1fr) 300px;
   display: grid;
   gap: 8px;
   padding: 8px;
-  grid-template-columns: 300px minmax(0, 1fr) 300px;
+  grid-template-columns: var(--jarvis-columns);
   grid-template-rows: auto auto 640px 230px auto;
   grid-template-areas:
     'strip strip strip'
@@ -59,7 +61,7 @@ body {
 .jarvis-lower {
   display: grid;
   gap: 8px;
-  grid-template-columns: 300px minmax(0, 1fr) 300px;
+  grid-template-columns: var(--jarvis-columns);
 }
 
 .jarvis-tier-cards {

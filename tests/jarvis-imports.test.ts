@@ -16,15 +16,30 @@ function filesUnder(dir: string, keep: (file: string) => boolean): string[] {
   return out;
 }
 
-/** The module specifiers a file imports, type-only imports left out. */
-function imports(file: string): string[] {
-  const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+/**
+ * The module specifiers in `text`: static imports and re-exports, side-effect
+ * imports, dynamic import() and require(). Type-only imports and re-exports
+ * are left out, since they load nothing.
+ */
+export function specifiers(text: string): string[] {
   const out: string[] = [];
-  for (const m of text.matchAll(/^\s*(import|export)\s+(type\s+)?[^'";]*?from\s+['"]([^'"]+)['"]|^\s*import\s+['"]([^'"]+)['"]/gm)) {
-    if (m[2] !== undefined) continue;
-    out.push(m[3] ?? m[4] ?? '');
+  const patterns = [
+    /^\s*(?:import|export)\s+(type\s+)?[^'";]*?\bfrom\s+['"]([^'"]+)['"]/gm,
+    /^\s*import\s+()['"]([^'"]+)['"]/gm,
+    /\bimport\(\s*()['"]([^'"]+)['"]\s*\)/g,
+    /\brequire\(\s*()['"]([^'"]+)['"]\s*\)/g,
+  ];
+  for (const pattern of patterns) {
+    for (const m of text.matchAll(pattern)) {
+      if (m[1]) continue;
+      out.push(m[2] ?? '');
+    }
   }
   return out;
+}
+
+function imports(file: string): string[] {
+  return specifiers(fs.readFileSync(path.join(ROOT, file), 'utf8'));
 }
 
 /** What a Jarvis page file may import: the kit, the Obelisk design code, and the framework. */
@@ -37,13 +52,66 @@ function allowed(specifier: string): boolean {
   );
 }
 
-/** Jarvis's page files: everything under app/ except the read-only routes. */
-const PAGE_FILES = filesUnder('app', (file) => /\.(ts|tsx)$/.test(file) && !file.startsWith(path.join('app', 'api')));
+/** three.js: the `three` package and its modules, and the @react-three packages. */
+function isThree(name: string): boolean {
+  return /^three(\/|$)|^@react-three\//.test(name);
+}
+
+/** Jarvis's page files: everything under app/ except the read-only routes in app/api/. */
+const PAGE_FILES = filesUnder('app', (file) => /\.(ts|tsx)$/.test(file) && !file.startsWith(path.join('app', 'api') + path.sep));
+
+/** The repo file a specifier names, if it names one: `@/` paths and relative paths, with or without extension. */
+function resolveInRepo(from: string, specifier: string): string | null {
+  let base: string;
+  if (specifier.startsWith('@/')) base = specifier.slice(2);
+  else if (specifier.startsWith('.')) base = path.join(path.dirname(from), specifier);
+  else return null;
+  for (const candidate of [base, `${base}.ts`, `${base}.tsx`, path.join(base, 'index.ts'), path.join(base, 'index.tsx')]) {
+    const full = path.join(ROOT, candidate);
+    if (fs.existsSync(full) && fs.statSync(full).isFile()) return path.normalize(candidate);
+  }
+  return null;
+}
+
+/** Every package the page loads, through every repo module it reaches. */
+function packagesReached(entries: string[]): Set<string> {
+  const seen = new Set<string>();
+  const packages = new Set<string>();
+  const queue = [...entries];
+  while (queue.length > 0) {
+    const file = queue.pop() as string;
+    if (seen.has(file)) continue;
+    seen.add(file);
+    if (!/\.(ts|tsx)$/.test(file)) continue;
+    for (const specifier of imports(file)) {
+      const inRepo = resolveInRepo(file, specifier);
+      if (inRepo !== null) queue.push(inRepo);
+      else if (!specifier.startsWith('.') && !specifier.startsWith('@/')) packages.add(specifier);
+    }
+  }
+  return packages;
+}
 
 describe('Jarvis imports', () => {
-  test('the rule sees the page', () => {
+  test('the rule sees the page, and not the routes', () => {
     expect(PAGE_FILES).toContain(path.join('app', 'page.tsx'));
     expect(PAGE_FILES).toContain(path.join('app', 'layout.tsx'));
+    expect(PAGE_FILES.filter((file) => file.startsWith(path.join('app', 'api')))).toEqual([]);
+  });
+
+  test('reads every way a module is loaded, and skips type-only imports', () => {
+    const text = [
+      "import a from 'a';",
+      "import { b } from 'b';",
+      "import type { C } from 'c';",
+      "import './d.css';",
+      "export { e } from 'e';",
+      "export * from 'f';",
+      "export type { G } from 'g';",
+      "const h = await import('h');",
+      "const i = require('i');",
+    ].join('\n');
+    expect(specifiers(text).sort()).toEqual(['./d.css', 'a', 'b', 'e', 'f', 'h', 'i']);
   });
 
   test('no page file imports a component from outside the G kit', () => {
@@ -57,11 +125,19 @@ describe('Jarvis imports', () => {
     }
   });
 
+  test('the page does not load the YAML parser: the token check stays out of its module graph', () => {
+    const reached = packagesReached([path.join('app', 'page.tsx'), path.join('app', 'layout.tsx')]);
+    expect(reached.has('react')).toBe(true); // the walk reaches the kit
+    expect(reached.has('lucide-react')).toBe(true);
+    expect(reached.has('yaml')).toBe(false);
+  });
+
   test('there is no three.js: not a dependency, and not imported', () => {
+    expect(['three', 'three/examples/jsm/controls/OrbitControls.js', '@react-three/fiber'].every(isThree)).toBe(true);
+    expect(['threejs-skills', 'react', '@siteimprove/alfa-rules'].some(isThree)).toBe(false);
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-    const deps = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
-    expect(deps.filter((name) => /^(three|@react-three\/)|three/.test(name))).toEqual([]);
+    expect(Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter(isThree)).toEqual([]);
     const code = ['app', 'components', 'lib', 'design'].flatMap((dir) => filesUnder(dir, (f) => /\.(ts|tsx)$/.test(f)));
-    expect(code.filter((file) => imports(file).some((s) => /^(three|@react-three\/)/.test(s)))).toEqual([]);
+    expect(code.filter((file) => imports(file).some(isThree))).toEqual([]);
   });
 });

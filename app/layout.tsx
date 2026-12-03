@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
-import { OBELISK_ACCENT, obeliskPaletteCss } from '@/design/obelisk-palette';
+import { GLADOS_UI, OBELISK_ACCENT, OBELISK_MODE, obeliskPaletteCss } from '@/design/obelisk-palette';
 import './globals.css';
 import './g-kit-base.css';
 import './g-kit.css';
@@ -24,7 +24,7 @@ const fontGeistMono = localFont({ src: './fonts/GeistMono[wght].ttf', display: '
  */
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${fontGeist.variable} ${fontGeistMono.variable}`} data-ui="glados" data-accent={OBELISK_ACCENT} data-mode="dark">
+    <html lang="en" className={`${fontGeist.variable} ${fontGeistMono.variable}`} data-ui={GLADOS_UI} data-accent={OBELISK_ACCENT} data-mode={OBELISK_MODE}>
       <head>
         <style id="obelisk-palette" dangerouslySetInnerHTML={{ __html: obeliskPaletteCss() }} />
       </head>

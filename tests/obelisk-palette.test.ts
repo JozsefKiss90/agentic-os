@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { OBELISK_SCOPE, obeliskPaletteCss } from '@/design/obelisk-palette';
+import { GLADOS_UI, OBELISK_ACCENT, OBELISK_MODE, OBELISK_PALETTE, OBELISK_SCOPE, obeliskPaletteCss } from '@/design/obelisk-palette';
 
 const KIT_CSS = fs.readFileSync(path.resolve(__dirname, '..', 'app', 'g-kit.css'), 'utf8');
 
@@ -39,9 +39,16 @@ describe('the Obelisk palette', () => {
   const css = obeliskPaletteCss();
   const set = declarations(css);
 
-  test('applies under data-ui="glados" with the Obelisk accent, which outranks every palette the kit ships', () => {
-    expect(OBELISK_SCOPE).toBe(":root[data-ui='glados'][data-accent='obelisk']");
+  test('applies under data-ui="glados" with the Obelisk accent in dark mode, which outranks every palette the kit ships', () => {
+    expect([GLADOS_UI, OBELISK_ACCENT, OBELISK_MODE]).toEqual(['glados', 'obelisk', 'dark']);
+    expect(OBELISK_SCOPE).toBe(":root[data-ui='glados'][data-accent='obelisk'][data-mode='dark']");
     expect(css.startsWith(`${OBELISK_SCOPE} {`)).toBe(true);
+  });
+
+  test('sets only slots the kit declares or reads, so a misspelt slot is caught', () => {
+    const known = new Set([...KIT_CSS.matchAll(/(?:var\(|^\s*)(--[a-z0-9-]+)/gm)].map((m) => m[1]));
+    expect(known.size).toBeGreaterThan(100);
+    expect(Object.keys(OBELISK_PALETTE).filter((slot) => !known.has(slot))).toEqual([]);
   });
 
   test('sets every slot the kit gives a value of its own', () => {
@@ -73,5 +80,20 @@ describe('the Obelisk palette', () => {
     expect(set.get('--g-fs-body')).toBe('0.8125rem'); // 13px
     expect(set.get('--g-fs-cap')).toBe('0.6875rem'); // 11px
     expect(set.get('--g-fs-display')).toBe('2rem'); // 32px
+  });
+});
+
+describe('the Tailwind config', () => {
+  test('reads no CSS variable that nothing sets, unless it has a fallback', () => {
+    const config = fs.readFileSync(path.resolve(__dirname, '..', 'tailwind.config.ts'), 'utf8');
+    const css = ['g-kit.css', 'g-kit-base.css', 'jarvis.css'].map((f) => fs.readFileSync(path.resolve(__dirname, '..', 'app', f), 'utf8')).join('\n');
+    const set = new Set([
+      ...[...css.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]),
+      ...Object.keys(OBELISK_PALETTE),
+      '--font-sans', // next/font, in app/layout.tsx
+      '--font-mono',
+    ]);
+    const unset = [...config.matchAll(/var\((--[a-z0-9-]+)\s*(,)?/g)].filter((m) => m[2] === undefined && !set.has(m[1] ?? '')).map((m) => m[1]);
+    expect(unset).toEqual([]);
   });
 });
