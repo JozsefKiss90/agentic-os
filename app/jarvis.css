@@ -652,3 +652,58 @@ body {
   font-size: 11.5px;
 }
 /* end Usage (ticket 34) */
+
+/* Skills catalogue (ticket 35) */
+.jv-skills {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.jv-skills-quiet {
+  margin: 0;
+  color: var(--g-muted);
+  font-size: 12px;
+}
+.jv-skills-folder {
+  overflow-wrap: anywhere;
+}
+/* The list scrolls inside the panel, so a long catalogue does not stretch the lower row. */
+.jv-skills-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 420px;
+  overflow: auto;
+}
+.jv-skills-group-name {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+.jv-skills-count {
+  color: var(--g-muted);
+  font-variant-numeric: tabular-nums;
+}
+/* The description wraps to two lines instead of one clipped line. */
+.jv-skills-row .g-row-meta {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+.jv-skill-text {
+  margin: 8px 0 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--g-well);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.jv-skill-text:focus-visible {
+  outline: 2px solid var(--g-ring);
+  outline-offset: 2px;
+}

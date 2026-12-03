@@ -22,6 +22,7 @@ const COPIED_INTO_JARVIS = [
   'components/g/jarvis/useSvgCamera.ts',
   'components/g/jarvis/galaxy-layout.ts',
   'components/g/jarvis/Galaxy.tsx',
+  'components/g/jarvis/SkillsCatalogue.tsx',
 ];
 
 /** The copied files: the kit's folders hold nothing else, but for Jarvis's own folder. */
@@ -31,6 +32,7 @@ const COPIED = [
   ...filesIn('components/ui'),
   ...filesIn('lib'),
   'engine/routes/usage.ts',
+  'app/api/skills/[id]/route.ts',
   'app/g-kit.css',
   'app/g-kit-base.css',
   'tailwind.config.ts',
