@@ -260,3 +260,87 @@ body {
   color: var(--g-muted);
   font-size: 12px;
 }
+
+/* ticket 29: top strip and tier cards */
+/* The strip: the page's title and the counts on one line, so the three
+   columns stay on the first screen. */
+.jarvis-grid > [data-region='strip'] {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 32px;
+}
+.jv-strip {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.jv-strip-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+}
+.jv-strip-stat,
+.jv-tier-card-counts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.jv-strip-stat dt,
+.jv-tier-card-counts dt {
+  color: var(--g-muted);
+  font-size: 12px;
+}
+.jv-strip-stat dd,
+.jv-tier-card-counts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.jv-strip-stat code {
+  font-family: var(--font-mono, ui-monospace), monospace;
+}
+
+/* A tier card: the whole card is its heading's button, stretched over it. */
+.jv-tier-card {
+  position: relative;
+}
+.jv-tier-card p {
+  margin: 0;
+}
+.jv-tier-card-name {
+  color: var(--g-muted);
+  font-size: 12px;
+}
+.jv-tier-card-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.jv-tier-card-button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.jv-tier-card-button:focus-visible {
+  outline: 2px solid var(--g-ring);
+  outline-offset: 2px;
+}
+.jv-tier-card[data-focused='true'] {
+  box-shadow: inset 0 0 0 1px var(--g-ring);
+}
+.jv-tier-card-counts {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.jv-tier-card-counts > div {
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 8px;
+}

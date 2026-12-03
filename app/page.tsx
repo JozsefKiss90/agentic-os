@@ -1,13 +1,14 @@
 // Jarvis: the seven regions of the reference grid (the Jarvis spec's layout
 // table), built from the G kit alone. The section tabs, the focus panel and
 // the centre share the page state and are drawn by the kit's Workspace; the
-// other regions are empty and labelled until the ticket that fills them.
+// top strip and the tier cards read the summary and graph routes; the other
+// regions are empty and labelled until the ticket that fills them.
 import { GPage } from '@/components/g/Frame';
 import { Panel } from '@/components/g/jarvis/Panel';
 import { jarvisSettings } from '@/components/g/jarvis/settings';
+import { TierCards } from '@/components/g/jarvis/TierCards';
+import { TopStrip } from '@/components/g/jarvis/TopStrip';
 import { Workspace } from '@/components/g/jarvis/Workspace';
-
-const TIERS = ['T0', 'T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'] as const;
 
 // Served per request, so the settings' environment variables are read when the
 // page is served, not when it is built.
@@ -22,7 +23,7 @@ export default function JarvisPage() {
       </a>
       <main id="jarvis-main" tabIndex={-1} className="jarvis-grid">
         <Panel name="strip" region="strip" title="Jarvis" heading="page">
-          {null}
+          <TopStrip />
         </Panel>
         <Workspace settings={settings} />
         <Panel name="findings" region="findings" title="Stack findings" />
@@ -32,11 +33,7 @@ export default function JarvisPage() {
           <Panel name="brain" region="brain" title="Brain observatory" />
         </div>
         <Panel name="tiers" region="tiers" title="Tiers">
-          <ul className="jarvis-tier-cards">
-            {TIERS.map((tier) => (
-              <Panel key={tier} name={`tier-${tier}`} tier={tier} title={tier} heading="h3" as="li" />
-            ))}
-          </ul>
+          <TierCards />
         </Panel>
       </main>
     </GPage>
