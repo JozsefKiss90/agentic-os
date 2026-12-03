@@ -209,3 +209,40 @@ export function obeliskPaletteCss(): string {
   const lines = Object.entries(OBELISK_PALETTE).map(([name, slot]) => `  ${name}: ${resolve(slot)};`);
   return `${OBELISK_SCOPE} {\n${lines.join('\n')}\n}\n`;
 }
+
+/**
+ * The galaxy's look (the Network section, components/g/jarvis/Galaxy.tsx):
+ * how faint, how dashed and how filled its marks are drawn. Placeholders, as
+ * the ticket 08 prototype drew them, until the design direction for Jarvis
+ * (ticket 37) chooses them.
+ */
+export const GALAXY_LOOK = {
+  /** The opacity of a catalogued or retired star. */
+  faint: 0.4,
+  /** How much smaller a catalogued star is than an implemented one of the same authority. */
+  cataloguedScale: 0.6,
+  /** The opacity of a node outside the focused node's two-hop neighbourhood. */
+  outside: 0.14,
+  /** The ribbons' opacity while a node is focused. */
+  ribbonsWhileFocused: 0.25,
+  /** The fill opacity of a tier's wedge, alternating, and of the focused tier's. */
+  wedgeFill: [0.06, 0.035] as const,
+  wedgeFillFocused: 0.14,
+  /** The ninth wedge's outline, which says it holds no tier. */
+  notesWedgeDash: '3 4',
+  /** The dash pattern of each edge stroke the kind registry names. */
+  dash: { solid: undefined, dashed: '6 4', dotted: '1.5 3' } as Readonly<Record<string, string | undefined>>,
+} as const;
+
+/**
+ * A kind registry colour slot (engine/graph/registry.ts) as a kit colour:
+ * `kind-N` a categorical colour, `edge-N` a series colour. Placeholders until
+ * ticket 37 chooses the kind colours.
+ */
+export function slotColour(slot: string): string {
+  const kind = /^kind-(\d+)$/.exec(slot);
+  if (kind) return `var(--g-cat-${kind[1]}, var(--g-ink))`;
+  const edge = /^edge-(\d+)$/.exec(slot);
+  if (edge) return `var(--g-series-${edge[1]}, var(--g-cat-${edge[1]}, var(--g-muted)))`;
+  return 'var(--g-ink)';
+}

@@ -12,20 +12,26 @@
 'use client';
 
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
-import type { GraphNode, KnowledgeGraph } from '@/engine/schema/graph';
+import { GALAXY_LOOK } from '@/design/obelisk-palette';
+import { NODE_KIND_REGISTRY } from '@/engine/graph/registry';
+import type { GraphEdge, GraphNode, KnowledgeGraph } from '@/engine/schema/graph';
 import { GEOMETRY, galaxyLayout, neighbourhood, polar, ringPath, type Placed } from './galaxy-layout';
-import { NODE_KIND_REGISTRY, edgeKind, nodeKind, shapePath } from './kinds';
+import { edgeKind, nodeKind, shapePath } from './kinds';
 import { useSvgCamera } from './useSvgCamera';
 
 const VIEW = 1000;
-/** How faint a catalogued or retired star is drawn. */
-const FAINT = 0.4;
-/** How faint a node outside the focused neighbourhood is drawn. */
-const OUTSIDE = 0.14;
 const LABEL_BUDGET = 22;
+
+// useSvgCamera's arguments, named: the camera is on, leans 1.13 times toward
+// the cursor, and leaves the wheel to the page.
+const CAMERA_ON = true;
+const CAMERA_LEAN = 1.13;
+const CAMERA_TAKES_WHEEL = false;
 
 export type GalaxyProps = {
   graph: KnowledgeGraph;
+  /** The needs an implemented tool serves (graph-facts.ts). */
+  covered: ReadonlySet<string>;
   focusId: string | null;
   onFocus: (id: string) => void;
 };
@@ -47,21 +53,10 @@ function nameOf(node: GraphNode, covered: boolean): string {
 
 const short = (text: string, n = 26) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
 
-export function Galaxy({ graph, focusId, onFocus }: GalaxyProps) {
-  const { svgRef, camGRef } = useSvgCamera(VIEW, true, 1.13, false);
+export function Galaxy({ graph, covered, focusId, onFocus }: GalaxyProps) {
+  const { svgRef, camGRef } = useSvgCamera(VIEW, CAMERA_ON, CAMERA_LEAN, CAMERA_TAKES_WHEEL);
   const layout = useMemo(() => galaxyLayout(graph), [graph]);
   const byId = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
-
-  // A need is covered when an implemented tool serves it.
-  const covered = useMemo(() => {
-    const set = new Set<string>();
-    for (const e of graph.edges) {
-      if (e.kind !== 'serves') continue;
-      const tool = byId.get(e.from);
-      if (tool?.kind === 'tool' && tool.status === 'implemented') set.add(e.to);
-    }
-    return set;
-  }, [graph, byId]);
 
   const focus = focusId ? byId.get(focusId) : undefined;
   const hops = useMemo(() => (focus && focus.kind !== 'tier' ? neighbourhood(focus.id, graph.edges) : null), [focus, graph.edges]);
@@ -93,9 +88,10 @@ export function Galaxy({ graph, focusId, onFocus }: GalaxyProps) {
       onFocus(id);
       return;
     }
-    if (next === null) return;
+    const to = next === null ? undefined : order[next];
+    if (to === undefined) return;
     event.preventDefault();
-    moveTo(order[next] as string);
+    moveTo(to);
   };
 
   // The neighbourhood's own edges, drawn only around a focus; the overview draws ribbons.
@@ -104,7 +100,7 @@ export function Galaxy({ graph, focusId, onFocus }: GalaxyProps) {
     return graph.edges
       .filter((e) => hops.has(e.from) && hops.has(e.to))
       .map((e) => ({ e, a: layout.placed.get(e.from), b: layout.placed.get(e.to) }))
-      .filter((x): x is { e: (typeof graph.edges)[number]; a: Placed; b: Placed } => Boolean(x.a && x.b))
+      .filter((x): x is { e: GraphEdge; a: Placed; b: Placed } => Boolean(x.a && x.b))
       .sort((x, y) => edgeKind(x.e.kind).drawOrder - edgeKind(y.e.kind).drawOrder);
   }, [hops, graph.edges, layout]);
 
@@ -139,11 +135,11 @@ export function Galaxy({ graph, focusId, onFocus }: GalaxyProps) {
                 data-wedge={w.id}
                 d={ringPath(GEOMETRY.wedgeInner, GEOMETRY.wedgeOuter, w.a0, w.a1)}
                 fill={tierKind.colour}
-                fillOpacity={focus?.id === w.id ? 0.14 : i % 2 ? 0.035 : 0.06}
+                data-shape={w.id === 'notes' ? undefined : tierKind.shape}
+                fillOpacity={focus?.id === w.id ? GALAXY_LOOK.wedgeFillFocused : GALAXY_LOOK.wedgeFill[i % 2]}
                 stroke={focus?.id === w.id ? 'var(--g-ink)' : 'var(--g-line)'}
                 strokeWidth={focus?.id === w.id ? 2 : 1}
-                strokeDasharray={w.id === 'notes' ? '3 4' : undefined}
-                onClick={w.id === 'notes' ? undefined : () => onFocus(w.id)}
+                strokeDasharray={w.id === 'notes' ? GALAXY_LOOK.notesWedgeDash : undefined}
               />
             ))}
             {layout.arcs.map((a) => (
@@ -164,7 +160,7 @@ export function Galaxy({ graph, focusId, onFocus }: GalaxyProps) {
           </g>
 
           {/* Ribbons between clusters that share cross-references. */}
-          <g opacity={hops ? 0.25 : 1}>
+          <g opacity={hops ? GALAXY_LOOK.ribbonsWhileFocused : 1}>
             {layout.ribbons.map((r) => {
               const t = Math.sqrt(r.n / maxRibbon);
               return (
@@ -185,6 +181,7 @@ export function Galaxy({ graph, focusId, onFocus }: GalaxyProps) {
               return (
                 <path
                   key={`${e.kind} ${e.from} ${e.to} ${i}`}
+                  data-edge={`${e.kind} ${e.from} ${e.to}`}
                   d={`M${a.x.toFixed(1)},${a.y.toFixed(1)}Q${mx.toFixed(1)},${my.toFixed(1)} ${b.x.toFixed(1)},${b.y.toFixed(1)}`}
                   fill="none"
                   stroke={k.colour}
@@ -208,7 +205,6 @@ export function Galaxy({ graph, focusId, onFocus }: GalaxyProps) {
               const common = {
                 'data-node': node.id,
                 'data-kind': node.kind,
-                'data-shape': kind.shape,
                 'data-hop': hop,
                 'data-focused': isFocus ? 'true' : undefined,
                 'data-cluster': node.kind === 'need' || node.kind === 'tool' ? node.cluster : undefined,
@@ -216,7 +212,7 @@ export function Galaxy({ graph, focusId, onFocus }: GalaxyProps) {
                 tabIndex,
                 'aria-label': nameOf(node, isCovered),
                 className: 'jv-node',
-                opacity: outside ? OUTSIDE : 1,
+                opacity: outside ? GALAXY_LOOK.outside : 1,
                 onClick: () => onFocus(node.id),
                 onFocus: () => setCursor(node.id),
               } as const;
@@ -238,12 +234,14 @@ export function Galaxy({ graph, focusId, onFocus }: GalaxyProps) {
               ) : null;
               const ring = isFocus ? <circle r={Math.max(p.r, 5) + 8} fill="none" stroke="var(--g-ink)" strokeWidth={1.5} strokeDasharray="2 3" /> : null;
 
+              // Every node's mark is its registry shape; for a tool, the status marks are drawn over it.
+              const outline = shapePath(kind.shape, p.r);
               let mark;
               if (node.kind === 'tool') {
                 const lit = node.status === 'implemented';
                 mark = (
                   <>
-                    <circle data-star="" r={p.r.toFixed(2)} fill={kind.colour} style={{ opacity: lit ? 1 : FAINT }} />
+                    <path data-star="" data-shape={kind.shape} d={outline} fill={kind.colour} style={{ opacity: lit ? 1 : GALAXY_LOOK.faint }} />
                     {node.status === 'implemented' && <circle data-mark="implemented" r={(p.r + 2.6).toFixed(2)} fill="none" stroke="var(--g-ink)" strokeWidth={1.4} />}
                     {node.status === 'retired' && (
                       <path data-mark="retired" d={`M${-p.r - 2.5},${-p.r - 2.5}L${p.r + 2.5},${p.r + 2.5}M${-p.r - 2.5},${p.r + 2.5}L${p.r + 2.5},${-p.r - 2.5}`} stroke="var(--g-ink)" strokeWidth={1.4} />
@@ -251,9 +249,9 @@ export function Galaxy({ graph, focusId, onFocus }: GalaxyProps) {
                   </>
                 );
               } else if (node.kind === 'need') {
-                mark = <path d={shapePath(kind.shape, p.r)} fill={isCovered ? kind.colour : 'var(--g-bg)'} stroke={kind.colour} strokeWidth={1.4} />;
+                mark = <path data-shape={kind.shape} d={outline} fill={isCovered ? kind.colour : 'var(--g-bg)'} stroke={kind.colour} strokeWidth={1.4} />;
               } else {
-                mark = <path d={shapePath(kind.shape, p.r)} fill={kind.colour} fillOpacity={node.kind === 'cluster' ? 0.85 : 0.9} stroke="var(--g-ink)" strokeOpacity={0.35} strokeWidth={0.8} />;
+                mark = <path data-shape={kind.shape} d={outline} fill={kind.colour} fillOpacity={node.kind === 'cluster' ? 0.85 : 0.9} stroke="var(--g-ink)" strokeOpacity={0.35} strokeWidth={0.8} />;
               }
 
               return (
@@ -287,7 +285,7 @@ function GalaxyLegend() {
   const entries: { key: string; mark: ReactNode; label: string }[] = [
     { key: 'tier', mark: swatch(<path d={ringPath(2, 8, -0.6, 0.6)} fill={nodeKind('tier').colour} fillOpacity={0.5} stroke="var(--g-line)" />), label: 'Tier: a wedge and its label' },
     { key: 'cluster', mark: swatch(<path d={shapePath(nodeKind('cluster').shape, 4.5)} fill={nodeKind('cluster').colour} />), label: 'Cluster' },
-    { key: 'tool', mark: swatch(<circle r={3} fill={tool.colour} style={{ opacity: FAINT }} />), label: 'Tool, catalogued: faint' },
+    { key: 'tool', mark: swatch(<circle r={3} fill={tool.colour} style={{ opacity: GALAXY_LOOK.faint }} />), label: 'Tool, catalogued: faint' },
     {
       key: 'implemented',
       mark: swatch(

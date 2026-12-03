@@ -255,3 +255,8 @@ body {
   outline: 2px solid var(--g-ring);
   outline-offset: 2px;
 }
+.jv-stale {
+  margin: 0;
+  color: var(--g-muted);
+  font-size: 12px;
+}

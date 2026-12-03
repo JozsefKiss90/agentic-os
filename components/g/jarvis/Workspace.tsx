@@ -5,15 +5,16 @@
 // in the address (page-state.ts); the graph comes from GET /api/graph
 // (use-graph.ts), and an opened note from the note route (NoteView.tsx), in
 // the centre in place of the section.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GTabs } from '../Controls';
 import { GEmpty, GErrorLine } from '../States';
 import { FocusActions } from './FocusActions';
 import { FocusPanel } from './FocusPanel';
 import { Galaxy } from './Galaxy';
+import { coveredNeeds } from './graph-facts';
 import { NOT_BUILT, Panel } from './Panel';
 import { NoteView } from './NoteView';
-import { SECTIONS, pageAddress, usePageFragment, usePageState } from './page-state';
+import { SECTIONS, pageAddress, usePageFragment, usePageState, writePageState, type Section } from './page-state';
 import type { JarvisSettings } from './settings';
 import { useGraph } from './use-graph';
 
@@ -27,12 +28,26 @@ export type WorkspaceProps = {
 export function Workspace({ settings }: WorkspaceProps) {
   const [state, change] = usePageState();
   const { graph, error, reload } = useGraph();
-  const [notFound, setNotFound] = useState<string | null>(null);
+  const covered = useMemo(() => (graph ? coveredNeeds(graph) : new Set<string>()), [graph]);
   const [noteNotFound, setNoteNotFound] = useState<string | null>(null);
   // The heading an opened note is at is the address's fragment.
   const fragment = usePageFragment();
   const centreRef = useRef<HTMLDivElement>(null);
   const openedNote = useRef<string | null>(null);
+
+  // An unknown focus id is dropped from the address, and the panel says so
+  // for as long as the page stays on the state it was dropped from: another
+  // section, another focus or a step back or forward ends the message.
+  const [dropped, setDropped] = useState<{ id: string; at: string } | null>(null);
+  const here = writePageState(state);
+  useEffect(() => {
+    if (graph === null || state.focus === null) return;
+    if (!graph.nodes.some((n) => n.id === state.focus)) {
+      setDropped({ id: state.focus, at: writePageState({ ...state, focus: null }) });
+      change({ focus: null }, 'replace');
+    }
+  }, [graph, state, change]);
+  const notFound = dropped !== null && dropped.at === here ? dropped.id : null;
 
   // When a note closes (the back link, the browser's back button), the keyboard
   // goes back to "Open note", or else to the centre, never to the top of the page.
@@ -46,25 +61,12 @@ export function Workspace({ settings }: WorkspaceProps) {
     (openButton ?? centreRef.current)?.focus();
   }, [state.note]);
 
-  // An unknown focus id is dropped from the address, and the panel says so.
-  useEffect(() => {
-    if (graph === null || state.focus === null) return;
-    if (!graph.nodes.some((n) => n.id === state.focus)) {
-      setNotFound(state.focus);
-      change({ focus: null }, 'replace');
-    }
-  }, [graph, state.focus, change]);
-
-  const focus = (id: string) => {
-    setNotFound(null);
-    change({ focus: id });
-  };
+  const focus = (id: string) => change({ focus: id });
 
   // Opening a note pushes a history entry and focuses its node, so the back
   // link and the browser's back button both return to the section.
   const openNote = useCallback(
     (id: string, at: string | null = null) => {
-      setNotFound(null);
       setNoteNotFound(null);
       change({ note: id, focus: id }, 'push', at);
     },
@@ -106,9 +108,8 @@ export function Workspace({ settings }: WorkspaceProps) {
         onCanonicalId={canonicalNote}
       />
     );
-  } else if (error !== null) centre = <GErrorLine onRetry={reload}>{`The graph could not be read: ${error}`}</GErrorLine>;
-  else if (graph === null) centre = <p className="jv-loading">Reading the graph…</p>;
-  else if (section.value === 'network') centre = <Galaxy graph={graph} focusId={state.focus} onFocus={focus} />;
+  } else if (graph === null) centre = error !== null ? <GErrorLine onRetry={reload}>{`The graph could not be read: ${error}`}</GErrorLine> : <p className="jv-loading">Reading the graph…</p>;
+  else if (section.value === 'network') centre = <Galaxy graph={graph} covered={covered} focusId={state.focus} onFocus={focus} />;
   else centre = <GEmpty inline title={NOT_BUILT} body={`The ${section.label} section comes in a later ticket. Network is live.`} />;
 
   return (
@@ -121,7 +122,7 @@ export function Workspace({ settings }: WorkspaceProps) {
             value={section.value}
             onChange={(value) => {
               setNoteNotFound(null);
-              change({ section: value as typeof section.value, note: null }, 'push', null);
+              change({ section: value as Section, note: null }, 'push', null);
             }}
           />
         </Panel>
@@ -131,6 +132,7 @@ export function Workspace({ settings }: WorkspaceProps) {
           graph={graph}
           focusId={state.focus}
           notFound={notFound}
+          covered={covered}
           onFocus={focus}
           actions={(node) => <FocusActions node={node} frameworkMapUrl={settings.frameworkMapUrl} onOpenNote={openNote} />}
         />
@@ -140,6 +142,7 @@ export function Workspace({ settings }: WorkspaceProps) {
           <div role="status" className="jv-note-missing">
             {noteNotFound !== null && `The note "${noteNotFound}" was not found in the vault.`}
           </div>
+          {state.note === null && graph !== null && error !== null && <p className="jv-stale">{`The graph could not be refreshed (${error}); this is the last one read.`}</p>}
           {centre}
         </div>
       </Panel>
