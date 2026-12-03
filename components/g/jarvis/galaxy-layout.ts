@@ -4,11 +4,13 @@
 // Changed here: the flat ring of clusters became the nested radial of the
 // Jarvis spec (a wedge per tier divided into arcs for its clusters, free notes
 // in a ninth wedge, after the ticket 08 prototype); angle is measured clockwise
-// from the top; radius and size are set by authority alone; needs sit in an
+// from the top; radius and size are set by authority, a catalogued star drawn smaller; needs sit in an
 // inner band of their home cluster's arc; the ribbons come from the graph
 // route's cluster relations; and the ego view keeps the radial and returns
 // only the hops, so the page dims what is outside the two-hop neighbourhood.
+import { GALAXY_LOOK } from '@/design/obelisk-palette';
 import type { GraphEdge, GraphNode, KnowledgeGraph } from '@/engine/schema/graph';
+import { isTool } from './graph-facts';
 
 export type Point = { x: number; y: number };
 export type Placed = Point & { node: GraphNode; r: number };
@@ -67,7 +69,7 @@ function scale(nodes: GraphNode[]): (n: GraphNode) => number {
 }
 
 /** Spreads `list` across the angles a0 to a1, most authority first, inward by authority. */
-function spread(list: GraphNode[], a0: number, a1: number, inner: number, outer: number, t: (n: GraphNode) => number, size: (t: number) => number, out: Map<string, Placed>): void {
+function spread(list: GraphNode[], a0: number, a1: number, inner: number, outer: number, t: (n: GraphNode) => number, size: (t: number, n: GraphNode) => number, out: Map<string, Placed>): void {
   const sorted = [...list].sort((a, b) => b.authority - a.authority || byId(a, b));
   sorted.forEach((node, i) => {
     const ti = t(node);
@@ -77,7 +79,7 @@ function spread(list: GraphNode[], a0: number, a1: number, inner: number, outer:
     const band = sorted.length > 3 ? (((i * 7) % 9) - 4) * ((outer - inner) / 60) : 0;
     const r = Math.max(inner, Math.min(outer, outer - ti * (outer - inner) + band));
     const a = a0 + ((i + 0.5) / sorted.length) * (a1 - a0);
-    out.set(node.id, { node, r: size(ti), ...polar(a, r) });
+    out.set(node.id, { node, r: size(ti, node), ...polar(a, r) });
   });
 }
 
@@ -85,7 +87,7 @@ export function galaxyLayout(graph: KnowledgeGraph): GalaxyLayout {
   const G = GEOMETRY;
   const tiers = graph.nodes.filter((n) => n.kind === 'tier').sort(byId);
   const clusters = graph.nodes.filter((n): n is Extract<GraphNode, { kind: 'cluster' }> => n.kind === 'cluster').sort(byId);
-  const tools = graph.nodes.filter((n): n is Extract<GraphNode, { kind: 'tool' }> => n.kind === 'tool');
+  const tools = graph.nodes.filter(isTool);
   const needs = graph.nodes.filter((n): n is Extract<GraphNode, { kind: 'need' }> => n.kind === 'need');
   const notes = graph.nodes.filter((n) => n.kind === 'note');
 
@@ -94,7 +96,8 @@ export function galaxyLayout(graph: KnowledgeGraph): GalaxyLayout {
   const toolScale = scale(tools);
   const needScale = scale(needs);
   const noteScale = scale(notes);
-  const starSize = (t: number) => 1.8 + t * 4.4;
+  // Authority sets a star's size; a catalogued star is small as well as faint.
+  const starSize = (t: number, n: GraphNode) => (1.8 + t * 4.4) * (isTool(n) && n.status === 'catalogued' ? GALAXY_LOOK.cataloguedScale : 1);
 
   const placed = new Map<string, Placed>();
   const wedges: Wedge[] = [];
@@ -149,8 +152,8 @@ export function galaxyLayout(graph: KnowledgeGraph): GalaxyLayout {
     if (n === 0 || !from || !to) continue;
     const p = polar((from.a0 + from.a1) / 2, G.ribbonRing);
     const q = polar((to.a0 + to.a1) / 2, G.ribbonRing);
-    const [a, b] = [relation.a, relation.b].sort();
-    ribbons.push({ key: `${a} ${b}`, a: a as string, b: b as string, n, d: `M${p.x.toFixed(1)},${p.y.toFixed(1)}Q0,0 ${q.x.toFixed(1)},${q.y.toFixed(1)}` });
+    const [a, b] = relation.a < relation.b ? [relation.a, relation.b] : [relation.b, relation.a];
+    ribbons.push({ key: `${a} ${b}`, a, b, n, d: `M${p.x.toFixed(1)},${p.y.toFixed(1)}Q0,0 ${q.x.toFixed(1)},${q.y.toFixed(1)}` });
   }
   ribbons.sort((x, y) => x.n - y.n);
 
@@ -165,8 +168,14 @@ export function galaxyLayout(graph: KnowledgeGraph): GalaxyLayout {
 export function neighbourhood(focus: string, edges: readonly GraphEdge[], maxHops = 2, perHopCap = 90): Map<string, number> {
   const next = new Map<string, string[]>();
   for (const e of edges) {
-    (next.get(e.from) ?? next.set(e.from, []).get(e.from)!).push(e.to);
-    (next.get(e.to) ?? next.set(e.to, []).get(e.to)!).push(e.from);
+    for (const [x, y] of [
+      [e.from, e.to],
+      [e.to, e.from],
+    ] as const) {
+      const list = next.get(x);
+      if (list) list.push(y);
+      else next.set(x, [y]);
+    }
   }
   const hops = new Map<string, number>([[focus, 0]]);
   let frontier = [focus];

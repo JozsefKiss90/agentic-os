@@ -25,6 +25,19 @@ export async function nodeIds(page: Page): Promise<string[]> {
   return galaxy(page).locator('[data-node]').evaluateAll((els) => els.map((el) => el.getAttribute('data-node') ?? ''));
 }
 
+/**
+ * Presses Tab from the start of the page until the keyboard reaches a node of
+ * the galaxy, and says whether it did; one press reaches it once.
+ */
+export async function reachGalaxyByTab(page: Page): Promise<boolean> {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  for (let i = 0; i < 40; i += 1) {
+    await page.keyboard.press('Tab');
+    if (await page.evaluate(() => document.activeElement?.hasAttribute('data-node') ?? false)) return true;
+  }
+  return false;
+}
+
 /** The value the focus panel gives for a label. */
 export function field(page: Page, label: string): Locator {
   return focusPanel(page).locator('.g-kv-row').filter({ has: page.locator('dt', { hasText: new RegExp(`^${label}$`) }) }).locator('dd');

@@ -4,7 +4,7 @@
 // of node puts in the focus panel, the section and focus kept in the address,
 // and every node reachable from the keyboard.
 import { expect, test } from '@playwright/test';
-import { auditWithAlfa, field, focusPanel, galaxy, node, nodeIds } from './jarvis';
+import { auditWithAlfa, field, focusPanel, galaxy, node, nodeIds, reachGalaxyByTab } from './jarvis';
 
 test('every node of the graph route is drawn: a wedge per tier, a ninth for free notes, and each kind with its own shape', async ({ page, request }) => {
   await page.goto('/');
@@ -16,15 +16,21 @@ test('every node of the graph route is drawn: a wedge per tier, a ninth for free
   await expect(galaxy(page).locator('[data-wedge="notes"]')).toHaveCount(1);
   for (const tier of ['T0', 'T1']) await expect(galaxy(page).locator(`[data-wedge="${tier}"]`)).toHaveCount(1);
 
-  // One shape per kind, and the five shapes differ, so the drawing reads without colour.
-  const shapes = new Map<string, Set<string>>();
+  // One shape per kind, and the five shapes differ, so the drawing reads without colour. A tier's shape is its
+  // wedge; every other node's is the mark drawn inside it. Each is a path, read by its outline's commands.
+  const outlines = new Map<string, Set<string>>();
   for (const n of graph.nodes as { id: string; kind: string }[]) {
-    const shape = (await node(page, n.id).getAttribute('data-shape')) ?? '';
-    shapes.set(n.kind, (shapes.get(n.kind) ?? new Set()).add(shape));
+    const drawn = n.kind === 'tier' ? galaxy(page).locator(`[data-wedge="${n.id}"]`) : node(page, n.id).locator('[data-shape]');
+    await expect(drawn).toHaveCount(1);
+    const outline = await drawn.evaluate((el) => `${el.tagName}:${el.getAttribute('data-shape')}:${(el.getAttribute('d') ?? '').replace(/[^A-Za-z]/g, '')}`);
+    outlines.set(n.kind, (outlines.get(n.kind) ?? new Set()).add(outline));
   }
-  expect([...shapes.keys()].sort()).toEqual(['cluster', 'need', 'note', 'tier', 'tool']);
-  for (const set of shapes.values()) expect(set.size).toBe(1);
-  expect(new Set([...shapes.values()].map((set) => [...set][0])).size).toBe(5);
+  expect([...outlines.keys()].sort()).toEqual(['cluster', 'need', 'note', 'tier', 'tool']);
+  for (const set of outlines.values()) {
+    expect(set.size).toBe(1);
+    expect([...set][0]).toMatch(/^path:\w+:M[A-Za-z]+Z$/);
+  }
+  expect(new Set([...outlines.values()].map((set) => [...set][0])).size).toBe(5);
 });
 
 test('every tool is drawn whatever its status: catalogued faint, implemented and retired as marks over the star', async ({ page }) => {
@@ -40,8 +46,13 @@ test('every tool is drawn whatever its status: catalogued faint, implemented and
   expect(await opacity('alpha')).toBeLessThan(0.6);
   expect(await opacity('gamma')).toBe(1);
   // Authority sets size: alpha leans on more of the catalogue than delta, which has no cross-reference.
-  const radius = (id: string) => node(page, id).locator('[data-star]').evaluate((el) => Number(el.getAttribute('r')));
-  expect(await radius('alpha')).toBeGreaterThan(await radius('delta'));
+  const size = (id: string) => node(page, id).locator('[data-star]').evaluate((el) => (el as SVGGraphicsElement).getBBox().width);
+  expect(await size('alpha')).toBeGreaterThan(await size('delta'));
+  // A catalogued star is small as well as faint: alpha has more authority than gamma, implemented, yet is drawn smaller.
+  const graph = await (await page.request.get('/api/graph')).json();
+  const authority = (id: string) => graph.nodes.find((n: { id: string }) => n.id === id).authority;
+  expect(authority('alpha')).toBeGreaterThan(authority('gamma'));
+  expect(await size('alpha')).toBeLessThan(await size('gamma'));
 });
 
 test('needs sit in their home cluster, hollow when uncovered and filled when covered, and ribbons join clusters that share cross-references', async ({ page }) => {
@@ -61,6 +72,8 @@ test('the empty focus panel says what to click', async ({ page }) => {
 
 test('a click on a star fills the focus panel, shows its two-hop neighbourhood, and the focus survives a reload', async ({ page }) => {
   await page.goto('/');
+  await expect(galaxy(page).locator('[data-node]').first()).toBeVisible();
+  await expect(galaxy(page).locator('[data-edge]')).toHaveCount(0); // the overview draws ribbons, not edges
   await node(page, 'alpha').click();
   await expect(page).toHaveURL(/[?&]focus=alpha(&|$)/);
   const expected = {
@@ -73,6 +86,13 @@ test('a click on a star fills the focus panel, shows its two-hop neighbourhood, 
   for (const id of ['gamma', 'N01', '0B', 'Idea']) await expect(node(page, id)).toHaveAttribute('data-hop', '1');
   await expect(node(page, 'beta')).toHaveAttribute('data-hop', '2');
   await expect(node(page, 'alpha')).toHaveAttribute('data-hop', '0');
+  // delta has no cross-reference, so it is outside the neighbourhood and dimmed; the neighbourhood's edges are drawn.
+  await expect(node(page, 'delta')).not.toHaveAttribute('data-hop', /.*/);
+  expect(Number(await node(page, 'delta').getAttribute('opacity'))).toBeLessThan(0.5);
+  expect(Number(await node(page, 'gamma').getAttribute('opacity'))).toBe(1);
+  for (const edge of ['overlaps alpha gamma', 'serves alpha N01', 'implements alpha 0B', 'serves beta N01']) {
+    await expect(galaxy(page).locator(`[data-edge="${edge}"]`)).toHaveCount(1);
+  }
 
   await page.reload();
   await expect(field(page, 'Name')).toHaveText('Alpha');
@@ -144,6 +164,38 @@ test('an unknown section falls back to Network, and an unknown focus is dropped 
   await expect(page).not.toHaveURL(/section=/);
 });
 
+test('the "not found" message goes once the page state moves on: another section, or back to a focus that is found', async ({ page }) => {
+  await page.goto('/?focus=nowhere');
+  await expect(focusPanel(page)).toContainText('Not found');
+  await page.getByRole('tab', { name: 'Matrix' }).click();
+  await expect(focusPanel(page)).not.toContainText('Not found');
+
+  await page.goto('/');
+  await node(page, 'alpha').click();
+  await expect(field(page, 'Name')).toHaveText('Alpha');
+  // An entry naming a focus that is not in the graph, reached without a click: as a shared link would arrive.
+  await page.evaluate(() => {
+    window.history.pushState(null, '', '/?focus=nowhere');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(focusPanel(page)).toContainText('Not found');
+  await page.goBack();
+  await expect(page).toHaveURL(/focus=alpha/);
+  await expect(field(page, 'Name')).toHaveText('Alpha');
+  await expect(focusPanel(page)).not.toContainText('Not found');
+});
+
+test('a refresh of the graph that fails keeps the galaxy drawn and says quietly that it may be out of date', async ({ page }) => {
+  await page.goto('/?focus=alpha');
+  await expect(field(page, 'Name')).toHaveText('Alpha');
+  await page.route('**/api/graph', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"the snapshot cannot be read"}' }));
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByRole('region', { name: 'Centre' })).toContainText('could not be refreshed');
+  await expect(node(page, 'alpha')).toBeVisible();
+  await expect(field(page, 'Name')).toHaveText('Alpha');
+  await expect(page.getByRole('region', { name: 'Centre' }).getByRole('alert')).toHaveCount(0);
+});
+
 test("the browser's back button steps back through the focus", async ({ page }) => {
   await page.goto('/');
   await node(page, 'alpha').click();
@@ -158,7 +210,7 @@ test("the browser's back button steps back through the focus", async ({ page }) 
 test('every node can be focused from the keyboard: one stop in the tab order, the arrows move between nodes, Enter focuses', async ({ page }) => {
   await page.goto('/');
   const ids = await nodeIds(page);
-  await node(page, ids[0] as string).focus();
+  expect(await reachGalaxyByTab(page)).toBe(true);
   const reached: string[] = [];
   for (let i = 0; i < ids.length; i += 1) {
     const id = await page.evaluate(() => document.activeElement?.getAttribute('data-node') ?? null);
@@ -173,12 +225,19 @@ test('every node can be focused from the keyboard: one stop in the tab order, th
   }
   expect(reached.sort()).toEqual([...ids].sort());
 
-  // Only one node is in the tab order at a time.
-  expect(await galaxy(page).locator('[data-node][tabindex="0"]').count()).toBe(1);
-  await node(page, 'delta').focus();
-  await page.keyboard.press('Enter');
-  await expect(field(page, 'Name')).toHaveText('Delta');
-  await expect(page).toHaveURL(/focus=delta/);
+  // One tab stop: Tab from a node leaves the galaxy.
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => document.activeElement?.getAttribute('data-node') ?? null)).toBeNull();
+
+  // Enter focuses each kind a click focuses.
+  const kinds: [string, string][] = [['delta', 'Tool'], ['N02', 'Need'], ['0A', 'Cluster'], ['T1', 'Tier']];
+  for (const [id, kind] of kinds) {
+    await node(page, id).focus();
+    await page.keyboard.press('Enter');
+    await expect(field(page, 'Kind')).toHaveText(kind);
+    await expect(field(page, 'Id')).toHaveText(id);
+    await expect(page).toHaveURL(new RegExp(`focus=${id}`));
+  }
 });
 
 test('Siteimprove Alfa passes with a node focused', async ({ page }) => {

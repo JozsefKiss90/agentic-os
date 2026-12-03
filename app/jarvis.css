@@ -181,3 +181,8 @@ body {
   align-items: center;
   gap: 8px;
 }
+.jv-stale {
+  margin: 0;
+  color: var(--g-muted);
+  font-size: 12px;
+}
